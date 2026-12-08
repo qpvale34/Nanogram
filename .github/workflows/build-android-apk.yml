@@ -1,13 +1,13 @@
-name: Build Android APK
+name: Build Android Release APK
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
       - name: Free disk space
         run: |
@@ -26,7 +26,7 @@ jobs:
           java-version: '21'
 
       - name: Set up Gradle cache
-        uses: actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Cache Pub dependencies
         uses: actions/cache@v4
@@ -44,18 +44,39 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter --version
+          flutter pub get
 
       - name: Analyze & Test
         run: |
           flutter analyze
           flutter test
 
-      - name: Build Android APK
+      - name: Configure Gradle for Linux CI
+        run: |
+          if [ -f android/gradle.properties ]; then
+            sed -i '/^org\.gradle\.java\.home=/d' android/gradle.properties
+            sed -i '/^org\.gradle\.jvmargs=/d' android/gradle.properties
+            sed -i '/^org\.gradle\.caching=/d' android/gradle.properties
+            sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
+            echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
+            echo "org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" >> android/gradle.properties
+            echo "org.gradle.caching=true" >> android/gradle.properties
+            echo "org.gradle.parallel=true" >> android/gradle.properties
+          fi
+
+      - name: Build Android Release APK (arm64 + obfuscate)
         run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 
-      - name: Upload APK artifact
+      - name: Archive debug symbols
+        run: cd build && zip -r symbols.zip symbols
+
+      - name: Upload APK and debug symbols
         uses: actions/upload-artifact@v4
         with:
-          name: nanogram-3d-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: android-release-apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/symbols.zip
+          retention-days: 14

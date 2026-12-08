@@ -1,6 +1,6 @@
 # Reklam Getirisi Uygulamasi Structural Codemap (Auto-Generated)
 
-- **Scope**: 8 source files | 1787 lines | ~14,775 raw tokens | 60 symbols
+- **Scope**: 8 source files | 1814 lines | ~14,997 raw tokens | 60 symbols
 - **Rule**: Read this map or query `reklam_getirisi_uygulamasi-codemap` MCP / `scripts/codemap_indexer.py --query <term>` first, then open ONLY exact `StartLine..EndLine` slices with `read_file`.
 
 ## Cross-Layer Architecture Links
@@ -17,7 +17,7 @@
 - **`lib/screens/showcase_screen.dart`** (331L): `ShowcaseScreen`(L6-L20) `_ShowcaseScreenState`(L22-L331) -> `createState`:L19-19, `initState`:L32-41, `didUpdateWidget`:L44-58, `build`:L63-63
 
 ## UI Screens & Widgets (`lib/view`)
-- **`lib/viewer/glb_3d_viewer.dart`** (685L): `GlbMaterial`(L8-L18) `GlbTriangle`(L20-L32) `GlbMeshData`(L34-L48) `GlbLoader`(L50-L344) -> `vertexCount`:L45-45, `triangleCount`:L46-46, `materialCount`:L47-47, `fromAsset`:L51-56, `processMesh`:L144-209, `_linearToSrgb`:L289-292, `_readVec3Accessor`:L294-316, `_readScalarIntAccessor`:L318-343, +10 more
+- **`lib/viewer/glb_3d_viewer.dart`** (712L): `GlbMaterial`(L9-L19) `GlbTriangle`(L21-L33) `GlbMeshData`(L35-L49) `GlbLoader`(L51-L345) -> `vertexCount`:L46-46, `triangleCount`:L47-47, `materialCount`:L48-48, `fromAsset`:L52-57, `processMesh`:L145-210, `_linearToSrgb`:L290-293, `_readVec3Accessor`:L295-317, `_readScalarIntAccessor`:L319-344, +10 more
 
 ## Native Android Kotlin (`android/.../reklam_getirisi_uygulamasi`)
 - **`android/app/src/main/kotlin/com/reklamgetirisi/reklam_getirisi_uygulamasi/MainActivity.kt`** (5L): `MainActivity`(L5-L5)

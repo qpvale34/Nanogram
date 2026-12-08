@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -654,22 +655,48 @@ class _GlbPainter extends CustomPainter {
     // Painter's algorithm (back to front)
     projected.sort((a, b) => a.depth.compareTo(b.depth));
 
-    final Paint fillPaint = Paint()..style = PaintingStyle.fill;
-    final Paint wirePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.65
-      ..color = Colors.white.withValues(alpha: 0.22);
+    if (projected.isNotEmpty) {
+      final int triCount = projected.length;
+      final Float32List positions = Float32List(triCount * 6);
+      final Int32List colors = Int32List(triCount * 3);
+      for (int i = 0; i < triCount; i++) {
+        final _ProjectedTri tri = projected[i];
+        final int pIdx = i * 6;
+        positions[pIdx] = tri.x0;
+        positions[pIdx + 1] = tri.y0;
+        positions[pIdx + 2] = tri.x1;
+        positions[pIdx + 3] = tri.y1;
+        positions[pIdx + 4] = tri.x2;
+        positions[pIdx + 5] = tri.y2;
 
-    for (final _ProjectedTri tri in projected) {
-      final Path path = Path()
-        ..moveTo(tri.x0, tri.y0)
-        ..lineTo(tri.x1, tri.y1)
-        ..lineTo(tri.x2, tri.y2)
-        ..close();
-      fillPaint.color = tri.color;
-      canvas.drawPath(path, fillPaint);
+        final int cIdx = i * 3;
+        final int argb = tri.color.toARGB32();
+        colors[cIdx] = argb;
+        colors[cIdx + 1] = argb;
+        colors[cIdx + 2] = argb;
+      }
+
+      final ui.Vertices vertices = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        positions,
+        colors: colors,
+      );
+      canvas.drawVertices(vertices, ui.BlendMode.dst, Paint());
+
       if (showWireframe) {
-        canvas.drawPath(path, wirePaint);
+        final Paint wirePaint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.65
+          ..color = Colors.white.withValues(alpha: 0.22);
+        final Path wirePath = Path();
+        for (final _ProjectedTri tri in projected) {
+          wirePath
+            ..moveTo(tri.x0, tri.y0)
+            ..lineTo(tri.x1, tri.y1)
+            ..lineTo(tri.x2, tri.y2)
+            ..close();
+        }
+        canvas.drawPath(wirePath, wirePaint);
       }
     }
   }

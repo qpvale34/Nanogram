@@ -1,5 +1,6 @@
 param(
-    [string]$RepoName = "",
+    [string]$RepoOwner = "qpvale34",
+    [string]$RepoName = "Nanogram",
     [switch]$Public
 )
 
@@ -93,7 +94,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -116,10 +117,15 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Flutter version & dependencies
+      - name: Install dependencies
         run: |
           flutter --version
           flutter pub get
+
+      - name: Analyze & Test
+        run: |
+          flutter analyze
+          flutter test
 
       - name: Configure Gradle for Linux CI
         run: |
@@ -183,18 +189,41 @@ jobs:
         }
     }
 
+    if ([string]::IsNullOrWhiteSpace($RepoOwner)) {
+        $EffectiveOwner = $GhUser
+    } else {
+        $EffectiveOwner = $RepoOwner.Trim()
+    }
+    $TargetRepoFull = "$EffectiveOwner/$RepoName"
+    $TargetRemoteUrl = "https://github.com/$TargetRepoFull.git"
+
     $RemoteUrl = (git remote get-url origin 2>$null)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($RemoteUrl)) {
         $VisFlag = if ($Public) { "--public" } else { "--private" }
-        Write-Host "GitHub reposu olusturuluyor ($RepoName, $VisFlag)..." -ForegroundColor Yellow
-        gh repo create $RepoName $VisFlag --source=. --remote=origin
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "Repo zaten mevcut olabilir, origin URL ekleniyor..." -ForegroundColor Yellow
-            git remote add origin "https://github.com/$GhUser/$RepoName.git"
+        gh repo view $TargetRepoFull --json nameWithOwner 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "Repo zaten mevcut ($TargetRepoFull), origin URL ekleniyor..." -ForegroundColor Yellow
+            git remote add origin $TargetRemoteUrl
             Assert-LastExit "git remote add origin"
+        } else {
+            Write-Host "GitHub reposu olusturuluyor ($TargetRepoFull, $VisFlag)..." -ForegroundColor Yellow
+            gh repo create $TargetRepoFull $VisFlag --source=. --remote=origin
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "Repo zaten mevcut olabilir, origin URL ekleniyor..." -ForegroundColor Yellow
+                git remote add origin $TargetRemoteUrl
+                Assert-LastExit "git remote add origin"
+            }
         }
     } else {
-        Write-Host "Mevcut origin kullaniliyor: $RemoteUrl" -ForegroundColor Green
+        $NormCurrent = ($RemoteUrl.Trim() -replace '\.git$', '').ToLower()
+        $NormTarget = ($TargetRemoteUrl -replace '\.git$', '').ToLower()
+        if ($NormCurrent -ne $NormTarget) {
+            Write-Host "Mevcut origin ($RemoteUrl) hedef repo ($TargetRemoteUrl) ile guncelleniyor..." -ForegroundColor Yellow
+            git remote set-url origin $TargetRemoteUrl
+            Assert-LastExit "git remote set-url origin"
+        } else {
+            Write-Host "Mevcut origin kullaniliyor: $RemoteUrl" -ForegroundColor Green
+        }
     }
 
     git add -A
@@ -211,10 +240,10 @@ jobs:
 
     # 4. Workflow'u tetikle
     Write-Step "4/6 - GitHub Actions workflow tetikleniyor..."
-    $RepoFull = (gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>$null)
+    $RepoFull = (gh repo view $TargetRepoFull --json nameWithOwner --jq '.nameWithOwner' 2>$null)
     if ($null -ne $RepoFull) { $RepoFull = $RepoFull.Trim() }
     if ([string]::IsNullOrWhiteSpace($RepoFull)) {
-        $RepoFull = "$GhUser/$RepoName"
+        $RepoFull = $TargetRepoFull
     }
 
     function Get-BuildWorkflowId([string]$Repo) {
@@ -267,7 +296,7 @@ jobs:
     if ($null -ne $TargetSha) { $TargetSha = $TargetSha.Trim() }
     $PrevRunId = ""
     try {
-        $prevJson = (gh run list --workflow $WorkflowId --branch $CurrentBranch --limit 1 --json databaseId 2>$null) -join "`n"
+        $prevJson = (gh run list --repo $RepoFull --workflow $WorkflowId --branch $CurrentBranch --limit 1 --json databaseId 2>$null) -join "`n"
         if (-not [string]::IsNullOrWhiteSpace($prevJson)) {
             $parsedPrev = $prevJson | ConvertFrom-Json
             $prevArr = if ($parsedPrev -is [System.Array]) { $parsedPrev } elseif ($null -ne $parsedPrev) { @($parsedPrev) } else { @() }
@@ -277,7 +306,7 @@ jobs:
         }
     } catch {}
 
-    gh workflow run $WorkflowId --ref $CurrentBranch
+    gh workflow run $WorkflowId --repo $RepoFull --ref $CurrentBranch
     Assert-LastExit "gh workflow run"
 
     # 5. Calisan build ID'sini bul ve canli izle
@@ -286,7 +315,7 @@ jobs:
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Seconds 3
         try {
-            $runsJson = (gh run list --workflow $WorkflowId --branch $CurrentBranch --limit 5 --json "databaseId,headSha" 2>$null) -join "`n"
+            $runsJson = (gh run list --repo $RepoFull --workflow $WorkflowId --branch $CurrentBranch --limit 5 --json "databaseId,headSha" 2>$null) -join "`n"
             if (-not [string]::IsNullOrWhiteSpace($runsJson)) {
                 $parsedRuns = $runsJson | ConvertFrom-Json
                 $runsArr = if ($parsedRuns -is [System.Array]) { $parsedRuns } elseif ($null -ne $parsedRuns) { @($parsedRuns) } else { @() }
@@ -308,10 +337,10 @@ jobs:
         throw "Tetiklenen yeni GitHub Actions run ID alinamadi. Repo Actions sekmesini kontrol edin."
     }
 
-    $RunUrl = (gh run view $RunId --json url --jq '.url' 2>$null).Trim()
+    $RunUrl = (gh run view $RunId --repo $RepoFull --json url --jq '.url' 2>$null).Trim()
     Write-Host "Build Commit: $TargetSha" -ForegroundColor Green
     Write-Host "Build Linki : $RunUrl" -ForegroundColor Yellow
-    gh run watch $RunId --exit-status
+    gh run watch $RunId --repo $RepoFull --exit-status
     Assert-LastExit "gh run watch"
 
     # 6. Uretilen APK ve sembolleri indir ve klasoru ac
@@ -320,7 +349,7 @@ jobs:
     if (-not (Test-Path $OutDir)) {
         New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
     }
-    gh run download $RunId --name android-release-apk --dir "$OutDir"
+    gh run download $RunId --repo $RepoFull --name android-release-apk --dir "$OutDir"
     Assert-LastExit "gh run download"
 
     Write-Host "`nISLEM TAMAMLANDI!" -ForegroundColor Green
