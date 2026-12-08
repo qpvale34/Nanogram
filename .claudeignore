@@ -1,0 +1,14 @@
+.git/
+build/
+.dart_tool/
+.idea/
+.gradle/
+android/.gradle/
+android/app/build/
+ios/Pods/
+macos/Pods/
+.agents/codemap/symbols.db*
+.agents/codemap/index.json
+.agents/codemap/session_digest.md
+*.pyc
+__pycache__/

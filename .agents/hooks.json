@@ -1,0 +1,19 @@
+{
+  "reklam-context-hygiene": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "C:\\Python314\\python.exe scripts/agent_hooks.py session-start",
+        "timeout": 15
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "C:\\Python314\\python.exe scripts/agent_hooks.py pre-invocation",
+        "timeout": 15
+      }
+    ]
+  }
+}

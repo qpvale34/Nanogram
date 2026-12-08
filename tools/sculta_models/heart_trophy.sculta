@@ -1,0 +1,6 @@
+# Nanogram 3D - Yakut Kalp (Heart Trophy)
+# 5x5 Nonogram: .X.X. / XXXXX / XXXXX / .XXX. / ..X..
+pedestal = box(1.8, 1.8, 0.35) | bevel(top_rim, 0.06, segs=2) | align_z0(0.0) | mat("slate_matte", color=(0.14, 0.16, 0.20), metallic=0.1, roughness=0.75)
+plinth = box(1.25, 1.25, 0.18) | bevel(top_rim, 0.04, segs=2) | align_z0(0.35) | mat("gold_trim", color=(0.88, 0.68, 0.22), metallic=0.92, roughness=0.22)
+_v = box(0.20, 0.20, 0.20) | bevel(all, 0.018, segs=1)
+heart = _v | move(0, 0, 0.65) | add(_v, at=[(-0.22, 0, 0.87), (0, 0, 0.87), (0.22, 0, 0.87)]) | add(_v, at=[(-0.44, 0, 1.09), (-0.22, 0, 1.09), (0, 0, 1.09), (0.22, 0, 1.09), (0.44, 0, 1.09)]) | add(_v, at=[(-0.44, 0, 1.31), (-0.22, 0, 1.31), (0, 0, 1.31), (0.22, 0, 1.31), (0.44, 0, 1.31)]) | add(_v, at=[(-0.22, 0, 1.53), (0.22, 0, 1.53)]) | mat("ruby_gloss", color=(0.84, 0.08, 0.20), metallic=0.18, roughness=0.14)
