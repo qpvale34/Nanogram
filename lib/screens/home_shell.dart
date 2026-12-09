@@ -37,9 +37,15 @@ class _HomeShellState extends State<HomeShell> {
           children: <Widget>[
             Icon(Icons.diamond_rounded, color: Color(0xFFD4AF37), size: 22),
             SizedBox(width: 10),
-            Text(
-              'Nanogram 3D',
-              style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3),
+            Flexible(
+              child: Text(
+                'Nanogram 3D',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.3,
+                ),
+              ),
             ),
           ],
         ),
