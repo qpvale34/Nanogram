@@ -448,46 +448,54 @@ class _VoxelWorldPainter extends CustomPainter {
       );
     }
 
-    final List<_RenderItem> items = <_RenderItem>[];
+    // 3. Beveled Slate + Gold-Trimmed Showcase Platform (rendered FIRST, bottom-to-top)
+    _drawQuads(
+      canvas,
+      _computeBoxQuads(
+        center: const _Vec3(0, 0.12, 0),
+        halfExtents: const _Vec3(2.40, 0.12, 2.40),
+        baseColor: const Color(0xFF1C212E),
+        topColor: const Color(0xFF242B3B),
+        sideColor: const Color(0xFF151924),
+        specularColor: const Color(0xFF475569),
+        edgeColor: const Color(0xFF2D3548),
+        alpha: 1.0,
+      ),
+    );
+    _drawQuads(
+      canvas,
+      _computeBoxQuads(
+        center: const _Vec3(0, 0.29, 0),
+        halfExtents: const _Vec3(2.23, 0.05, 2.23),
+        baseColor: const Color(0xFFD4AF37),
+        topColor: const Color(0xFFF3D675),
+        sideColor: const Color(0xFF9E7B1E),
+        specularColor: const Color(0xFFFFFBEB),
+        edgeColor: const Color(0xFFFDE68A),
+        alpha: 1.0,
+      ),
+    );
+    _drawQuads(
+      canvas,
+      _computeBoxQuads(
+        center: const _Vec3(0, 0.39, 0),
+        halfExtents: const _Vec3(2.08, 0.05, 2.08),
+        baseColor: const Color(0xFF23293A),
+        topColor: const Color(0xFF2B3246),
+        sideColor: const Color(0xFF181D2B),
+        specularColor: const Color(0xFF64748B),
+        edgeColor: const Color(0xFF3B445C),
+        alpha: 1.0,
+      ),
+    );
 
-    // 3. Beveled Slate + Gold-Trimmed Showcase Platform
-    _addBoxFaces(
-      items,
-      center: const _Vec3(0, 0.12, 0),
-      halfExtents: const _Vec3(2.40, 0.12, 2.40),
-      baseColor: const Color(0xFF1C212E),
-      topColor: const Color(0xFF242B3B),
-      sideColor: const Color(0xFF151924),
-      specularColor: const Color(0xFF475569),
-      edgeColor: const Color(0xFF2D3548),
-      alpha: 1.0,
-    );
-    _addBoxFaces(
-      items,
-      center: const _Vec3(0, 0.29, 0),
-      halfExtents: const _Vec3(2.23, 0.05, 2.23),
-      baseColor: const Color(0xFFD4AF37),
-      topColor: const Color(0xFFF3D675),
-      sideColor: const Color(0xFF9E7B1E),
-      specularColor: const Color(0xFFFFFBEB),
-      edgeColor: const Color(0xFFFDE68A),
-      alpha: 1.0,
-    );
-    _addBoxFaces(
-      items,
-      center: const _Vec3(0, 0.39, 0),
-      halfExtents: const _Vec3(2.08, 0.05, 2.08),
-      baseColor: const Color(0xFF23293A),
-      topColor: const Color(0xFF2B3246),
-      sideColor: const Color(0xFF181D2B),
-      specularColor: const Color(0xFF64748B),
-      edgeColor: const Color(0xFF3B445C),
-      alpha: 1.0,
-    );
-
-    // 4. Voxels per layer
+    // 4. Engraved 4x4 deck grid directly on top of upper build deck (under all voxels)
     final int n = puzzle.size;
     final double halfSpan = (n - 1) / 2.0;
+    _drawDeckGrid(canvas, n, halfSpan);
+
+    // 5. Collect depth-sorted atomic draw ops for cubes, empty active pads, and debris
+    final List<_DrawOp> ops = <_DrawOp>[];
 
     for (int y = 0; y < puzzle.height; y++) {
       final bool isConfirmed = confirmedLayers[y];
@@ -509,33 +517,41 @@ class _VoxelWorldPainter extends CustomPainter {
           for (int c = 0; c < n; c++) {
             final OreType? ore = puzzle.layers[y][r][c];
             if (ore == null) continue;
-            _addVoxelCube(
-              items,
-              center: _Vec3(
-                c - halfSpan,
-                _pedestalTop + y + 0.5 + dropOffset,
-                r - halfSpan,
-              ),
+            final _Vec3 center = _Vec3(
+              c - halfSpan,
+              _pedestalTop + y + 0.5 + dropOffset,
+              r - halfSpan,
+            );
+            final List<_RenderQuad> quads = _computeVoxelQuads(
+              center: center,
               halfSize: 0.47,
               ore: ore,
               alpha: alpha,
               shimmerGold: shimmer,
               drawFlecks: !ghosted,
             );
+            if (quads.isEmpty) continue;
+            ops.add(
+              _DrawOp(
+                dist2: (camera.camPos - center).lengthSquared,
+                draw: (Canvas c2) => _drawQuads(c2, quads),
+              ),
+            );
           }
         }
       } else if (y == selectedLayer) {
+        final double padY = _pedestalTop + selectedLayer + 0.05;
         for (int r = 0; r < n; r++) {
           for (int c = 0; c < n; c++) {
             final OreType? draftOre = draftLayers[y][r][c];
             if (draftOre != null) {
-              _addVoxelCube(
-                items,
-                center: _Vec3(
-                  c - halfSpan,
-                  _pedestalTop + y + 0.5,
-                  r - halfSpan,
-                ),
+              final _Vec3 center = _Vec3(
+                c - halfSpan,
+                _pedestalTop + y + 0.5,
+                r - halfSpan,
+              );
+              final List<_RenderQuad> quads = _computeVoxelQuads(
+                center: center,
                 halfSize: 0.45,
                 ore: draftOre,
                 alpha: 0.72,
@@ -543,13 +559,54 @@ class _VoxelWorldPainter extends CustomPainter {
                 drawFlecks: true,
                 holographicEdge: true,
               );
+              if (quads.isEmpty) continue;
+              ops.add(
+                _DrawOp(
+                  dist2: (camera.camPos - center).lengthSquared,
+                  draw: (Canvas c2) => _drawQuads(c2, quads),
+                ),
+              );
+            } else {
+              final double cx = c - halfSpan;
+              final double cz = r - halfSpan;
+              const double h = 0.42;
+              final _ProjectedPoint? p0 = camera.project(
+                _Vec3(cx - h, padY, cz - h),
+              );
+              final _ProjectedPoint? p1 = camera.project(
+                _Vec3(cx + h, padY, cz - h),
+              );
+              final _ProjectedPoint? p2 = camera.project(
+                _Vec3(cx + h, padY, cz + h),
+              );
+              final _ProjectedPoint? p3 = camera.project(
+                _Vec3(cx - h, padY, cz + h),
+              );
+              if (p0 == null || p1 == null || p2 == null || p3 == null) {
+                continue;
+              }
+              final bool isMarked = markedLayers[selectedLayer][r][c];
+              final _Vec3 padCenter = _Vec3(cx, padY, cz);
+              ops.add(
+                _DrawOp(
+                  dist2: (camera.camPos - padCenter).lengthSquared + 0.02,
+                  draw: (Canvas c2) => _drawBuildPad(
+                    c2,
+                    p0.offset,
+                    p1.offset,
+                    p2.offset,
+                    p3.offset,
+                    isMarked: isMarked,
+                  ),
+                ),
+              );
             }
           }
         }
       }
     }
 
-    // 5. Explosion TNT & Debris
+    // 6. Explosion TNT & Debris
     if (explosion != null) {
       final double t = explosion!.progress;
       final _Vec3 errCenter = _Vec3(
@@ -559,8 +616,7 @@ class _VoxelWorldPainter extends CustomPainter {
       );
       if (t < 0.24) {
         final bool flash = ((t * 32).floor() % 2) == 0;
-        _addBoxFaces(
-          items,
+        final List<_RenderQuad> quads = _computeBoxQuads(
           center: errCenter,
           halfExtents: _Vec3(0.49 + t * 0.4, 0.49 + t * 0.4, 0.49 + t * 0.4),
           baseColor: flash ? const Color(0xFFEF4444) : const Color(0xFFFFFFFF),
@@ -570,6 +626,14 @@ class _VoxelWorldPainter extends CustomPainter {
           edgeColor: const Color(0xFFFEF08A),
           alpha: 0.95,
         );
+        if (quads.isNotEmpty) {
+          ops.add(
+            _DrawOp(
+              dist2: (camera.camPos - errCenter).lengthSquared,
+              draw: (Canvas c2) => _drawQuads(c2, quads),
+            ),
+          );
+        }
       } else {
         for (final DebrisParticle p in explosion!.debris) {
           final double dt = (t - 0.24) * 1.15;
@@ -579,8 +643,7 @@ class _VoxelWorldPainter extends CustomPainter {
             p.origin.z + p.velocity.z * dt,
           );
           if (pos.y < _pedestalTop) continue;
-          _addBoxFaces(
-            items,
+          final List<_RenderQuad> quads = _computeBoxQuads(
             center: pos,
             halfExtents: _Vec3(p.size, p.size, p.size),
             baseColor: p.color,
@@ -590,42 +653,23 @@ class _VoxelWorldPainter extends CustomPainter {
             edgeColor: const Color(0xFF111827),
             alpha: (1.0 - t).clamp(0.0, 1.0),
           );
+          if (quads.isNotEmpty) {
+            ops.add(
+              _DrawOp(
+                dist2: (camera.camPos - pos).lengthSquared,
+                draw: (Canvas c2) => _drawQuads(c2, quads),
+              ),
+            );
+          }
         }
       }
     }
 
-    // Depth sort back-to-front
-    items.sort((_RenderItem a, _RenderItem b) => b.dist2.compareTo(a.dist2));
-
-    for (final _RenderItem item in items) {
-      final Path path = Path()
-        ..moveTo(item.pts[0].dx, item.pts[0].dy)
-        ..lineTo(item.pts[1].dx, item.pts[1].dy)
-        ..lineTo(item.pts[2].dx, item.pts[2].dy)
-        ..lineTo(item.pts[3].dx, item.pts[3].dy)
-        ..close();
-
-      canvas.drawPath(path, Paint()..color = item.fillColor);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = item.edgeColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = item.edgeWidth,
-      );
-
-      if (item.fleckColor != null) {
-        final Offset c = (item.pts[0] + item.pts[2]) * 0.5;
-        final Offset dx = (item.pts[1] - item.pts[0]) * 0.16;
-        final Offset dy = (item.pts[3] - item.pts[0]) * 0.16;
-        final Paint fleckPaint = Paint()..color = item.fleckColor!;
-        canvas.drawCircle(c - dx - dy * 0.4, 1.8, fleckPaint);
-        canvas.drawCircle(c + dx * 0.8 + dy * 0.7, 1.5, fleckPaint);
-      }
+    // Painter's algorithm back-to-front per voxel cube / pad / debris block
+    ops.sort((_DrawOp a, _DrawOp b) => b.dist2.compareTo(a.dist2));
+    for (final _DrawOp op in ops) {
+      op.draw(canvas);
     }
-
-    // 6. Platform build deck engraved 4x4 grid & selected layer build pads
-    _drawPlatformGridAndPads(canvas, n, halfSpan);
 
     // 7. Shockwave & Crimson Vignette on explosion
     if (explosion != null) {
@@ -660,8 +704,8 @@ class _VoxelWorldPainter extends CustomPainter {
     }
   }
 
-  void _drawPlatformGridAndPads(Canvas canvas, int n, double halfSpan) {
-    final double deckY = _pedestalTop + 0.005;
+  void _drawDeckGrid(Canvas canvas, int n, double halfSpan) {
+    const double deckY = _pedestalTop + 0.005;
     final Paint deckGrid = Paint()
       ..color = const Color(0x4494A3B8)
       ..strokeWidth = 1.0;
@@ -679,81 +723,84 @@ class _VoxelWorldPainter extends CustomPainter {
         canvas.drawLine(c.offset, d.offset, deckGrid);
       }
     }
+  }
 
-    if (selectedLayer >= 0 &&
-        selectedLayer < puzzle.height &&
-        !confirmedLayers[selectedLayer]) {
-      final double padY = _pedestalTop + selectedLayer + 0.05;
-      for (int r = 0; r < n; r++) {
-        for (int c = 0; c < n; c++) {
-          final double cx = c - halfSpan;
-          final double cz = r - halfSpan;
-          const double h = 0.42;
-          final _ProjectedPoint? p0 = camera.project(
-            _Vec3(cx - h, padY, cz - h),
-          );
-          final _ProjectedPoint? p1 = camera.project(
-            _Vec3(cx + h, padY, cz - h),
-          );
-          final _ProjectedPoint? p2 = camera.project(
-            _Vec3(cx + h, padY, cz + h),
-          );
-          final _ProjectedPoint? p3 = camera.project(
-            _Vec3(cx - h, padY, cz + h),
-          );
-          if (p0 == null || p1 == null || p2 == null || p3 == null) continue;
+  void _drawBuildPad(
+    Canvas canvas,
+    Offset p0,
+    Offset p1,
+    Offset p2,
+    Offset p3, {
+    required bool isMarked,
+  }) {
+    final Path pad = Path()
+      ..moveTo(p0.dx, p0.dy)
+      ..lineTo(p1.dx, p1.dy)
+      ..lineTo(p2.dx, p2.dy)
+      ..lineTo(p3.dx, p3.dy)
+      ..close();
 
-          final Path pad = Path()
-            ..moveTo(p0.offset.dx, p0.offset.dy)
-            ..lineTo(p1.offset.dx, p1.offset.dy)
-            ..lineTo(p2.offset.dx, p2.offset.dy)
-            ..lineTo(p3.offset.dx, p3.offset.dy)
-            ..close();
+    canvas.drawPath(
+      pad,
+      Paint()
+        ..color = isMarked ? const Color(0x28F59E0B) : const Color(0x1838BDF8),
+    );
+    canvas.drawPath(
+      pad,
+      Paint()
+        ..color = isMarked ? const Color(0x99F59E0B) : const Color(0x6638BDF8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
 
-          final bool hasDraft = draftLayers[selectedLayer][r][c] != null;
-          final bool isMarked = markedLayers[selectedLayer][r][c];
-          if (!hasDraft) {
-            canvas.drawPath(
-              pad,
-              Paint()
-                ..color = isMarked
-                    ? const Color(0x28F59E0B)
-                    : const Color(0x1838BDF8),
-            );
-            canvas.drawPath(
-              pad,
-              Paint()
-                ..color = isMarked
-                    ? const Color(0x99F59E0B)
-                    : const Color(0x6638BDF8)
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.1,
-            );
-          }
+    if (isMarked) {
+      canvas.drawLine(
+        p0,
+        p2,
+        Paint()
+          ..color = const Color(0xCCF59E0B)
+          ..strokeWidth = 1.6,
+      );
+      canvas.drawLine(
+        p1,
+        p3,
+        Paint()
+          ..color = const Color(0xCCF59E0B)
+          ..strokeWidth = 1.6,
+      );
+    }
+  }
 
-          if (isMarked && !hasDraft) {
-            canvas.drawLine(
-              p0.offset,
-              p2.offset,
-              Paint()
-                ..color = const Color(0xCCF59E0B)
-                ..strokeWidth = 1.6,
-            );
-            canvas.drawLine(
-              p1.offset,
-              p3.offset,
-              Paint()
-                ..color = const Color(0xCCF59E0B)
-                ..strokeWidth = 1.6,
-            );
-          }
-        }
+  void _drawQuads(Canvas canvas, List<_RenderQuad> quads) {
+    for (final _RenderQuad item in quads) {
+      final Path path = Path()
+        ..moveTo(item.pts[0].dx, item.pts[0].dy)
+        ..lineTo(item.pts[1].dx, item.pts[1].dy)
+        ..lineTo(item.pts[2].dx, item.pts[2].dy)
+        ..lineTo(item.pts[3].dx, item.pts[3].dy)
+        ..close();
+
+      canvas.drawPath(path, Paint()..color = item.fillColor);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = item.edgeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = item.edgeWidth,
+      );
+
+      if (item.fleckColor != null) {
+        final Offset c = (item.pts[0] + item.pts[2]) * 0.5;
+        final Offset dx = (item.pts[1] - item.pts[0]) * 0.16;
+        final Offset dy = (item.pts[3] - item.pts[0]) * 0.16;
+        final Paint fleckPaint = Paint()..color = item.fleckColor!;
+        canvas.drawCircle(c - dx - dy * 0.4, 1.8, fleckPaint);
+        canvas.drawCircle(c + dx * 0.8 + dy * 0.7, 1.5, fleckPaint);
       }
     }
   }
 
-  void _addVoxelCube(
-    List<_RenderItem> items, {
+  List<_RenderQuad> _computeVoxelQuads({
     required _Vec3 center,
     required double halfSize,
     required OreType ore,
@@ -762,8 +809,7 @@ class _VoxelWorldPainter extends CustomPainter {
     required bool drawFlecks,
     bool holographicEdge = false,
   }) {
-    _addBoxFaces(
-      items,
+    return _computeBoxQuads(
       center: center,
       halfExtents: _Vec3(halfSize, halfSize, halfSize),
       baseColor: ore.baseColor,
@@ -783,8 +829,7 @@ class _VoxelWorldPainter extends CustomPainter {
     );
   }
 
-  void _addBoxFaces(
-    List<_RenderItem> items, {
+  List<_RenderQuad> _computeBoxQuads({
     required _Vec3 center,
     required _Vec3 halfExtents,
     required Color baseColor,
@@ -829,6 +874,7 @@ class _VoxelWorldPainter extends CustomPainter {
       _Vec3(-1, 0, 0),
     ];
 
+    final List<_RenderQuad> quads = <_RenderQuad>[];
     for (int f = 0; f < 6; f++) {
       final List<int> idx = faceIndices[f];
       final _Vec3 n = normals[f];
@@ -855,10 +901,9 @@ class _VoxelWorldPainter extends CustomPainter {
       raw = Color.lerp(raw, const Color(0xFF93C5FD), rimDot * 0.16)!;
       raw = Color.lerp(raw, specularColor, spec * 0.38)!;
 
-      items.add(
-        _RenderItem(
+      quads.add(
+        _RenderQuad(
           pts: <Offset>[p0.offset, p1.offset, p2.offset, p3.offset],
-          dist2: toCam.lengthSquared,
           fillColor: raw.withValues(alpha: alpha),
           edgeColor: edgeColor.withValues(alpha: alpha),
           edgeWidth: edgeWidth,
@@ -866,6 +911,7 @@ class _VoxelWorldPainter extends CustomPainter {
         ),
       );
     }
+    return quads;
   }
 
   @override
@@ -934,10 +980,9 @@ class _ProjectedPoint {
   final double depth;
 }
 
-class _RenderItem {
-  const _RenderItem({
+class _RenderQuad {
+  const _RenderQuad({
     required this.pts,
-    required this.dist2,
     required this.fillColor,
     required this.edgeColor,
     required this.edgeWidth,
@@ -945,9 +990,15 @@ class _RenderItem {
   });
 
   final List<Offset> pts;
-  final double dist2;
   final Color fillColor;
   final Color edgeColor;
   final double edgeWidth;
   final Color? fleckColor;
+}
+
+class _DrawOp {
+  const _DrawOp({required this.dist2, required this.draw});
+
+  final double dist2;
+  final void Function(Canvas canvas) draw;
 }

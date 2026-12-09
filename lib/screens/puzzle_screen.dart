@@ -23,11 +23,14 @@ class PuzzleScreen extends StatefulWidget {
   final ValueChanged<String>? onPuzzleSolved;
   final ValueChanged<NonogramPuzzle>? onOpenShowcase;
 
-  NonogramPuzzle get activePuzzle =>
-      puzzle ??
-      (puzzles != null && puzzles!.isNotEmpty
-          ? puzzles!.first
-          : kBuiltInPuzzles.first);
+  List<NonogramPuzzle> get _puzzles {
+    if (puzzles != null && puzzles!.isNotEmpty) {
+      return puzzles!;
+    }
+    return <NonogramPuzzle>[puzzle ?? kBuiltInPuzzles.first];
+  }
+
+  NonogramPuzzle get activePuzzle => puzzle ?? _puzzles.first;
 
   @override
   State<PuzzleScreen> createState() => _PuzzleScreenState();
@@ -38,6 +41,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   final GlobalKey<VoxelCanvas3DState> _canvasKey =
       GlobalKey<VoxelCanvas3DState>();
 
+  int _puzzleIndex = 0;
   late int _layerIndex;
   OreType? _selectedOre;
   late List<bool> _confirmedLayers;
@@ -51,6 +55,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   late final AnimationController _explosionController;
   int _confirmAnimTick = 0;
   String _stageBanner = '';
+
+  NonogramPuzzle get _activePuzzle {
+    if (widget.puzzle != null) return widget.puzzle!;
+    final List<NonogramPuzzle> list = widget._puzzles;
+    return list[_puzzleIndex.clamp(0, list.length - 1)];
+  }
 
   @override
   void initState() {
@@ -71,9 +81,17 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _initPuzzleState();
   }
 
+  @override
+  void didUpdateWidget(covariant PuzzleScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
+      setState(_initPuzzleState);
+    }
+  }
+
   void _initPuzzleState() {
-    final int h = widget.activePuzzle.height;
-    final int n = widget.activePuzzle.size;
+    final int h = _activePuzzle.height;
+    final int n = _activePuzzle.size;
     _layerIndex = 0;
     _confirmedLayers = List<bool>.filled(h, false);
     _draftLayers = List<List<List<OreType?>>>.generate(
@@ -88,7 +106,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       (_) => List<List<bool>>.generate(n, (_) => List<bool>.filled(n, false)),
     );
     _errorCells.clear();
-    _selectedOre = widget.activePuzzle.primaryOreForLayer(0);
+    _selectedOre = _activePuzzle.primaryOreForLayer(0);
     _workbenchOpen = true;
     _exploded = false;
     _explosion = null;
@@ -108,10 +126,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     for (final OreType ore in OreType.values) {
       counts[ore] = 0;
     }
-    final int n = widget.activePuzzle.size;
+    final int n = _activePuzzle.size;
     for (int r = 0; r < n; r++) {
       for (int c = 0; c < n; c++) {
-        final OreType? target = widget.activePuzzle.layers[_layerIndex][r][c];
+        final OreType? target = _activePuzzle.layers[_layerIndex][r][c];
         if (target != null) {
           counts[target] = (counts[target] ?? 0) + 1;
         }
@@ -123,13 +141,24 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         }
       }
     }
+    for (final OreType ore in OreType.values) {
+      counts[ore] = (counts[ore] ?? 0).clamp(0, 99);
+    }
     return counts;
+  }
+
+  void _selectPuzzle(int index) {
+    if (index == _puzzleIndex) return;
+    setState(() {
+      _puzzleIndex = index;
+      _initPuzzleState();
+    });
   }
 
   void _selectLayer(int y) {
     setState(() {
       _layerIndex = y;
-      _selectedOre = widget.activePuzzle.primaryOreForLayer(y);
+      _selectedOre = _activePuzzle.primaryOreForLayer(y);
       _errorCells.clear();
       _workbenchOpen = true;
       _exploded = false;
@@ -166,7 +195,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _clearCurrentLayer() {
     if (_confirmedLayers[_layerIndex]) return;
-    final int n = widget.activePuzzle.size;
+    final int n = _activePuzzle.size;
     setState(() {
       for (int r = 0; r < n; r++) {
         for (int c = 0; c < n; c++) {
@@ -182,12 +211,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _confirmCurrentLayer() {
     if (_confirmedLayers[_layerIndex]) return;
-    final int n = widget.activePuzzle.size;
+    final int n = _activePuzzle.size;
     final List<(int, int)> mismatches = <(int, int)>[];
 
     for (int r = 0; r < n; r++) {
       for (int c = 0; c < n; c++) {
-        final OreType? expected = widget.activePuzzle.layers[_layerIndex][r][c];
+        final OreType? expected = _activePuzzle.layers[_layerIndex][r][c];
         final OreType? actual = _draftLayers[_layerIndex][r][c];
         if (actual != expected) {
           mismatches.add((r, c));
@@ -203,9 +232,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _confirmAnimTick++;
         _workbenchOpen = false;
         _stageBanner =
-            'Kat ${_layerIndex + 1} Onaylandı! ($_confirmedCount/${widget.activePuzzle.height})';
+            'Kat ${_layerIndex + 1} Onaylandı! ($_confirmedCount/${_activePuzzle.height})';
       });
-      if (_confirmedCount == widget.activePuzzle.height) {
+      if (_confirmedCount == _activePuzzle.height) {
         _onPuzzleCompleted();
       }
     } else {
@@ -222,7 +251,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           row: errR,
           col: errC,
           attemptedOre: _draftLayers[_layerIndex][errR][errC],
-          expectedOre: widget.activePuzzle.layers[_layerIndex][errR][errC],
+          expectedOre: _activePuzzle.layers[_layerIndex][errR][errC],
           progress: 0.0,
         );
         _stageBanner = 'Kat ${_layerIndex + 1} · ${mismatches.length} Hata!';
@@ -256,10 +285,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _selectLayer(targetLayer);
     }
 
-    final int n = widget.activePuzzle.size;
+    final int n = _activePuzzle.size;
     for (int r = 0; r < n; r++) {
       for (int c = 0; c < n; c++) {
-        final OreType? expected = widget.activePuzzle.layers[targetLayer][r][c];
+        final OreType? expected = _activePuzzle.layers[targetLayer][r][c];
         final OreType? actual = _draftLayers[targetLayer][r][c];
         if (expected != null && actual != expected) {
           setState(() {
@@ -275,7 +304,45 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
   }
 
+  void _quickSolve() {
+    final int h = _activePuzzle.height;
+    final int n = _activePuzzle.size;
+    setState(() {
+      for (int y = 0; y < h; y++) {
+        _confirmedLayers[y] = true;
+        for (int r = 0; r < n; r++) {
+          for (int c = 0; c < n; c++) {
+            _draftLayers[y][r][c] = _activePuzzle.layers[y][r][c];
+            _markedLayers[y][r][c] = false;
+          }
+        }
+      }
+      _errorCells.clear();
+      _exploded = false;
+      _explosion = null;
+      _workbenchOpen = false;
+      _confirmAnimTick++;
+      _stageBanner = '${_activePuzzle.title} Tamamlandı! ($h/$h Kat)';
+    });
+    _onPuzzleCompleted();
+  }
+
+  String _explosionDetailText() {
+    final VoxelExplosionState? exp = _explosion;
+    if (exp == null) {
+      return 'Yanlış cevher yerleştirildi ve TNT patladı!';
+    }
+    final String actualLabel = exp.attemptedOre?.label ?? 'Boş';
+    final String expectedLabel = exp.expectedOre?.label ?? 'Boş';
+    final String extra = _errorCells.length > 1
+        ? ' (+${_errorCells.length - 1} hata)'
+        : '';
+    return 'Kat ${exp.layer + 1}, Satır ${exp.row + 1}, Sütun ${exp.col + 1}: '
+        'Beklenen $expectedLabel yerine $actualLabel yerleştirildi$extra.';
+  }
+
   void _onPuzzleCompleted() {
+    widget.onPuzzleSolved?.call(_activePuzzle.id);
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
@@ -285,40 +352,69 @@ class _PuzzleScreenState extends State<PuzzleScreen>
             borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: Color(0xFFD4AF37), width: 1.5),
           ),
-          title: Text(
-            '${widget.activePuzzle.title} Tamamlandı!',
-            style: const TextStyle(
-              color: Color(0xFFFDE68A),
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          content: SizedBox(
-            width: 280,
-            height: 240,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Glb3DViewer(
-                assetPath: widget.activePuzzle.glbAssetPath,
-                autoRotate: true,
+          title: Row(
+            children: <Widget>[
+              Icon(
+                Icons.auto_awesome_rounded,
+                color: _activePuzzle.accentColor,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${_activePuzzle.title} çözüldü!',
+                  style: const TextStyle(
+                    color: Color(0xFFFDE68A),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                '${_activePuzzle.gemLabel} başarıyla inşa edildi! Şimdi 3D Vitrinde inceleyebilirsin.',
+                style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: 240,
+                height: 190,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Glb3DViewer(
+                    assetPath: _activePuzzle.glbAssetPath,
+                    autoRotate: true,
+                  ),
+                ),
+              ),
+            ],
           ),
           actions: <Widget>[
             TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text(
-                '3D Vitrinde Kal',
-                style: TextStyle(color: Color(0xFF34D399)),
-              ),
-            ),
-            TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
-                Navigator.of(context).pop();
+                setState(_initPuzzleState);
               },
               child: const Text(
-                'Galeriye Dön',
+                'Tekrar Oyna',
                 style: TextStyle(color: Color(0xFF93C5FD)),
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                widget.onOpenShowcase?.call(_activePuzzle);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _activePuzzle.accentColor,
+                foregroundColor: Colors.black,
+              ),
+              icon: const Icon(Icons.view_in_ar_rounded, size: 17),
+              label: const Text(
+                '3D Vitrinde Gör',
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -330,91 +426,129 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   Widget build(BuildContext context) {
     final int nextUnconfirmed = _confirmedLayers.indexOf(false);
+    final List<NonogramPuzzle> puzzles = widget._puzzles;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF10131C),
-      body: SafeArea(
+    return ColoredBox(
+      color: const Color(0xFF10131C),
+      child: SafeArea(
+        top: false,
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
           child: Column(
             children: <Widget>[
-              // 1. Compact Top Toolbar
-              Row(
-                children: <Widget>[
-                  IconButton(
-                    tooltip: 'Geri',
-                    onPressed: () => Navigator.of(context).pop(),
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(
-                      minWidth: 34,
-                      minHeight: 34,
-                    ),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      size: 17,
-                      color: Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.activePuzzle.title,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFFF8FAFC),
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
+              // 1. Compact Top Toolbar (Puzzle Switcher + Actions)
+              SizedBox(
+                height: 36,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: List<Widget>.generate(puzzles.length, (
+                            int i,
+                          ) {
+                            final NonogramPuzzle p = puzzles[i];
+                            final bool selected = i == _puzzleIndex;
+                            final bool solved =
+                                widget.solvedIds?.contains(p.id) ?? false;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: ChoiceChip(
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                labelPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                padding: EdgeInsets.zero,
+                                selected: selected,
+                                selectedColor: p.accentColor,
+                                backgroundColor: const Color(0xFF1E293B),
+                                side: BorderSide(
+                                  color: selected
+                                      ? p.accentColor
+                                      : const Color(0xFF334155),
+                                ),
+                                label: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    if (solved) ...<Widget>[
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 12,
+                                        color: selected
+                                            ? Colors.black
+                                            : const Color(0xFF34D399),
+                                      ),
+                                      const SizedBox(width: 3),
+                                    ],
+                                    Text(
+                                      p.title,
+                                      style: TextStyle(
+                                        color: selected
+                                            ? Colors.black
+                                            : Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                onSelected: (_) => _selectPuzzle(i),
+                              ),
+                            );
+                          }),
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: 'İpucu',
+                      onPressed: _useHint,
+                      padding: const EdgeInsets.all(2),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      icon: const Icon(
+                        Icons.lightbulb_rounded,
+                        size: 18,
+                        color: Color(0xFFFDE047),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF334155)),
-                    ),
-                    child: Text(
-                      '$_confirmedCount/${widget.activePuzzle.height} Kat',
-                      style: const TextStyle(
+                    IconButton(
+                      tooltip: 'Hızlı çöz',
+                      onPressed: _quickSolve,
+                      padding: const EdgeInsets.all(2),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      icon: const Icon(
+                        Icons.auto_fix_high_rounded,
+                        size: 18,
                         color: Color(0xFF34D399),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'İpucu',
-                    onPressed: _useHint,
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(
-                      minWidth: 34,
-                      minHeight: 34,
+                    IconButton(
+                      tooltip: 'Kamerayı Sıfırla',
+                      onPressed: () => _canvasKey.currentState?.resetCamera(),
+                      padding: const EdgeInsets.all(2),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      icon: const Icon(
+                        Icons.center_focus_strong_rounded,
+                        size: 18,
+                        color: Color(0xFF93C5FD),
+                      ),
                     ),
-                    icon: const Icon(
-                      Icons.lightbulb_rounded,
-                      size: 18,
-                      color: Color(0xFFFDE047),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Kamerayı Sıfırla',
-                    onPressed: () => _canvasKey.currentState?.resetCamera(),
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(
-                      minWidth: 34,
-                      minHeight: 34,
-                    ),
-                    icon: const Icon(
-                      Icons.center_focus_strong_rounded,
-                      size: 18,
-                      color: Color(0xFF93C5FD),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
 
@@ -427,7 +561,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     children: <Widget>[
                       VoxelCanvas3D(
                         key: _canvasKey,
-                        puzzle: widget.activePuzzle,
+                        puzzle: _activePuzzle,
                         selectedLayer: _layerIndex,
                         confirmedLayers: _confirmedLayers,
                         draftLayers: _draftLayers,
@@ -442,7 +576,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         right: 8,
                         bottom: 8,
                         child: SideLayerRail(
-                          puzzle: widget.activePuzzle,
+                          puzzle: _activePuzzle,
                           selectedLayer: _layerIndex,
                           confirmedLayers: _confirmedLayers,
                           draftLayers: _draftLayers,
@@ -451,13 +585,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                       ),
                       if (!_workbenchOpen)
                         Positioned(
-                          left: 10,
-                          right: 74,
+                          left: 8,
+                          right: 68,
                           bottom: 10,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                              horizontal: 10,
+                              vertical: 7,
                             ),
                             decoration: BoxDecoration(
                               color: const Color(0xE8141824),
@@ -471,15 +605,16 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 Expanded(
                                   child: Text(
                                     _stageBanner,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Color(0xFFFDE68A),
-                                      fontSize: 12,
+                                      fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 6),
                                 ElevatedButton(
                                   onPressed: () {
                                     if (nextUnconfirmed != -1) {
@@ -492,8 +627,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                     backgroundColor: const Color(0xFF10B981),
                                     foregroundColor: const Color(0xFF052E16),
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
+                                      horizontal: 8,
+                                      vertical: 5,
                                     ),
                                     minimumSize: Size.zero,
                                     tapTargetSize:
@@ -502,7 +637,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                   child: Text(
                                     nextUnconfirmed != -1
                                         ? 'Sonraki Kat'
-                                        : 'Çalışma Masasını Aç',
+                                        : 'Masayı Aç',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w900,
@@ -518,71 +655,76 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                           child: Container(
                             color: const Color(0xAA1F0909),
                             child: Center(
-                              child: Container(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                ),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1F1215),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFFEF4444),
-                                    width: 1.5,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(10),
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 12,
                                   ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    const Text(
-                                      'PATLADI!',
-                                      style: TextStyle(
-                                        color: Color(0xFFFCA5A5),
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w900,
-                                      ),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1F1215),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFFEF4444),
+                                      width: 1.5,
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Kırmızı çerçeveli kutuları düzeltip tekrar onayla.',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Color(0xFFE2E8F0),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        OutlinedButton(
-                                          onPressed: _resetLayerAfterExplosion,
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: const Color(
-                                              0xFFFCA5A5,
-                                            ),
-                                            side: const BorderSide(
-                                              color: Color(0xFFEF4444),
-                                            ),
-                                          ),
-                                          child: const Text('Katı Sıfırla'),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      const Text(
+                                        'PATLADI!',
+                                        style: TextStyle(
+                                          color: Color(0xFFFCA5A5),
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w900,
                                         ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton(
-                                          onPressed: _fixAndRetry,
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(
-                                              0xFFEF4444,
-                                            ),
-                                            foregroundColor: Colors.white,
-                                          ),
-                                          child: const Text(
-                                            'Masaya Dön ve Düzelt',
-                                          ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        _explosionDetailText(),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Color(0xFFE2E8F0),
+                                          fontSize: 12,
                                         ),
-                                      ],
-                                    ),
-                                  ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        alignment: WrapAlignment.center,
+                                        children: <Widget>[
+                                          OutlinedButton(
+                                            onPressed:
+                                                _resetLayerAfterExplosion,
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: const Color(
+                                                0xFFFCA5A5,
+                                              ),
+                                              side: const BorderSide(
+                                                color: Color(0xFFEF4444),
+                                              ),
+                                            ),
+                                            child: const Text('Katı Sıfırla'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: _fixAndRetry,
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(
+                                                0xFFEF4444,
+                                              ),
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            child: const Text(
+                                              'Masaya Dön ve Düzelt',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -598,7 +740,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                 Expanded(
                   flex: 6,
                   child: WorkbenchBoard(
-                    puzzle: widget.activePuzzle,
+                    puzzle: _activePuzzle,
                     layer: _layerIndex,
                     isConfirmed: _confirmedLayers[_layerIndex],
                     draftGrid: _draftLayers[_layerIndex],
