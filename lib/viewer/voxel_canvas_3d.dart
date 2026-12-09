@@ -43,9 +43,15 @@ class VoxelExplosionState {
     required OreType? attemptedOre,
     required OreType? expectedOre,
     required double progress,
+    int puzzleSize = 5,
+    int puzzleDepth = 1,
   }) {
     final math.Random rng = math.Random(layer * 97 + row * 31 + col * 13 + 7);
-    final _Vec3 center = _Vec3(col - 1.5, 0.44 + layer + 0.5, row - 1.5);
+    final _Vec3 center = _Vec3(
+      col - (puzzleSize - 1) / 2.0,
+      0.44 + layer + 0.5,
+      row - (puzzleDepth - 1) / 2.0,
+    );
     final List<Color> palette = <Color>[
       attemptedOre?.baseColor ?? const Color(0xFFEF4444),
       attemptedOre?.topColor ?? const Color(0xFFFCA5A5),
@@ -139,8 +145,8 @@ class VoxelCanvas3D extends StatefulWidget {
 class VoxelCanvas3DState extends State<VoxelCanvas3D>
     with SingleTickerProviderStateMixin {
   static const double _pedestalTop = 0.44;
-  static const double _heroYaw = 0.56;
-  static const double _heroPitch = 0.48;
+  static const double _heroYaw = 0.34;
+  static const double _heroPitch = 0.36;
   static const double _heroZoom = 1.0;
 
   double _yaw = _heroYaw;
@@ -217,6 +223,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     });
   }
 
+  Offset? getPlatformSlotScreenCenter(int col, {Size? overrideSize}) {
+    return getPlatformCellScreenCenter(0, col, overrideSize: overrideSize);
+  }
+
   Offset? getPlatformCellScreenCenter(int row, int col, {Size? overrideSize}) {
     final Size size = overrideSize ?? _viewportSize;
     if (size.isEmpty) return null;
@@ -232,7 +242,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   _CameraBasis _buildCameraBasis(Size size) {
-    final double r = 8.4 / _zoom;
+    final double r = 9.0 / _zoom;
     final double cosP = math.cos(_pitch);
     final double sinP = math.sin(_pitch);
     final double sinY = math.sin(_yaw);
@@ -430,14 +440,14 @@ class _VoxelWorldPainter extends CustomPainter {
       ).createShader(fullRect);
     canvas.drawRect(fullRect, bgPaint);
 
-    // 2. Studio Contact Shadow Ellipse under platform
+    // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
     final _ProjectedPoint? shadowCenter = camera.project(const _Vec3(0, 0, 0));
     if (shadowCenter != null) {
-      final double rx = (camera.focal * 2.75 / shadowCenter.depth).clamp(
-        40.0,
-        size.width * 0.65,
+      final double rx = (camera.focal * 3.15 / shadowCenter.depth).clamp(
+        48.0,
+        size.width * 0.72,
       );
-      final double ry = rx * 0.34;
+      final double ry = rx * 0.26;
       canvas.drawOval(
         Rect.fromCenter(
           center: shadowCenter.offset + const Offset(0, 10),
@@ -450,12 +460,14 @@ class _VoxelWorldPainter extends CustomPainter {
       );
     }
 
-    // 3. Beveled Slate + Gold-Trimmed Showcase Platform (rendered FIRST, bottom-to-top)
+    // 3. Sleek 5x1 Beveled Slate + Gold-Trimmed Showcase Plinth (zero Z-depth)
+    final double baseHalfX = puzzle.size * 0.5 + 0.40;
+    final double baseHalfZ = puzzle.depth * 0.5 + 0.52;
     _drawQuads(
       canvas,
       _computeBoxQuads(
         center: const _Vec3(0, 0.12, 0),
-        halfExtents: const _Vec3(2.40, 0.12, 2.40),
+        halfExtents: _Vec3(baseHalfX, 0.12, baseHalfZ),
         baseColor: const Color(0xFF1C212E),
         topColor: const Color(0xFF242B3B),
         sideColor: const Color(0xFF151924),
@@ -468,7 +480,7 @@ class _VoxelWorldPainter extends CustomPainter {
       canvas,
       _computeBoxQuads(
         center: const _Vec3(0, 0.29, 0),
-        halfExtents: const _Vec3(2.23, 0.05, 2.23),
+        halfExtents: _Vec3(baseHalfX - 0.16, 0.05, baseHalfZ - 0.14),
         baseColor: const Color(0xFFD4AF37),
         topColor: const Color(0xFFF3D675),
         sideColor: const Color(0xFF9E7B1E),
@@ -481,7 +493,7 @@ class _VoxelWorldPainter extends CustomPainter {
       canvas,
       _computeBoxQuads(
         center: const _Vec3(0, 0.39, 0),
-        halfExtents: const _Vec3(2.08, 0.05, 2.08),
+        halfExtents: _Vec3(baseHalfX - 0.30, 0.05, baseHalfZ - 0.28),
         baseColor: const Color(0xFF23293A),
         topColor: const Color(0xFF2B3246),
         sideColor: const Color(0xFF181D2B),
@@ -491,12 +503,12 @@ class _VoxelWorldPainter extends CustomPainter {
       ),
     );
 
-    // 4. Engraved deck grid directly on top of upper build deck (under all voxels)
+    // 4. Engraved 1x5 deck track directly on top of upper build deck
     final int n = puzzle.size;
     final int d = puzzle.depth;
     final double halfSpan = (n - 1) / 2.0;
     final double halfDepthSpan = (d - 1) / 2.0;
-    _drawDeckGrid(canvas, n, halfSpan);
+    _drawDeckGrid(canvas, n, d, halfSpan, halfDepthSpan);
 
     // 5. Collect depth-sorted atomic draw ops for cubes, empty active pads, and debris
     final List<_DrawOp> ops = <_DrawOp>[];
@@ -572,34 +584,52 @@ class _VoxelWorldPainter extends CustomPainter {
               );
             } else {
               final double cx = c - halfSpan;
-              final double cz = r - halfSpan;
-              const double h = 0.42;
-              final _ProjectedPoint? p0 = camera.project(
+              final double cz = r - halfDepthSpan;
+              const double h = 0.43;
+              final double topY = padY + 0.88;
+              final _ProjectedPoint? b0 = camera.project(
                 _Vec3(cx - h, padY, cz - h),
               );
-              final _ProjectedPoint? p1 = camera.project(
+              final _ProjectedPoint? b1 = camera.project(
                 _Vec3(cx + h, padY, cz - h),
               );
-              final _ProjectedPoint? p2 = camera.project(
+              final _ProjectedPoint? b2 = camera.project(
                 _Vec3(cx + h, padY, cz + h),
               );
-              final _ProjectedPoint? p3 = camera.project(
+              final _ProjectedPoint? b3 = camera.project(
                 _Vec3(cx - h, padY, cz + h),
               );
-              if (p0 == null || p1 == null || p2 == null || p3 == null) {
+              final _ProjectedPoint? t0 = camera.project(
+                _Vec3(cx - h, topY, cz - h),
+              );
+              final _ProjectedPoint? t1 = camera.project(
+                _Vec3(cx + h, topY, cz - h),
+              );
+              final _ProjectedPoint? t2 = camera.project(
+                _Vec3(cx + h, topY, cz + h),
+              );
+              final _ProjectedPoint? t3 = camera.project(
+                _Vec3(cx - h, topY, cz + h),
+              );
+              if (b0 == null ||
+                  b1 == null ||
+                  b2 == null ||
+                  b3 == null ||
+                  t0 == null ||
+                  t1 == null ||
+                  t2 == null ||
+                  t3 == null) {
                 continue;
               }
               final bool isMarked = markedLayers[selectedLayer][r][c];
-              final _Vec3 padCenter = _Vec3(cx, padY, cz);
+              final _Vec3 cageCenter = _Vec3(cx, padY + 0.44, cz);
               ops.add(
                 _DrawOp(
-                  dist2: (camera.camPos - padCenter).lengthSquared + 0.02,
-                  draw: (Canvas c2) => _drawBuildPad(
+                  dist2: (camera.camPos - cageCenter).lengthSquared + 0.02,
+                  draw: (Canvas c2) => _drawHollowSlotCage(
                     c2,
-                    p0.offset,
-                    p1.offset,
-                    p2.offset,
-                    p3.offset,
+                    <Offset>[b0.offset, b1.offset, b2.offset, b3.offset],
+                    <Offset>[t0.offset, t1.offset, t2.offset, t3.offset],
                     isMarked: isMarked,
                   ),
                 ),
@@ -616,7 +646,7 @@ class _VoxelWorldPainter extends CustomPainter {
       final _Vec3 errCenter = _Vec3(
         explosion!.col - halfSpan,
         _pedestalTop + explosion!.layer + 0.5,
-        explosion!.row - halfSpan,
+        explosion!.row - halfDepthSpan,
       );
       if (t < 0.24) {
         final bool flash = ((t * 32).floor() % 2) == 0;
@@ -681,7 +711,7 @@ class _VoxelWorldPainter extends CustomPainter {
       final _Vec3 errCenter = _Vec3(
         explosion!.col - halfSpan,
         _pedestalTop + explosion!.layer + 0.5,
-        explosion!.row - halfSpan,
+        explosion!.row - halfDepthSpan,
       );
       final _ProjectedPoint? p = camera.project(errCenter);
       if (p != null && t >= 0.22) {
@@ -708,69 +738,102 @@ class _VoxelWorldPainter extends CustomPainter {
     }
   }
 
-  void _drawDeckGrid(Canvas canvas, int n, double halfSpan) {
+  void _drawDeckGrid(
+    Canvas canvas,
+    int n,
+    int d,
+    double halfSpan,
+    double halfDepthSpan,
+  ) {
     const double deckY = _pedestalTop + 0.005;
     final Paint deckGrid = Paint()
-      ..color = const Color(0x4494A3B8)
-      ..strokeWidth = 1.0;
+      ..color = const Color(0x5594A3B8)
+      ..strokeWidth = 1.1;
+
+    final double minX = -halfSpan - 0.5;
+    final double maxX = halfSpan + 0.5;
+    final double minZ = -halfDepthSpan - 0.5;
+    final double maxZ = halfDepthSpan + 0.5;
 
     for (int i = 0; i <= n; i++) {
-      final double pos = i - halfSpan - 0.5;
-      final _ProjectedPoint? a = camera.project(_Vec3(pos, deckY, -n / 2.0));
-      final _ProjectedPoint? b = camera.project(_Vec3(pos, deckY, n / 2.0));
+      final double x = minX + i;
+      final _ProjectedPoint? a = camera.project(_Vec3(x, deckY, minZ));
+      final _ProjectedPoint? b = camera.project(_Vec3(x, deckY, maxZ));
       if (a != null && b != null) {
         canvas.drawLine(a.offset, b.offset, deckGrid);
       }
-      final _ProjectedPoint? c = camera.project(_Vec3(-n / 2.0, deckY, pos));
-      final _ProjectedPoint? d = camera.project(_Vec3(n / 2.0, deckY, pos));
-      if (c != null && d != null) {
-        canvas.drawLine(c.offset, d.offset, deckGrid);
+    }
+    for (int j = 0; j <= d; j++) {
+      final double z = minZ + j;
+      final _ProjectedPoint? c = camera.project(_Vec3(minX, deckY, z));
+      final _ProjectedPoint? e = camera.project(_Vec3(maxX, deckY, z));
+      if (c != null && e != null) {
+        canvas.drawLine(c.offset, e.offset, deckGrid);
       }
     }
   }
 
-  void _drawBuildPad(
+  void _drawHollowSlotCage(
     Canvas canvas,
-    Offset p0,
-    Offset p1,
-    Offset p2,
-    Offset p3, {
+    List<Offset> b,
+    List<Offset> t, {
     required bool isMarked,
   }) {
-    final Path pad = Path()
-      ..moveTo(p0.dx, p0.dy)
-      ..lineTo(p1.dx, p1.dy)
-      ..lineTo(p2.dx, p2.dy)
-      ..lineTo(p3.dx, p3.dy)
+    final Path floor = Path()
+      ..moveTo(b[0].dx, b[0].dy)
+      ..lineTo(b[1].dx, b[1].dy)
+      ..lineTo(b[2].dx, b[2].dy)
+      ..lineTo(b[3].dx, b[3].dy)
       ..close();
 
     canvas.drawPath(
-      pad,
+      floor,
       Paint()
-        ..color = isMarked ? const Color(0x28F59E0B) : const Color(0x1838BDF8),
+        ..color = isMarked ? const Color(0x2CF59E0B) : const Color(0x1C38BDF8),
     );
+
+    final Paint wire = Paint()
+      ..color = isMarked ? const Color(0xAAF59E0B) : const Color(0x7838BDF8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.05;
+
+    canvas.drawPath(floor, wire);
+
+    final Path topLoop = Path()
+      ..moveTo(t[0].dx, t[0].dy)
+      ..lineTo(t[1].dx, t[1].dy)
+      ..lineTo(t[2].dx, t[2].dy)
+      ..lineTo(t[3].dx, t[3].dy)
+      ..close();
     canvas.drawPath(
-      pad,
+      topLoop,
       Paint()
-        ..color = isMarked ? const Color(0x99F59E0B) : const Color(0x6638BDF8)
+        ..color = isMarked ? const Color(0x66F59E0B) : const Color(0x4838BDF8)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
+        ..strokeWidth = 0.9,
     );
+
+    final Paint pillar = Paint()
+      ..color = isMarked ? const Color(0x66F59E0B) : const Color(0x4438BDF8)
+      ..strokeWidth = 0.85;
+    for (int i = 0; i < 4; i++) {
+      canvas.drawLine(b[i], t[i], pillar);
+    }
 
     if (isMarked) {
       canvas.drawLine(
-        p0,
-        p2,
+        b[0],
+        b[2],
         Paint()
-          ..color = const Color(0xCCF59E0B)
-          ..strokeWidth = 1.6,
+          ..color = const Color(0xDDF59E0B)
+          ..strokeWidth = 1.7,
       );
       canvas.drawLine(
-        p1,
-        p3,
+        b[1],
+        b[3],
         Paint()
-          ..color = const Color(0xCCF59E0B)
-          ..strokeWidth = 1.6,
+          ..color = const Color(0xDDF59E0B)
+          ..strokeWidth = 1.7,
       );
     }
   }

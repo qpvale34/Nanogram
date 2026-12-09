@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart';
-import '../widgets/minecraft_hud.dart';
 import '../widgets/workbench_board.dart';
 
 class PuzzleScreen extends StatefulWidget {
@@ -47,7 +46,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   late List<bool> _confirmedLayers;
   late List<List<List<OreType?>>> _draftLayers;
   late List<List<List<bool>>> _markedLayers;
-  final Set<String> _errorCells = <String>{};
+  final Set<int> _errorSlots = <int>{};
 
   bool _workbenchOpen = true;
   bool _exploded = false;
@@ -106,7 +105,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       h,
       (_) => List<List<bool>>.generate(d, (_) => List<bool>.filled(n, false)),
     );
-    _errorCells.clear();
+    _errorSlots.clear();
     _selectedOre = _activePuzzle.primaryOreForLayer(0);
     _workbenchOpen = true;
     _exploded = false;
@@ -161,7 +160,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     setState(() {
       _layerIndex = y;
       _selectedOre = _activePuzzle.primaryOreForLayer(y);
-      _errorCells.clear();
+      _errorSlots.clear();
       _workbenchOpen = true;
       _exploded = false;
       _explosion = null;
@@ -175,7 +174,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (_exploded || _confirmedLayers[_layerIndex]) return;
 
     setState(() {
-      _errorCells.remove('${r}_$c');
+      _errorSlots.remove(c);
       if (_selectedOre == null) {
         if (_draftLayers[_layerIndex][r][c] != null) {
           _draftLayers[_layerIndex][r][c] = null;
@@ -206,7 +205,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           _markedLayers[_layerIndex][r][c] = false;
         }
       }
-      _errorCells.clear();
+      _errorSlots.clear();
       _exploded = false;
       _explosion = null;
     });
@@ -232,7 +231,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       HapticFeedback.mediumImpact();
       setState(() {
         _confirmedLayers[_layerIndex] = true;
-        _errorCells.clear();
+        _errorSlots.clear();
         _confirmAnimTick++;
         _workbenchOpen = false;
         _stageBanner =
@@ -245,9 +244,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       HapticFeedback.heavyImpact();
       final (int errR, int errC) = mismatches.first;
       setState(() {
-        _errorCells.clear();
-        for (final (int mr, int mc) in mismatches) {
-          _errorCells.add('${mr}_$mc');
+        _errorSlots.clear();
+        for (final (int _, int mc) in mismatches) {
+          _errorSlots.add(mc);
         }
         _exploded = true;
         _explosion = VoxelExplosionState.create(
@@ -257,6 +256,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           attemptedOre: _draftLayers[_layerIndex][errR][errC],
           expectedOre: _activePuzzle.layers[_layerIndex][errR][errC],
           progress: 0.0,
+          puzzleSize: _activePuzzle.size,
+          puzzleDepth: _activePuzzle.depth,
         );
         _stageBanner = 'Kat ${_layerIndex + 1} · ${mismatches.length} Hata!';
       });
@@ -300,7 +301,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
             _selectedOre = expected;
             _draftLayers[targetLayer][r][c] = expected;
             _markedLayers[targetLayer][r][c] = false;
-            _errorCells.remove('${r}_$c');
+            _errorSlots.remove(c);
           });
           HapticFeedback.selectionClick();
           return;
@@ -323,7 +324,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           }
         }
       }
-      _errorCells.clear();
+      _errorSlots.clear();
       _exploded = false;
       _explosion = null;
       _workbenchOpen = false;
@@ -340,10 +341,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
     final String actualLabel = exp.attemptedOre?.label ?? 'Boş';
     final String expectedLabel = exp.expectedOre?.label ?? 'Boş';
-    final String extra = _errorCells.length > 1
-        ? ' (+${_errorCells.length - 1} hata)'
+    final String extra = _errorSlots.length > 1
+        ? ' (+${_errorSlots.length - 1} hata)'
         : '';
-    return 'Kat ${exp.layer + 1}, Satır ${exp.row + 1}, Sütun ${exp.col + 1}: '
+    return 'Kat ${exp.layer + 1}, Sütun ${exp.col + 1}: '
         'Beklenen $expectedLabel yerine $actualLabel yerleştirildi$extra.';
   }
 
@@ -560,7 +561,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
               // 2. Main 3D Platform Viewport + Right SideLayerRail
               Expanded(
-                flex: _workbenchOpen ? 5 : 9,
+                flex: _workbenchOpen ? 4 : 9,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
@@ -744,15 +745,21 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               if (_workbenchOpen) ...<Widget>[
                 const SizedBox(height: 6),
                 Expanded(
-                  flex: 6,
-                  child: WorkbenchBoard(
+                  flex: 5,
+                  child: ElectronicsWorkbench(
                     puzzle: _activePuzzle,
                     layer: _layerIndex,
                     isConfirmed: _confirmedLayers[_layerIndex],
-                    draftGrid: _draftLayers[_layerIndex],
-                    markedGrid: _markedLayers[_layerIndex],
-                    errorCells: _errorCells,
-                    onCellTap: _onCellTap,
+                    confirmedLayers: _confirmedLayers,
+                    draftLayers: _draftLayers,
+                    markedRow: _markedLayers[_layerIndex][0],
+                    selectedOre: _selectedOre,
+                    remainingCounts: _remainingOreCounts,
+                    errorSlots: _errorSlots,
+                    exploded: _exploded,
+                    onSelectOre: (OreType? ore) =>
+                        setState(() => _selectedOre = ore),
+                    onSlotTap: (int c) => _onCellTap(0, c),
                     onClearLayer: _clearCurrentLayer,
                     onConfirmLayer: _confirmCurrentLayer,
                     onTogglePreview: () =>
@@ -760,13 +767,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                   ),
                 ),
               ],
-
-              const SizedBox(height: 6),
-              MinecraftHotbar(
-                selectedOre: _selectedOre,
-                remainingCounts: _remainingOreCounts,
-                onSelect: (OreType? ore) => setState(() => _selectedOre = ore),
-              ),
             ],
           ),
         ),

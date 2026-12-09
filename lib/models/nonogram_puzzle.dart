@@ -218,6 +218,21 @@ class NonogramPuzzle {
     return cols;
   }
 
+  /// Whether column [x] across all 5 vertical tiers matches the target sculpture.
+  bool isFullColSatisfied(
+    int x,
+    List<bool> confirmedLayers,
+    List<List<List<OreType?>>> draftLayers,
+  ) {
+    for (int y = 0; y < height; y++) {
+      final OreType? placed = confirmedLayers[y]
+          ? layers[y][0][x]
+          : draftLayers[y][0][x];
+      if (placed != layers[y][0][x]) return false;
+    }
+    return true;
+  }
+
   Map<OreType, int> requiredOreCountsForLayer(int y) {
     final Map<OreType, int> counts = <OreType, int>{};
     for (final List<OreType?> row in layers[y]) {
@@ -329,7 +344,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
   NonogramPuzzle(
     id: 'heart',
     title: 'Yakut Kalp',
-    subtitle: '5�?5�?1 �?� Kraliyet Kupası',
+    subtitle: '5×5×1 · Kraliyet Kupası',
     gemLabel: 'Yakut Kalp',
     accentColor: Color(0xFFFF3A5C),
     glbAssetPath: 'assets/models/heart_trophy.glb',
@@ -375,7 +390,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
           OreType.ruby,
         ],
       ],
-      // y = 4 (�?st Zirve)
+      // y = 4 (Üst Zirve)
       <List<OreType?>>[
         <OreType?>[null, OreType.ruby, null, OreType.ruby, null],
       ],
@@ -384,7 +399,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
   NonogramPuzzle(
     id: 'crown',
     title: 'Altın Taç',
-    subtitle: '5�?5�?1 �?� Kraliyet Heykeli',
+    subtitle: '5×5×1 · Kraliyet Heykeli',
     gemLabel: 'Altın & Safir Kupa',
     accentColor: Color(0xFFFD4F37),
     glbAssetPath: 'assets/models/crown_trophy.glb',
@@ -424,7 +439,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
       <List<OreType?>>[
         <OreType?>[OreType.gold, null, OreType.gold, null, OreType.gold],
       ],
-      // y = 4 (�?st Zirve)
+      // y = 4 (Üst Zirve)
       <List<OreType?>>[
         <OreType?>[OreType.ruby, null, OreType.diamond, null, OreType.ruby],
       ],
@@ -433,7 +448,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
   NonogramPuzzle(
     id: 'crystal',
     title: 'Zümrüt Kule',
-    subtitle: '5�?5�?1 �?� Tapınak Dikilita�?ı',
+    subtitle: '5×5×1 · Tapınak Dikilitaşı',
     gemLabel: 'Zümrüt Kristal Kupa',
     accentColor: Color(0xFF17BF63),
     glbAssetPath: 'assets/models/crystal_trophy.glb',
@@ -473,7 +488,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
       <List<OreType?>>[
         <OreType?>[null, null, OreType.diamond, null, null],
       ],
-      // y = 4 (�?st Zirve)
+      // y = 4 (Üst Zirve)
       <List<OreType?>>[
         <OreType?>[null, null, OreType.emerald, null, null],
       ],
