@@ -7,6 +7,7 @@ import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
+import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
   test('5x5x1 sculpture integrity, UTF-8 metadata, and clues', () {
@@ -29,48 +30,53 @@ void main() {
     }
   });
 
+  testWidgets('Workbench selects, confirms and reopens a layer for editing', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 600));
+    await tester.pumpWidget(const Nanogram3DApp());
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('OWON'), findsNothing);
+    expect(find.text('Yakut Kalp'), findsOneWidget);
+    expect(find.text('Altın Taç'), findsOneWidget);
+    expect(find.text('Zümrüt Elmas'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('layer_btn_1')));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byKey(const ValueKey<String>('layer_btn_0')));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Manually place Kat 1 of Yakut Kalp: [null, null, ruby, null, null]
+    await tester.tap(find.byKey(const ValueKey<String>('ore_tray_ruby')));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.byKey(const ValueKey<String>('wb_slot_2')));
+    await tester.pump(const Duration(milliseconds: 60));
+
+    await tester.tap(find.byKey(const ValueKey<String>('confirm_layer_btn')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('Kat 1 Onaylandı!'), findsOneWidget);
+    expect(find.text('Sonraki Kat'), findsOneWidget);
+
+    await tester.tap(find.text('Sonraki Kat'));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Undo confirmation on Kat 1
+    await tester.tap(find.byKey(const ValueKey<String>('layer_btn_0')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey<String>('confirm_layer_btn')));
+    await tester.pump(const Duration(milliseconds: 200));
+    // Re-confirming immediately succeeds because exact draft was preserved
+    await tester.tap(find.byKey(const ValueKey<String>('confirm_layer_btn')));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.textContaining('Kat 1 Onaylandı!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
-    'SideLayerRail + 1x5 ElectronicsWorkbench placement confirms tier to 3D stage',
-    (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 600));
-      await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pump(const Duration(milliseconds: 250));
-
-      expect(find.text('OWON'), findsOneWidget);
-      expect(find.text('KAT 1/5'), findsOneWidget);
-      expect(find.text('Yakut Kalp'), findsOneWidget);
-      expect(find.text('Altın Taç'), findsOneWidget);
-      expect(find.text('Zümrüt Elmas'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey<String>('layer_btn_1')));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('KAT 2/5'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey<String>('layer_btn_0')));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('KAT 1/5'), findsOneWidget);
-
-      // Manually place Kat 1 of Yakut Kalp: [null, null, ruby, null, null]
-      await tester.tap(find.byKey(const ValueKey<String>('ore_tray_ruby')));
-      await tester.pump(const Duration(milliseconds: 60));
-      await tester.tap(find.byKey(const ValueKey<String>('wb_slot_2')));
-      await tester.pump(const Duration(milliseconds: 60));
-
-      await tester.tap(find.byKey(const ValueKey<String>('confirm_layer_btn')));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.textContaining('Kat 1 Onaylandı!'), findsOneWidget);
-      expect(find.text('Sonraki Kat'), findsOneWidget);
-
-      await tester.tap(find.text('Sonraki Kat'));
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('KAT 2/5'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'Wrong slot placement triggers OVERLOAD + 3D TNT explosion and recovers',
+    'Wrong placement shows the error one second after the explosion',
     (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       await tester.pumpWidget(const Nanogram3DApp());
@@ -88,53 +94,96 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
 
       await tester.tap(find.byKey(const ValueKey<String>('confirm_layer_btn')));
-      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump(const Duration(milliseconds: 999));
 
-      expect(find.text('OVERLOAD'), findsOneWidget);
+      // Explosion plays first before popup appears at 1s
+      expect(find.text('PATLADI!'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 1));
+
       expect(find.text('PATLADI!'), findsOneWidget);
       expect(find.textContaining('Kat 1, Sütun 3'), findsOneWidget);
 
       await tester.tap(find.text('Masaya Dön ve Düzelt'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('PATLADI!'), findsNothing);
-      expect(find.text('OVERLOAD'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    '360x760 zero overflow, puzzle switching, and quick solve opens 3D showcase',
-    (WidgetTester tester) async {
-      await tester.binding.setSurfaceSize(const Size(360, 760));
-      await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pump(const Duration(milliseconds: 250));
+  testWidgets('360x760 inline celebration, next unsolved model and replay', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 760));
+    await tester.pumpWidget(const Nanogram3DApp());
+    await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('OWON'), findsOneWidget);
-      expect(find.text('KAT 1/5'), findsOneWidget);
-      expect(find.text('3. şahıs'), findsNothing);
-      expect(find.text('1. şahıs'), findsNothing);
-      expect(find.text('Otomatik Döndür'), findsNothing);
-      expect(find.text('Tel Kafes'), findsNothing);
+    expect(find.text('OWON'), findsNothing);
+    expect(find.text('3. şahıs'), findsNothing);
+    expect(find.text('1. şahıs'), findsNothing);
+    expect(find.text('Otomatik Döndür'), findsNothing);
+    expect(find.text('Tel Kafes'), findsNothing);
 
-      await tester.tap(find.text('Altın Taç'));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('KAT 1/5'), findsOneWidget);
+    await tester.tap(find.text('Altın Taç'));
+    await tester.pump(const Duration(milliseconds: 200));
 
-      await tester.tap(find.byTooltip('Hızlı çöz'));
-      await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Hızlı çöz'));
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Stage 1 · 1/3 Kupa'), findsOneWidget);
-      expect(find.text('Altın Taç çözüldü!'), findsOneWidget);
-      expect(find.text('3D Vitrinde Gör'), findsOneWidget);
+    expect(find.text('Stage 1 · 1/3 Kupa'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ConfettiOverlay), findsOneWidget);
+    expect(find.text('Altın Taç Tamamlandı!'), findsOneWidget);
+    expect(find.text('Tekrar Oyna'), findsOneWidget);
+    expect(find.text('Sonraki Model'), findsOneWidget);
 
-      await tester.tap(find.text('3D Vitrinde Gör'));
-      await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Sonraki Model'));
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Otomatik Döndür'), findsOneWidget);
-      expect(find.text('Tel Kafes'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byTooltip('Hızlı çöz'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Stage 1 · 2/3 Kupa'), findsOneWidget);
+    await tester.tap(find.text('Sonraki Model'));
+    await tester.pump();
+    // Last model quick solve -> Stage 1 Tamamlandı! + Replay
+    await tester.tap(find.byTooltip('Hızlı çöz'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Stage 1 Tamamlandı!'), findsOneWidget);
+    expect(find.text('Sonraki Model'), findsNothing);
+    expect(find.text('Tekrar Oyna'), findsOneWidget);
+
+    await tester.tap(find.text('Tekrar Oyna'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(ConfettiOverlay), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Hidden bench keeps the selected layer and rotation is manual', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 760));
+    await tester.pumpWidget(const Nanogram3DApp());
+    await tester.tap(find.byKey(const ValueKey<String>('layer_btn_2')));
+    await tester.pump();
+    await tester.tap(find.text('Masayı Gizle'));
+    await tester.pump();
+    final scene = tester.state<VoxelCanvas3DState>(find.byType(VoxelCanvas3D));
+    final position = scene.getPlatformSlotScreenCenter(1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(scene.getPlatformSlotScreenCenter(1), position);
+    await tester.tap(find.byTooltip('Platformu 45° döndür'));
+    await tester.pump();
+    expect(scene.getPlatformSlotScreenCenter(1), isNot(position));
+    await tester.tap(find.text('Masayı Aç'));
+    await tester.pump();
+    expect(find.text('K3 Satır:'), findsOneWidget);
+    await tester.tap(find.text('3D Vitrin'));
+    await tester.pump();
+    expect(
+      tester.widget<Glb3DViewer>(find.byType(Glb3DViewer)).autoRotate,
+      isFalse,
+    );
+  });
 
   test('Stage 1 occupied cells and ores match every original GLB face', () {
     const ores = {

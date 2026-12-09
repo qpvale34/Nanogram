@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/nonogram_puzzle.dart';
-import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart';
+import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
 
 class PuzzleScreen extends StatefulWidget {
@@ -50,6 +52,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   bool _workbenchOpen = true;
   bool _exploded = false;
+  bool _showExplosionPopup = false;
+  bool _puzzleCompleted = false;
+  Timer? _explosionPopupTimer;
   VoxelExplosionState? _explosion;
   late final AnimationController _explosionController;
   int _confirmAnimTick = 0;
@@ -107,14 +112,18 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     );
     _errorSlots.clear();
     _selectedOre = _activePuzzle.primaryOreForLayer(0);
+    _explosionPopupTimer?.cancel();
     _workbenchOpen = true;
     _exploded = false;
+    _showExplosionPopup = false;
+    _puzzleCompleted = false;
     _explosion = null;
     _stageBanner = 'Kat 1 · Onaylanmadı';
   }
 
   @override
   void dispose() {
+    _explosionPopupTimer?.cancel();
     _explosionController.dispose();
     super.dispose();
   }
@@ -158,6 +167,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _selectLayer(int y) {
     setState(() {
+      _explosionPopupTimer?.cancel();
+      _showExplosionPopup = false;
       _layerIndex = y;
       _selectedOre = _activePuzzle.primaryOreForLayer(y);
       _errorSlots.clear();
@@ -206,13 +217,30 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         }
       }
       _errorSlots.clear();
+      _explosionPopupTimer?.cancel();
       _exploded = false;
+      _showExplosionPopup = false;
       _explosion = null;
     });
   }
 
   void _confirmCurrentLayer() {
-    if (_confirmedLayers[_layerIndex]) return;
+    if (_exploded) return;
+    if (_confirmedLayers[_layerIndex]) {
+      HapticFeedback.selectionClick();
+      _explosionPopupTimer?.cancel();
+      setState(() {
+        _confirmedLayers[_layerIndex] = false;
+        _puzzleCompleted = false;
+        _errorSlots.clear();
+        _exploded = false;
+        _showExplosionPopup = false;
+        _explosion = null;
+        _workbenchOpen = true;
+        _stageBanner = 'Kat ${_layerIndex + 1} · Düzenleniyor';
+      });
+      return;
+    }
     final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
     final List<(int, int)> mismatches = <(int, int)>[];
@@ -243,12 +271,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     } else {
       HapticFeedback.heavyImpact();
       final (int errR, int errC) = mismatches.first;
+      _explosionPopupTimer?.cancel();
       setState(() {
         _errorSlots.clear();
         for (final (int _, int mc) in mismatches) {
           _errorSlots.add(mc);
         }
         _exploded = true;
+        _showExplosionPopup = false;
         _explosion = VoxelExplosionState.create(
           layer: _layerIndex,
           row: errR,
@@ -262,12 +292,18 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _stageBanner = 'Kat ${_layerIndex + 1} · ${mismatches.length} Hata!';
       });
       _explosionController.forward(from: 0.0);
+      _explosionPopupTimer = Timer(const Duration(seconds: 1), () {
+        if (!mounted || !_exploded) return;
+        setState(() => _showExplosionPopup = true);
+      });
     }
   }
 
   void _fixAndRetry() {
+    _explosionPopupTimer?.cancel();
     setState(() {
       _exploded = false;
+      _showExplosionPopup = false;
       _explosion = null;
       _stageBanner = 'Kat ${_layerIndex + 1} · Düzelt ve Onayla';
     });
@@ -325,7 +361,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         }
       }
       _errorSlots.clear();
+      _explosionPopupTimer?.cancel();
       _exploded = false;
+      _showExplosionPopup = false;
       _explosion = null;
       _workbenchOpen = false;
       _confirmAnimTick++;
@@ -350,89 +388,30 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _onPuzzleCompleted() {
     widget.onPuzzleSolved?.call(_activePuzzle.id);
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF151A26),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFD4AF37), width: 1.5),
-          ),
-          title: Row(
-            children: <Widget>[
-              Icon(
-                Icons.auto_awesome_rounded,
-                color: _activePuzzle.accentColor,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${_activePuzzle.title} çözüldü!',
-                  style: const TextStyle(
-                    color: Color(0xFFFDE68A),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                '${_activePuzzle.gemLabel} başarıyla inşa edildi! Şimdi 3D Vitrinde inceleyebilirsin.',
-                style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: 240,
-                height: 190,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Glb3DViewer(
-                    assetPath: _activePuzzle.glbAssetPath,
-                    autoRotate: true,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                setState(_initPuzzleState);
-              },
-              child: const Text(
-                'Tekrar Oyna',
-                style: TextStyle(color: Color(0xFF93C5FD)),
-              ),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                widget.onOpenShowcase?.call(_activePuzzle);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _activePuzzle.accentColor,
-                foregroundColor: Colors.black,
-              ),
-              icon: const Icon(Icons.view_in_ar_rounded, size: 17),
-              label: const Text(
-                '3D Vitrinde Gör',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
-        );
-      },
-    );
+    setState(() {
+      _puzzleCompleted = true;
+      _workbenchOpen = false;
+    });
+  }
+
+  int? get _nextModelIndex {
+    final puzzles = widget._puzzles;
+    if (widget.puzzle != null) return null;
+    for (int offset = 1; offset < puzzles.length; offset++) {
+      final index = (_puzzleIndex + offset) % puzzles.length;
+      if (!(widget.solvedIds?.contains(puzzles[index].id) ?? false)) {
+        return index;
+      }
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final nextModel = _nextModelIndex;
     final int nextUnconfirmed = _confirmedLayers.indexOf(false);
+    final bool offerNextLayer =
+        _confirmedLayers[_layerIndex] && nextUnconfirmed != -1;
     final List<NonogramPuzzle> puzzles = widget._puzzles;
 
     return ColoredBox(
@@ -559,9 +538,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               ),
               const SizedBox(height: 6),
 
-              // 2. Main 3D Platform Viewport + Right SideLayerRail
+              // 2. Main 3D Platform Viewport
               Expanded(
-                flex: _workbenchOpen ? 71 : 9,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
@@ -578,22 +556,132 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         confirmAnimTick: _confirmAnimTick,
                         onPlatformCellTap: _onCellTap,
                       ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        bottom: 8,
-                        child: SideLayerRail(
-                          puzzle: _activePuzzle,
-                          selectedLayer: _layerIndex,
-                          confirmedLayers: _confirmedLayers,
-                          draftLayers: _draftLayers,
-                          onSelectLayer: _selectLayer,
+                      if (!_workbenchOpen && _confirmedLayers[_layerIndex])
+                        Positioned(
+                          top: 6,
+                          left: 6,
+                          child: TextButton.icon(
+                            onPressed: () => _selectLayer(_layerIndex),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: const Text('Masayı Aç'),
+                          ),
                         ),
-                      ),
-                      if (!_workbenchOpen)
+                      if (_puzzleCompleted && !_workbenchOpen)
+                        const Positioned.fill(child: ConfettiOverlay()),
+                      if (!_workbenchOpen && _puzzleCompleted)
                         Positioned(
                           left: 8,
-                          right: 68,
+                          right: 8,
+                          bottom: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xEE141824),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _activePuzzle.accentColor,
+                                width: 1.4,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.auto_awesome_rounded,
+                                      size: 16,
+                                      color: _activePuzzle.accentColor,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        widget.puzzle == null &&
+                                                nextModel == null
+                                            ? 'Stage 1 Tamamlandı!'
+                                            : '${_activePuzzle.title} Tamamlandı!',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFFFDE68A),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  alignment: WrapAlignment.end,
+                                  children: <Widget>[
+                                    OutlinedButton(
+                                      onPressed: () =>
+                                          setState(_initPuzzleState),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(
+                                          0xFF93C5FD,
+                                        ),
+                                        side: const BorderSide(
+                                          color: Color(0xFF3B82F6),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 5,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: const Text(
+                                        'Tekrar Oyna',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    if (widget.puzzle == null &&
+                                        nextModel != null)
+                                      ElevatedButton(
+                                        onPressed: () =>
+                                            _selectPuzzle(nextModel),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              _activePuzzle.accentColor,
+                                          foregroundColor: Colors.black,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 5,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: const Text(
+                                          'Sonraki Model',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (!_workbenchOpen)
+                        Positioned(
+                          left: 8,
+                          right: 8,
                           bottom: 10,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -624,7 +712,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 const SizedBox(width: 6),
                                 ElevatedButton(
                                   onPressed: () {
-                                    if (nextUnconfirmed != -1) {
+                                    if (offerNextLayer) {
                                       _selectLayer(nextUnconfirmed);
                                     } else {
                                       setState(() => _workbenchOpen = true);
@@ -642,7 +730,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: Text(
-                                    nextUnconfirmed != -1
+                                    offerNextLayer
                                         ? 'Sonraki Kat'
                                         : 'Masayı Aç',
                                     maxLines: 1,
@@ -657,7 +745,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             ),
                           ),
                         ),
-                      if (_exploded)
+                      if (_exploded && _showExplosionPopup)
                         Positioned.fill(
                           child: Container(
                             color: const Color(0xAA1F0909),
@@ -744,8 +832,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
               if (_workbenchOpen) ...<Widget>[
                 const SizedBox(height: 4),
-                Expanded(
-                  flex: 29,
+                SizedBox(
+                  height: (MediaQuery.sizeOf(context).height * 0.25).clamp(
+                    170.0,
+                    220.0,
+                  ),
                   child: ElectronicsWorkbench(
                     puzzle: _activePuzzle,
                     layer: _layerIndex,
@@ -759,6 +850,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     exploded: _exploded,
                     onSelectOre: (OreType? ore) =>
                         setState(() => _selectedOre = ore),
+                    onSelectLayer: _selectLayer,
                     onSlotTap: (int c) => _onCellTap(0, c),
                     onClearLayer: _clearCurrentLayer,
                     onConfirmLayer: _confirmCurrentLayer,

@@ -22,7 +22,7 @@ class ShowcaseScreen extends StatefulWidget {
 class _ShowcaseScreenState extends State<ShowcaseScreen> {
   final GlobalKey<Glb3DViewerState> _viewerKey = GlobalKey<Glb3DViewerState>();
   late int _selectedIndex;
-  bool _autoRotate = true;
+  bool _autoRotate = false;
   bool _showWireframe = false;
   bool _showStudioPng = false;
   double _zoomSlider = 1.0;

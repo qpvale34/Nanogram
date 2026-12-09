@@ -95,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
+        height: 54,
         selectedIndex: _tabIndex,
         onDestinationSelected: (int idx) {
           setState(() {

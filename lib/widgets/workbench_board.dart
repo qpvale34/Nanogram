@@ -5,146 +5,9 @@ import 'package:flutter/material.dart';
 import '../models/nonogram_puzzle.dart';
 import 'minecraft_hud.dart';
 
-/// Vertical right-hand tier selector rail (K5 top -> K1 bottom).
-class SideLayerRail extends StatelessWidget {
-  const SideLayerRail({
-    super.key,
-    required this.puzzle,
-    required this.selectedLayer,
-    required this.confirmedLayers,
-    required this.draftLayers,
-    required this.onSelectLayer,
-  });
-
-  final NonogramPuzzle puzzle;
-  final int selectedLayer;
-  final List<bool> confirmedLayers;
-  final List<List<List<OreType?>>> draftLayers;
-  final ValueChanged<int> onSelectLayer;
-
-  int _draftCountForLayer(int y) {
-    int count = 0;
-    for (final List<OreType?> row in draftLayers[y]) {
-      for (final OreType? cell in row) {
-        if (cell != null) count++;
-      }
-    }
-    return count;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xE8141824),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF334155), width: 1.3),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        children: List<Widget>.generate(puzzle.height, (int idx) {
-          final int y = puzzle.height - 1 - idx;
-          final bool isSelected = y == selectedLayer;
-          final bool isConfirmed = confirmedLayers[y];
-          final int draftCount = _draftCountForLayer(y);
-          final OreType primaryOre = puzzle.primaryOreForLayer(y);
-
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: idx < puzzle.height - 1 ? 4 : 0),
-              child: GestureDetector(
-                key: ValueKey<String>('layer_btn_$y'),
-                onTap: () => onSelectLayer(y),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? const Color(0xFF28324B)
-                        : isConfirmed
-                        ? const Color(0xFF152924)
-                        : const Color(0xFF1B2130),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected
-                          ? const Color(0xFFF3D675)
-                          : isConfirmed
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFF334155),
-                      width: isSelected ? 1.8 : 1.1,
-                    ),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(
-                                'K${y + 1}',
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? const Color(0xFFFDE68A)
-                                      : const Color(0xFFE2E8F0),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (isConfirmed) ...<Widget>[
-                                const SizedBox(width: 2),
-                                const Icon(
-                                  Icons.check_circle,
-                                  size: 10,
-                                  color: Color(0xFF34D399),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          MinecraftOreCubeIcon(ore: primaryOre, size: 14),
-                          if (!isConfirmed && draftCount > 0) ...<Widget>[
-                            const SizedBox(height: 1),
-                            Text(
-                              '$draftCount',
-                              style: const TextStyle(
-                                color: Color(0xFF38BDF8),
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-}
-
 /// First-person blue ESD silicone electronics repair mat workbench
-/// featuring molded top ore organizer bins, an OWON-style mini Digital
-/// Multimeter LCD readout, a custom-painted 3D perspective hollow 1x5 open
+/// featuring molded top ore organizer bins, a compact horizontal 5-layer
+/// selector, a custom-painted 3D perspective hollow 1x5 open
 /// cube chamber frame with Nonogram clues, and a bottom 0..40 cm metric ruler.
 class ElectronicsWorkbench extends StatelessWidget {
   const ElectronicsWorkbench({
@@ -160,6 +23,7 @@ class ElectronicsWorkbench extends StatelessWidget {
     required this.errorSlots,
     required this.exploded,
     required this.onSelectOre,
+    required this.onSelectLayer,
     required this.onSlotTap,
     required this.onClearLayer,
     required this.onConfirmLayer,
@@ -177,10 +41,11 @@ class ElectronicsWorkbench extends StatelessWidget {
   final Set<int> errorSlots;
   final bool exploded;
   final ValueChanged<OreType?> onSelectOre;
-  final ValueChanged<int> onSlotTap;
+  final ValueChanged<int> onSelectLayer;
   final VoidCallback onClearLayer;
   final VoidCallback onConfirmLayer;
   final VoidCallback onTogglePreview;
+  final ValueChanged<int> onSlotTap;
 
   @override
   Widget build(BuildContext context) {
@@ -191,12 +56,6 @@ class ElectronicsWorkbench extends StatelessWidget {
     final List<OreClue> rowClues = puzzle.rowCluesForLayer(layer).first;
     final bool rowSatisfied = puzzle.isRowSatisfied(layer, 0, activeRow);
     final List<List<OreClue>> colClues = puzzle.colClues;
-    final int targetCount = puzzle.layerTargetCells(layer);
-
-    int draftCount = 0;
-    for (int c = 0; c < n; c++) {
-      if (activeRow[c] != null) draftCount++;
-    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -206,53 +65,134 @@ class ElectronicsWorkbench extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(7, 6, 7, 4),
           child: Column(
             children: <Widget>[
-              // 1. Top Molded Blue Organizer Trays (5 Ores + X) + OWON Mini LCD
+              // 1. Top Molded Blue Organizer Trays (5 Ores + X)
               SizedBox(
-                height: 36,
+                height: 32,
                 child: Row(
                   children: <Widget>[
+                    for (final OreType ore in OreType.values)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 3),
+                          child: _MoldedOreTray(
+                            trayKey: ValueKey<String>('ore_tray_${ore.name}'),
+                            ore: ore,
+                            label: ore.label,
+                            count: remainingCounts[ore] ?? 0,
+                            selected: selectedOre == ore,
+                            onTap: () => onSelectOre(ore),
+                          ),
+                        ),
+                      ),
                     Expanded(
-                      child: Row(
-                        children: <Widget>[
-                          for (final OreType ore in OreType.values)
-                            Expanded(
+                      child: _MoldedOreTray(
+                        trayKey: const ValueKey<String>('ore_tray_mark'),
+                        ore: null,
+                        label: 'İşaret',
+                        count: 0,
+                        selected: selectedOre == null,
+                        onTap: () => onSelectOre(null),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 2),
+
+              // 1b. Compact Horizontal 5-Layer Selector (K1..K5)
+              SizedBox(
+                height: 24,
+                child: Row(
+                  children: List<Widget>.generate(puzzle.height, (int y) {
+                    final bool isSelected = y == layer;
+                    final bool layerConfirmed = confirmedLayers[y];
+                    int layerDraftCount = 0;
+                    for (final List<OreType?> row in draftLayers[y]) {
+                      for (final OreType? cell in row) {
+                        if (cell != null) layerDraftCount++;
+                      }
+                    }
+                    final OreType primaryOre = puzzle.primaryOreForLayer(y);
+
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          right: y < puzzle.height - 1 ? 3 : 0,
+                        ),
+                        child: GestureDetector(
+                          key: ValueKey<String>('layer_btn_$y'),
+                          onTap: () => onSelectLayer(y),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFF28324B)
+                                  : layerConfirmed
+                                  ? const Color(0xFF152924)
+                                  : const Color(0xFF135EA6),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFFF3D675)
+                                    : layerConfirmed
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF42A5F5)
+                                          .withValues(alpha: 0.45),
+                                width: isSelected ? 1.6 : 1.0,
+                              ),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
                               child: Padding(
-                                padding: const EdgeInsets.only(right: 3),
-                                child: _MoldedOreTray(
-                                  trayKey: ValueKey<String>(
-                                    'ore_tray_${ore.name}',
-                                  ),
-                                  ore: ore,
-                                  label: ore.label,
-                                  count: remainingCounts[ore] ?? 0,
-                                  selected: selectedOre == ore,
-                                  onTap: () => onSelectOre(ore),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    MinecraftOreCubeIcon(
+                                      ore: primaryOre,
+                                      size: 11,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'K${y + 1}',
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? const Color(0xFFFDE68A)
+                                            : const Color(0xFFE2E8F0),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    if (layerConfirmed) ...<Widget>[
+                                      const SizedBox(width: 2),
+                                      const Icon(
+                                        Icons.check_circle,
+                                        size: 10,
+                                        color: Color(0xFF34D399),
+                                      ),
+                                    ] else if (layerDraftCount > 0) ...<Widget>[
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '$layerDraftCount',
+                                        style: const TextStyle(
+                                          color: Color(0xFF38BDF8),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ),
-                          Expanded(
-                            child: _MoldedOreTray(
-                              trayKey: const ValueKey<String>('ore_tray_mark'),
-                              ore: null,
-                              label: 'İşaret',
-                              count: 0,
-                              selected: selectedOre == null,
-                              onTap: () => onSelectOre(null),
-                            ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 5),
-                    _OwonMiniMultimeter(
-                      layer: layer,
-                      totalLayers: puzzle.height,
-                      draftCount: draftCount,
-                      targetCount: targetCount,
-                      isConfirmed: isConfirmed,
-                      exploded: exploded,
-                    ),
-                  ],
+                    );
+                  }),
                 ),
               ),
               const SizedBox(height: 2),
@@ -315,29 +255,33 @@ class ElectronicsWorkbench extends StatelessWidget {
                           ),
                         ),
                       ),
-                    IconButton(
-                      tooltip: 'Model Aşaması',
+                    TextButton(
                       onPressed: onTogglePreview,
-                      padding: const EdgeInsets.all(2),
-                      constraints: const BoxConstraints(
-                        minWidth: 26,
-                        minHeight: 24,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      icon: const Icon(
-                        Icons.visibility_rounded,
-                        size: 16,
-                        color: Color(0xFFE0F2FE),
+                      child: const Text(
+                        'Masayı Gizle',
+                        style: TextStyle(
+                          color: Color(0xFFE0F2FE),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 3),
                     ElevatedButton(
                       key: const ValueKey<String>('confirm_layer_btn'),
-                      onPressed: isConfirmed ? null : onConfirmLayer,
+                      onPressed: onConfirmLayer,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        disabledBackgroundColor: const Color(0xFF0E4A84),
-                        foregroundColor: const Color(0xFF052E16),
-                        disabledForegroundColor: const Color(0xFF93C5FD),
+                        backgroundColor: isConfirmed
+                            ? const Color(0xFF0E4A84)
+                            : const Color(0xFF10B981),
+                        foregroundColor: isConfirmed
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF052E16),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         minimumSize: const Size(0, 24),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -346,7 +290,7 @@ class ElectronicsWorkbench extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        isConfirmed ? 'Onaylı' : 'Onayla',
+                        isConfirmed ? 'Onayı Kaldır' : 'Onayla',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
@@ -635,128 +579,6 @@ class _MoldedOreTray extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _OwonMiniMultimeter extends StatelessWidget {
-  const _OwonMiniMultimeter({
-    required this.layer,
-    required this.totalLayers,
-    required this.draftCount,
-    required this.targetCount,
-    required this.isConfirmed,
-    required this.exploded,
-  });
-
-  final int layer;
-  final int totalLayers;
-  final int draftCount;
-  final int targetCount;
-  final bool isConfirmed;
-  final bool exploded;
-
-  @override
-  Widget build(BuildContext context) {
-    final String statusText = exploded
-        ? 'OVERLOAD'
-        : isConfirmed
-        ? 'OK ✓'
-        : '$draftCount/$targetCount BLK';
-    final Color lcdBg = exploded
-        ? const Color(0xFF7F1D1D)
-        : const Color(0xFFC7D8B6);
-    final Color lcdFg = exploded
-        ? const Color(0xFFFEE2E2)
-        : const Color(0xFF102116);
-
-    return Container(
-      width: 96,
-      padding: const EdgeInsets.fromLTRB(5, 3, 5, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E242E),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: exploded ? const Color(0xFFEF4444) : const Color(0xFF475569),
-          width: exploded ? 1.6 : 1.1,
-        ),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x66061830),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              const Text(
-                'OWON',
-                style: TextStyle(
-                  color: Color(0xFF38BDF8),
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: exploded
-                      ? const Color(0xFFEF4444)
-                      : isConfirmed
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFF59E0B),
-                ),
-              ),
-            ],
-          ),
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: lcdBg,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: const Color(0xFF0F172A), width: 1),
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      'KAT ${layer + 1}/$totalLayers',
-                      style: TextStyle(
-                        color: lcdFg,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                    Text(
-                      statusText,
-                      style: TextStyle(
-                        color: lcdFg,
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

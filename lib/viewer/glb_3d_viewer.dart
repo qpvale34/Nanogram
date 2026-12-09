@@ -19,6 +19,16 @@ class GlbMaterial {
   final double roughness;
   final String name;
 
+  // Sculta trophies have two horizontal separating planes. Sorting by face
+  // centroid alone lets long plinth triangles cover objects above them.
+  int trophyPaintOrder(double eyeHeight) {
+    if (name == 'slate_matte') return eyeHeight < 0.35 ? 2 : 0;
+    if (name == 'gold_trim') {
+      return eyeHeight >= 0.35 && eyeHeight < 0.54 ? 2 : 1;
+    }
+    return eyeHeight < 0.54 ? 0 : 2;
+  }
+
   Color studioColor(double nx, double ny, double nz) {
     // Light vectors (key + cool rim)
     const double lx = 0.45, ly = 0.78, lz = 0.43;
@@ -396,7 +406,7 @@ class Glb3DViewer extends StatefulWidget {
   const Glb3DViewer({
     super.key,
     required this.assetPath,
-    this.autoRotate = true,
+    this.autoRotate = false,
     this.showWireframe = false,
     this.onTelemetry,
   });
@@ -554,11 +564,13 @@ class _ProjectedTri {
     required this.x2,
     required this.y2,
     required this.depth,
+    required this.paintOrder,
     required this.color,
   });
 
   final double x0, y0, x1, y1, x2, y2;
   final double depth;
+  final int paintOrder;
   final Color color;
 }
 
@@ -623,6 +635,8 @@ class _GlbPainter extends CustomPainter {
       tz[i] = z2;
     }
 
+    const eyeDistance = 3.2;
+    final eyeHeight = mesh.normCenter[1] + eyeDistance * sinP * mesh.normRadius;
     final List<_ProjectedTri> projected = <_ProjectedTri>[];
     for (final GlbTriangle tri in mesh.triangles) {
       final double ax = tx[tri.i0], ay = ty[tri.i0], az = tz[tri.i0];
@@ -636,8 +650,8 @@ class _GlbPainter extends CustomPainter {
       double ny = uz * vx - ux * vz;
       double nz = ux * vy - uy * vx;
 
-      // Backface culling in view space (camera looks toward -Z, so front faces have nz > 0)
-      if (nz <= 0.0) continue;
+      // Cull relative to the perspective eye, including at grazing angles.
+      if (nz * (eyeDistance - az) - nx * ax - ny * ay <= 0) continue;
 
       final double nLen = math.sqrt(nx * nx + ny * ny + nz * nz);
       if (nLen < 1e-6) continue;
@@ -645,9 +659,9 @@ class _GlbPainter extends CustomPainter {
       ny /= nLen;
       nz /= nLen;
 
-      final double p0 = 3.2 / (3.2 - az);
-      final double p1 = 3.2 / (3.2 - bz);
-      final double p2 = 3.2 / (3.2 - cz3);
+      final double p0 = eyeDistance / (eyeDistance - az);
+      final double p1 = eyeDistance / (eyeDistance - bz);
+      final double p2 = eyeDistance / (eyeDistance - cz3);
 
       projected.add(
         _ProjectedTri(
@@ -658,13 +672,19 @@ class _GlbPainter extends CustomPainter {
           x2: cx + cx3 * scale * p2,
           y2: cy - cy3 * scale * p2,
           depth: (az + bz + cz3) / 3.0,
+          paintOrder: mesh.materials[tri.materialIndex].trophyPaintOrder(
+            eyeHeight,
+          ),
           color: mesh.materials[tri.materialIndex].studioColor(nx, ny, nz),
         ),
       );
     }
 
     // Painter's algorithm (back to front)
-    projected.sort((a, b) => a.depth.compareTo(b.depth));
+    projected.sort((a, b) {
+      final order = a.paintOrder.compareTo(b.paintOrder);
+      return order == 0 ? a.depth.compareTo(b.depth) : order;
+    });
 
     if (projected.isNotEmpty) {
       final int triCount = projected.length;

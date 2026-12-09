@@ -178,7 +178,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   double _baseZoom = _heroZoom;
 
   double _confirmPop = 1.0;
-  bool _isDragging = false;
+
   Size _viewportSize = Size.zero;
 
   GlbMeshData? _glbMesh;
@@ -193,7 +193,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   void initState() {
     super.initState();
 
-    _ticker = createTicker(_onTick)..start();
+    _ticker = createTicker(_onTick);
     _loadGlbMesh();
   }
 
@@ -202,6 +202,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     super.didUpdateWidget(oldWidget);
     if (widget.confirmAnimTick != oldWidget.confirmAnimTick) {
       _confirmPop = 0.0;
+      _lastTick = Duration.zero;
+      if (!_ticker.isActive) _ticker.start();
     }
     if (widget.puzzle.glbAssetPath != _loadedAssetPath) {
       _loadGlbMesh();
@@ -260,10 +262,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       dirty = true;
     }
 
-    if (!widget.workbenchOpen && !_isDragging && widget.explosion == null) {
-      _yaw += dt * 0.35;
-      dirty = true;
-    }
+    if (_confirmPop >= 1.0) _ticker.stop();
 
     if (dirty && mounted) {
       setState(() {});
@@ -317,7 +316,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final _Vec3 up = right.cross(forward).normalized();
 
     // Frame all five rows while editing. Pull back to include the whole plinth on confirmation.
-    final double width = math.max(1.0, size.width - 58);
+    final double width = math.max(1.0, size.width);
     final double height = math.max(
       1.0,
       size.height - (widget.workbenchOpen ? 8 : 50),
@@ -439,49 +438,58 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
           );
         }
 
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onScaleStart: (ScaleStartDetails details) {
-            _isDragging = true;
-            _baseZoom = _zoom;
-          },
-          onScaleUpdate: (ScaleUpdateDetails details) {
-            setState(() {
-              if (details.pointerCount >= 2 && details.scale != 1.0) {
-                _zoom = (_baseZoom * details.scale).clamp(0.72, 1.65);
-              } else {
-                _yaw += details.focalPointDelta.dx * 0.01;
-                _pitch = (_pitch + details.focalPointDelta.dy * 0.008).clamp(
-                  0.12,
-                  1.18,
-                );
-              }
-            });
-          },
-          onScaleEnd: (_) {
-            _isDragging = false;
-          },
-          onTapUp: _handleTapUp,
-          child: Transform.translate(
-            offset: shake,
-            child: CustomPaint(
-              size: _viewportSize,
-              painter: _VoxelWorldPainter(
-                puzzle: widget.puzzle,
-                selectedLayer: widget.selectedLayer,
-                confirmedLayers: widget.confirmedLayers,
-                draftLayers: widget.draftLayers,
-                markedLayers: widget.markedLayers,
-                workbenchOpen: widget.workbenchOpen,
-                explosion: widget.explosion,
-                confirmPop: _confirmPop,
-                camera: cam,
-                glbMesh: _glbMesh,
-                glbTriCells: _glbTriCells,
-                glbWorldVerts: _glbWorldVerts,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (ScaleStartDetails details) {
+                _baseZoom = _zoom;
+              },
+              onScaleUpdate: (ScaleUpdateDetails details) {
+                setState(() {
+                  if (details.pointerCount >= 2 && details.scale != 1.0) {
+                    _zoom = (_baseZoom * details.scale).clamp(0.72, 1.65);
+                  } else {
+                    _yaw += details.focalPointDelta.dx * 0.01;
+                    _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
+                        .clamp(0.12, 1.18);
+                  }
+                });
+              },
+
+              onTapUp: _handleTapUp,
+              child: Transform.translate(
+                offset: shake,
+                child: CustomPaint(
+                  size: _viewportSize,
+                  painter: _VoxelWorldPainter(
+                    puzzle: widget.puzzle,
+                    selectedLayer: widget.selectedLayer,
+                    confirmedLayers: widget.confirmedLayers,
+                    draftLayers: widget.draftLayers,
+                    markedLayers: widget.markedLayers,
+                    workbenchOpen: widget.workbenchOpen,
+                    explosion: widget.explosion,
+                    confirmPop: _confirmPop,
+                    camera: cam,
+                    glbMesh: _glbMesh,
+                    glbTriCells: _glbTriCells,
+                    glbWorldVerts: _glbWorldVerts,
+                  ),
+                ),
               ),
             ),
-          ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: IconButton.filledTonal(
+                tooltip: 'Platformu 45° döndür',
+                onPressed: () => setState(() => _yaw += math.pi / 4),
+                icon: const Icon(Icons.rotate_right),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -621,6 +629,9 @@ class _VoxelWorldPainter extends CustomPainter {
 
         ops.add(
           _DrawOp(
+            paintOrder: mat.trophyPaintOrder(
+              (camera.camPos.y - _pedestalTop) * 0.22 + 0.54,
+            ),
             depth: (center - camera.camPos).dot(camera.forward),
             draw: (Canvas c2) {
               c2.drawPath(
@@ -882,7 +893,10 @@ class _VoxelWorldPainter extends CustomPainter {
     }
 
     // Painter's algorithm back-to-front per voxel cube / pad / debris block
-    ops.sort((_DrawOp a, _DrawOp b) => b.depth.compareTo(a.depth));
+    ops.sort((a, b) {
+      final order = a.paintOrder.compareTo(b.paintOrder);
+      return order == 0 ? b.depth.compareTo(a.depth) : order;
+    });
     for (final _DrawOp op in ops) {
       op.draw(canvas);
     }
@@ -1223,7 +1237,8 @@ class _RenderQuad {
 }
 
 class _DrawOp {
-  const _DrawOp({required this.depth, required this.draw});
+  const _DrawOp({required this.depth, required this.draw, this.paintOrder = 2});
+  final int paintOrder;
 
   final double depth;
   final void Function(Canvas canvas) draw;
