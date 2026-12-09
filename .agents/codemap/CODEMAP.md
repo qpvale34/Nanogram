@@ -1,6 +1,6 @@
 # Reklam Getirisi Uygulamasi Structural Codemap (Auto-Generated)
 
-- **Scope**: 11 source files | 4904 lines | ~40,990 raw tokens | 140 symbols
+- **Scope**: 11 source files | 5105 lines | ~42,740 raw tokens | 142 symbols
 - **Rule**: Read this map or query `reklam_getirisi_uygulamasi-codemap` MCP / `scripts/codemap_indexer.py --query <term>` first, then open ONLY exact `StartLine..EndLine` slices with `read_file`.
 
 ## Cross-Layer Architecture Links
@@ -8,7 +8,7 @@
 |---|---|---|
 
 ## Models (`lib/model`)
-- **`lib/models/nonogram_puzzle.dart`** (497L): `OreType`(L3-L3) `OreTypeMeta`(L5-L140) `OreClue`(L142-L147) `NonogramPuzzle`(L149-L341) -> `label`:L6-19, `shortLabel`:L21-34, `seed`:L126-139, `height`:L170-170, `depth`:L171-171, `size`:L172-172, `layerTargetCells`:L174-182, `totalTargetCells`:L184-190, +7 more
+- **`lib/models/nonogram_puzzle.dart`** (485L): `OreType`(L3-L3) `OreTypeMeta`(L5-L140) `OreClue`(L142-L147) `NonogramPuzzle`(L149-L341) -> `label`:L6-19, `shortLabel`:L21-34, `seed`:L126-139, `height`:L170-170, `depth`:L171-171, `size`:L172-172, `layerTargetCells`:L174-182, `totalTargetCells`:L184-190, +7 more
 
 ## Entrypoint & Core Utils (`lib/`)
 - **`lib/main.dart`** (39L): `Nanogram3DApp`(L9-L39) -> `main`:L5-7, `build`:L13-38
@@ -19,11 +19,11 @@
 - **`lib/widgets/workbench_board.dart`** (1096L): `SideLayerRail`(L9-L143) `ElectronicsWorkbench`(L149-L536) `_MoldedOreTray`(L538-L641) `_OwonMiniMultimeter`(L643-L763) -> `_draftCountForLayer`:L25-33, `build`:L36-142, `build`:L186-186, `build`:L556-640, `build`:L661-762, `paint`:L769-845, `shouldRepaint`:L848-848, `paint`:L870-999, +4 more
 
 ## UI Screens & Widgets (`lib/view`)
-- **`lib/viewer/glb_3d_viewer.dart`** (712L): `GlbMaterial`(L9-L19) `GlbTriangle`(L21-L33) `GlbMeshData`(L35-L49) `GlbLoader`(L51-L345) -> `vertexCount`:L46-46, `triangleCount`:L47-47, `materialCount`:L48-48, `fromAsset`:L52-57, `processMesh`:L145-210, `_linearToSrgb`:L290-293, `_readVec3Accessor`:L295-317, `_readScalarIntAccessor`:L319-344, +10 more
-- **`lib/viewer/voxel_canvas_3d.dart`** (1071L): `DebrisParticle`(L10-L26) `VoxelExplosionState`(L28-L115) `VoxelCanvas3D`(L117-L143) `VoxelCanvas3DState`(L145-L401) -> `createState`:L142-142, `_targetFocusY`:L165-167, `initState`:L170-174, `didUpdateWidget`:L177-182, `dispose`:L185-188, `_onTick`:L190-216, `resetCamera`:L218-224, `_handleTapUp`:L274-320, +13 more
+- **`lib/viewer/glb_3d_viewer.dart`** (723L): `GlbMaterial`(L9-L59) `GlbTriangle`(L61-L73) `GlbMeshData`(L75-L93) `GlbLoader`(L95-L393) -> `vertexCount`:L90-90, `triangleCount`:L91-91, `materialCount`:L92-92, `fromAsset`:L96-101, `processMesh`:L190-255, `_linearToSrgb`:L338-341, `_readVec3Accessor`:L343-365, `_readScalarIntAccessor`:L367-392, +10 more
+- **`lib/viewer/voxel_canvas_3d.dart`** (1230L): `DebrisParticle`(L12-L28) `VoxelExplosionState`(L30-L117) `TrophyGrid`(L120-L138) `VoxelCanvas3D`(L140-L166) -> `stageCellForTriangle`:L121-137, `rawCenter`:L126-132, `createState`:L165-165, `initState`:L193-198, `didUpdateWidget`:L201-209, `_loadGlbMesh`:L211-243, `dispose`:L246-249, `_onTick`:L251-271, +14 more
 
 ## Native Android Kotlin (`android/.../reklam_getirisi_uygulamasi`)
 - **`android/app/src/main/kotlin/com/reklamgetirisi/reklam_getirisi_uygulamasi/MainActivity.kt`** (5L): `MainActivity`(L5-L5)
 
 ## Unit & Integration Tests (`test/`)
-- **`test/widget_test.dart`** (152L): -> `main`:L8-152
+- **`test/widget_test.dart`** (195L): -> `main`:L11-195

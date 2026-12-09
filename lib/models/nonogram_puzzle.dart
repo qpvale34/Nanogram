@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum OreType { ruby, gold, emerald, diamond, obsidian }
+enum OreType { ruby, gold, emerald, sapphire, obsidian }
 
 extension OreTypeMeta on OreType {
   String get label {
@@ -11,8 +11,8 @@ extension OreTypeMeta on OreType {
         return 'Altın';
       case OreType.emerald:
         return 'Zümrüt';
-      case OreType.diamond:
-        return 'Elmas';
+      case OreType.sapphire:
+        return 'Safir';
       case OreType.obsidian:
         return 'Obsidyen';
     }
@@ -26,8 +26,8 @@ extension OreTypeMeta on OreType {
         return 'Altın';
       case OreType.emerald:
         return 'Zümrüt';
-      case OreType.diamond:
-        return 'Elmas';
+      case OreType.sapphire:
+        return 'Safir';
       case OreType.obsidian:
         return 'Obsid.';
     }
@@ -41,8 +41,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFF59E0B);
       case OreType.emerald:
         return const Color(0xFF10B981);
-      case OreType.diamond:
-        return const Color(0xFF06B6D4);
+      case OreType.sapphire:
+        return const Color(0xFF326ACE);
       case OreType.obsidian:
         return const Color(0xFF4C1D95);
     }
@@ -56,8 +56,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFCD34D);
       case OreType.emerald:
         return const Color(0xFF34D399);
-      case OreType.diamond:
-        return const Color(0xFF67E8F9);
+      case OreType.sapphire:
+        return const Color(0xFF82B2FF);
       case OreType.obsidian:
         return const Color(0xFF7C3AED);
     }
@@ -71,8 +71,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFB45309);
       case OreType.emerald:
         return const Color(0xFF047857);
-      case OreType.diamond:
-        return const Color(0xFF0E7490);
+      case OreType.sapphire:
+        return const Color(0xFF234CA2);
       case OreType.obsidian:
         return const Color(0xFF2E1065);
     }
@@ -86,8 +86,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFF78350F);
       case OreType.emerald:
         return const Color(0xFF064E3B);
-      case OreType.diamond:
-        return const Color(0xFF164E63);
+      case OreType.sapphire:
+        return const Color(0xFF172D61);
       case OreType.obsidian:
         return const Color(0xFF1A0B3B);
     }
@@ -101,8 +101,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFEF3C7);
       case OreType.emerald:
         return const Color(0xFFD1FAE5);
-      case OreType.diamond:
-        return const Color(0xFFCFFAFE);
+      case OreType.sapphire:
+        return const Color(0xFFC9DDFF);
       case OreType.obsidian:
         return const Color(0xFFC4B5FD);
     }
@@ -116,8 +116,8 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFFFBEB);
       case OreType.emerald:
         return const Color(0xFFECFDF5);
-      case OreType.diamond:
-        return const Color(0xFFECFEFF);
+      case OreType.sapphire:
+        return const Color(0xFFEFF6FF);
       case OreType.obsidian:
         return const Color(0xFFEDE9FE);
     }
@@ -131,7 +131,7 @@ extension OreTypeMeta on OreType {
         return 202;
       case OreType.emerald:
         return 303;
-      case OreType.diamond:
+      case OreType.sapphire:
         return 404;
       case OreType.obsidian:
         return 505;
@@ -352,23 +352,11 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
-        <OreType?>[
-          OreType.obsidian,
-          OreType.ruby,
-          OreType.ruby,
-          OreType.ruby,
-          OreType.obsidian,
-        ],
+        <OreType?>[null, null, OreType.ruby, null, null],
       ],
       // y = 1
       <List<OreType?>>[
-        <OreType?>[
-          OreType.ruby,
-          OreType.ruby,
-          OreType.gold,
-          OreType.ruby,
-          OreType.ruby,
-        ],
+        <OreType?>[null, OreType.ruby, OreType.ruby, OreType.ruby, null],
       ],
       // y = 2
       <List<OreType?>>[
@@ -385,7 +373,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
         <OreType?>[
           OreType.ruby,
           OreType.ruby,
-          null,
+          OreType.ruby,
           OreType.ruby,
           OreType.ruby,
         ],
@@ -407,21 +395,15 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
-        <OreType?>[
-          OreType.obsidian,
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-          OreType.obsidian,
-        ],
+        <OreType?>[null, OreType.gold, OreType.gold, OreType.gold, null],
       ],
       // y = 1
       <List<OreType?>>[
         <OreType?>[
           OreType.gold,
-          OreType.ruby,
           OreType.gold,
-          OreType.emerald,
+          OreType.gold,
+          OreType.gold,
           OreType.gold,
         ],
       ],
@@ -430,7 +412,7 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
         <OreType?>[
           OreType.gold,
           OreType.gold,
-          OreType.diamond,
+          OreType.gold,
           OreType.gold,
           OreType.gold,
         ],
@@ -441,35 +423,35 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
       ],
       // y = 4 (Üst Zirve)
       <List<OreType?>>[
-        <OreType?>[OreType.ruby, null, OreType.diamond, null, OreType.ruby],
+        <OreType?>[
+          OreType.sapphire,
+          null,
+          OreType.ruby,
+          null,
+          OreType.sapphire,
+        ],
       ],
     ],
   ),
   NonogramPuzzle(
     id: 'crystal',
-    title: 'Zümrüt Kule',
-    subtitle: '5×5×1 · Tapınak Dikilitaşı',
-    gemLabel: 'Zümrüt Kristal Kupa',
+    title: 'Zümrüt Elmas',
+    subtitle: '5×5×1 · Zümrüt Kristal',
+    gemLabel: 'Zümrüt Elmas Kupa',
     accentColor: Color(0xFF17BF63),
     glbAssetPath: 'assets/models/crystal_trophy.glb',
     pngAssetPath: 'assets/models/crystal_trophy.png',
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
-        <OreType?>[
-          OreType.obsidian,
-          OreType.obsidian,
-          OreType.emerald,
-          OreType.obsidian,
-          OreType.obsidian,
-        ],
+        <OreType?>[null, null, OreType.emerald, null, null],
       ],
       // y = 1
       <List<OreType?>>[
         <OreType?>[
           null,
           OreType.emerald,
-          OreType.diamond,
+          OreType.emerald,
           OreType.emerald,
           null,
         ],
@@ -477,16 +459,22 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
       // y = 2
       <List<OreType?>>[
         <OreType?>[
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
           null,
           OreType.emerald,
           OreType.emerald,
           OreType.emerald,
           null,
         ],
-      ],
-      // y = 3
-      <List<OreType?>>[
-        <OreType?>[null, null, OreType.diamond, null, null],
       ],
       // y = 4 (Üst Zirve)
       <List<OreType?>>[

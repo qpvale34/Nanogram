@@ -66,7 +66,7 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 child: Text(
-                  '${_solvedIds.length}/${kBuiltInPuzzles.length} Kupa',
+                  'Stage 1 · ${_solvedIds.length}/${kBuiltInPuzzles.length} Kupa',
                   style: const TextStyle(
                     color: Color(0xFFD4AF37),
                     fontSize: 12,

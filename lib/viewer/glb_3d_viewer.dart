@@ -11,11 +11,51 @@ class GlbMaterial {
     required this.baseColor,
     required this.metallic,
     required this.roughness,
+    this.name = '',
   });
 
   final Color baseColor;
   final double metallic;
   final double roughness;
+  final String name;
+
+  Color studioColor(double nx, double ny, double nz) {
+    // Light vectors (key + cool rim)
+    const double lx = 0.45, ly = 0.78, lz = 0.43;
+    const double rx = -0.6, ry = 0.4, rz = -0.7;
+
+    final double keyDiff = math.max(0.0, nx * lx + ny * ly + nz * lz);
+    final double rimDiff = math.max(0.0, nx * rx + ny * ry + nz * rz);
+
+    final double specPower = (1.0 - roughness).clamp(0.1, 0.95) * 28.0 + 4.0;
+    // Halfway vector for key light + view (0, 0, 1)
+    final double hx = lx, hy = ly, hz = lz + 1.0;
+    final double hLen = math.sqrt(hx * hx + hy * hy + hz * hz);
+    final double ndoth = math.max(0.0, (nx * hx + ny * hy + nz * hz) / hLen);
+    final double spec = math.pow(ndoth, specPower) * (0.35 + metallic * 0.55);
+
+    final double hemi = 0.24 + 0.14 * (ny * 0.5 + 0.5);
+    final double intensity = (hemi + keyDiff * 0.72 + rimDiff * 0.22).clamp(
+      0.0,
+      1.35,
+    );
+
+    final Color base = baseColor;
+    final int r = ((base.r * 255.0) * intensity + spec * 255.0).round().clamp(
+      0,
+      255,
+    );
+    final int g = ((base.g * 255.0) * intensity + spec * 245.0).round().clamp(
+      0,
+      255,
+    );
+    final int b = ((base.b * 255.0) * intensity + spec * 225.0).round().clamp(
+      0,
+      255,
+    );
+
+    return Color.fromARGB(255, r, g, b);
+  }
 }
 
 class GlbTriangle {
@@ -37,11 +77,15 @@ class GlbMeshData {
     required this.vertices,
     required this.triangles,
     required this.materials,
+    this.normCenter = const <double>[0.0, 0.0, 0.0],
+    this.normRadius = 1.0,
   });
 
   final List<double> vertices; // x, y, z interleaved
   final List<GlbTriangle> triangles;
   final List<GlbMaterial> materials;
+  final List<double> normCenter; // raw GLB center (cx, cy, cz)
+  final double normRadius; // raw GLB maxRadius
 
   int get vertexCount => vertices.length ~/ 3;
   int get triangleCount => triangles.length;
@@ -109,6 +153,7 @@ class GlbLoader {
       final double b = _linearToSrgb((factor[2] as num).toDouble());
       final double a = factor.length > 3 ? (factor[3] as num).toDouble() : 1.0;
       return GlbMaterial(
+        name: mat['name'] as String? ?? '',
         baseColor: Color.fromRGBO(
           (r * 255).round().clamp(0, 255),
           (g * 255).round().clamp(0, 255),
@@ -239,6 +284,7 @@ class GlbLoader {
     }
 
     // Center mesh at origin and normalize scale so max bounding radius = 1.0
+    double cx = 0.0, cy = 0.0, cz = 0.0, maxRadius = 1.0;
     if (allVertices.isNotEmpty) {
       double minX = double.infinity,
           minY = double.infinity,
@@ -257,10 +303,10 @@ class GlbLoader {
         if (y > maxY) maxY = y;
         if (z > maxZ) maxZ = z;
       }
-      final double cx = (minX + maxX) * 0.5;
-      final double cy = (minY + maxY) * 0.5;
-      final double cz = (minZ + maxZ) * 0.5;
-      double maxRadius = 0.0;
+      cx = (minX + maxX) * 0.5;
+      cy = (minY + maxY) * 0.5;
+      cz = (minZ + maxZ) * 0.5;
+      maxRadius = 0.0;
       for (int i = 0; i < allVertices.length; i += 3) {
         allVertices[i] -= cx;
         allVertices[i + 1] -= cy;
@@ -284,6 +330,8 @@ class GlbLoader {
       vertices: allVertices,
       triangles: allTriangles,
       materials: materials,
+      normCenter: <double>[cx, cy, cz],
+      normRadius: maxRadius,
     );
   }
 
@@ -575,10 +623,6 @@ class _GlbPainter extends CustomPainter {
       tz[i] = z2;
     }
 
-    // Light vectors (key + cool rim)
-    const double lx = 0.45, ly = 0.78, lz = 0.43;
-    const double rx = -0.6, ry = 0.4, rz = -0.7;
-
     final List<_ProjectedTri> projected = <_ProjectedTri>[];
     for (final GlbTriangle tri in mesh.triangles) {
       final double ax = tx[tri.i0], ay = ty[tri.i0], az = tz[tri.i0];
@@ -601,39 +645,6 @@ class _GlbPainter extends CustomPainter {
       ny /= nLen;
       nz /= nLen;
 
-      final double keyDiff = math.max(0.0, nx * lx + ny * ly + nz * lz);
-      final double rimDiff = math.max(0.0, nx * rx + ny * ry + nz * rz);
-
-      final GlbMaterial mat = mesh.materials[tri.materialIndex];
-      final double specPower =
-          (1.0 - mat.roughness).clamp(0.1, 0.95) * 28.0 + 4.0;
-      // Halfway vector for key light + view (0, 0, 1)
-      final double hx = lx, hy = ly, hz = lz + 1.0;
-      final double hLen = math.sqrt(hx * hx + hy * hy + hz * hz);
-      final double ndoth = math.max(0.0, (nx * hx + ny * hy + nz * hz) / hLen);
-      final double spec =
-          math.pow(ndoth, specPower) * (0.35 + mat.metallic * 0.55);
-
-      final double hemi = 0.24 + 0.14 * (ny * 0.5 + 0.5);
-      final double intensity = (hemi + keyDiff * 0.72 + rimDiff * 0.22).clamp(
-        0.0,
-        1.35,
-      );
-
-      final Color base = mat.baseColor;
-      final int r = ((base.r * 255.0) * intensity + spec * 255.0).round().clamp(
-        0,
-        255,
-      );
-      final int g = ((base.g * 255.0) * intensity + spec * 245.0).round().clamp(
-        0,
-        255,
-      );
-      final int b = ((base.b * 255.0) * intensity + spec * 225.0).round().clamp(
-        0,
-        255,
-      );
-
       final double p0 = 3.2 / (3.2 - az);
       final double p1 = 3.2 / (3.2 - bz);
       final double p2 = 3.2 / (3.2 - cz3);
@@ -647,7 +658,7 @@ class _GlbPainter extends CustomPainter {
           x2: cx + cx3 * scale * p2,
           y2: cy - cy3 * scale * p2,
           depth: (az + bz + cz3) / 3.0,
-          color: Color.fromARGB(255, r, g, b),
+          color: mesh.materials[tri.materialIndex].studioColor(nx, ny, nz),
         ),
       );
     }

@@ -561,7 +561,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
               // 2. Main 3D Platform Viewport + Right SideLayerRail
               Expanded(
-                flex: _workbenchOpen ? 4 : 9,
+                flex: _workbenchOpen ? 71 : 9,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
@@ -743,9 +743,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               ),
 
               if (_workbenchOpen) ...<Widget>[
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Expanded(
-                  flex: 5,
+                  flex: 29,
                   child: ElectronicsWorkbench(
                     puzzle: _activePuzzle,
                     layer: _layerIndex,

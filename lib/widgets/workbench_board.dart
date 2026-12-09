@@ -208,7 +208,7 @@ class ElectronicsWorkbench extends StatelessWidget {
             children: <Widget>[
               // 1. Top Molded Blue Organizer Trays (5 Ores + X) + OWON Mini LCD
               SizedBox(
-                height: 46,
+                height: 36,
                 child: Row(
                   children: <Widget>[
                     Expanded(
@@ -255,11 +255,11 @@ class ElectronicsWorkbench extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
 
               // 2. Molded Silicone Instrument Strip: Row Clue + Actions
               Container(
-                height: 28,
+                height: 26,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
                   color: const Color(0xFF135EA6),
@@ -356,7 +356,7 @@ class ElectronicsWorkbench extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
 
               // 3. Center Work Area: Vertical Column Clues + 3D Hollow 1x5 Cube Frame
               Expanded(
@@ -365,16 +365,16 @@ class ElectronicsWorkbench extends StatelessWidget {
                     final double maxW = constraints.maxWidth;
                     final double maxH = constraints.maxHeight;
 
-                    final double colClueH = (maxH * 0.34).clamp(24.0, 52.0);
+                    final double colClueH = (maxH * 0.30).clamp(18.0, 44.0);
                     final double availFrameH = math.max(
-                      40.0,
-                      maxH - colClueH - 4,
+                      0.0,
+                      maxH - colClueH - 2,
                     );
                     final double frameW = math.min(maxW, availFrameH * 5.2);
                     final double slotW = frameW / n;
                     final double frameH = math
                         .min(availFrameH, slotW * 1.12)
-                        .clamp(38.0, 118.0);
+                        .clamp(0.0, 96.0);
 
                     return Center(
                       child: Column(
@@ -412,7 +412,7 @@ class ElectronicsWorkbench extends StatelessWidget {
                               }),
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 2),
                           SizedBox(
                             width: frameW,
                             height: frameH,
