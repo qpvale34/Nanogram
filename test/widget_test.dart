@@ -8,14 +8,15 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 void main() {
   test('3D sculpture integrity and bottom-up support', () {
     for (final NonogramPuzzle p in kBuiltInPuzzles) {
-      expect(p.height, 4);
-      expect(p.size, 4);
+      expect(p.height, 5);
+      expect(p.size, 5);
+      expect(p.depth, 1);
       expect(p.totalTargetCells, greaterThan(0));
       for (int y = 0; y < p.height; y++) {
-        expect(p.rowCluesForLayer(y).length, 4);
-        expect(p.colCluesForLayer(y).length, 4);
+        expect(p.rowCluesForLayer(y).length, 1);
+        expect(p.colCluesForLayer(y).length, 5);
         expect(p.requiredOreCountsForLayer(y).isNotEmpty, isTrue);
-        for (int r = 0; r < p.size; r++) {
+        for (int r = 0; r < p.depth; r++) {
           for (int c = 0; c < p.size; c++) {
             if (p.layers[y][r][c] != null && y > 0) {
               expect(
@@ -38,20 +39,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.textContaining('Çalışma Masası'), findsOneWidget);
-      expect(find.textContaining('Kat 1/4'), findsOneWidget);
+      expect(find.textContaining('Kat 1/5'), findsOneWidget);
       expect(find.text('Yakut Kalp'), findsOneWidget);
       expect(find.text('Altın Taç'), findsOneWidget);
       expect(find.text('Zümrüt Kule'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey<String>('layer_btn_1')));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('Kat 2/4'), findsOneWidget);
+      expect(find.textContaining('Kat 2/5'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey<String>('layer_btn_0')));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('Kat 1/4'), findsOneWidget);
+      expect(find.textContaining('Kat 1/5'), findsOneWidget);
 
-      for (int i = 0; i < 16; i++) {
+      for (int i = 0; i < 5; i++) {
         await tester.tap(find.byTooltip('İpucu'));
         await tester.pump(const Duration(milliseconds: 60));
       }
@@ -64,7 +65,7 @@ void main() {
 
       await tester.tap(find.text('Sonraki Kat'));
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.textContaining('Kat 2/4'), findsOneWidget);
+      expect(find.textContaining('Kat 2/5'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -91,7 +92,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1100));
 
       expect(find.text('PATLADI!'), findsOneWidget);
-      expect(find.textContaining('Kat 1, Satır 1, Sütun 2'), findsOneWidget);
+      expect(find.textContaining('Kat 1, Satır 1, Sütun 1'), findsOneWidget);
 
       await tester.tap(find.text('Masaya Dön ve Düzelt'));
       await tester.pump(const Duration(milliseconds: 200));
@@ -114,7 +115,7 @@ void main() {
 
       await tester.tap(find.text('Altın Taç'));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('Kat 1/4'), findsOneWidget);
+      expect(find.textContaining('Kat 1/5'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Hızlı çöz'));
       await tester.pump(const Duration(milliseconds: 300));

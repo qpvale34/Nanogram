@@ -225,7 +225,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final _Vec3 world = _Vec3(
       col - (widget.puzzle.size - 1) / 2.0,
       padY,
-      row - (widget.puzzle.size - 1) / 2.0,
+      row - (widget.puzzle.depth - 1) / 2.0,
     );
     final _ProjectedPoint? p = cam.project(world);
     return p?.offset;
@@ -266,13 +266,15 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final Offset tap = details.localPosition;
     final _CameraBasis cam = _buildCameraBasis(_viewportSize);
     final int n = widget.puzzle.size;
+    final int d = widget.puzzle.depth;
     final double halfSpan = (n - 1) / 2.0;
+    final double halfDepthSpan = (d - 1) / 2.0;
     final double padY = _pedestalTop + widget.selectedLayer + 0.05;
 
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         final double cx = c - halfSpan;
-        final double cz = r - halfSpan;
+        final double cz = r - halfDepthSpan;
         const double h = 0.46;
         final _ProjectedPoint? p0 = cam.project(_Vec3(cx - h, padY, cz - h));
         final _ProjectedPoint? p1 = cam.project(_Vec3(cx + h, padY, cz - h));
@@ -290,7 +292,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     int? bestR;
     int? bestC;
     double bestDist = 34.0;
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         final Offset? center = getPlatformCellScreenCenter(r, c);
         if (center == null) continue;
@@ -489,9 +491,11 @@ class _VoxelWorldPainter extends CustomPainter {
       ),
     );
 
-    // 4. Engraved 4x4 deck grid directly on top of upper build deck (under all voxels)
+    // 4. Engraved deck grid directly on top of upper build deck (under all voxels)
     final int n = puzzle.size;
+    final int d = puzzle.depth;
     final double halfSpan = (n - 1) / 2.0;
+    final double halfDepthSpan = (d - 1) / 2.0;
     _drawDeckGrid(canvas, n, halfSpan);
 
     // 5. Collect depth-sorted atomic draw ops for cubes, empty active pads, and debris
@@ -513,14 +517,14 @@ class _VoxelWorldPainter extends CustomPainter {
           dropOffset = (1.0 - eased) * 0.65;
           shimmer = true;
         }
-        for (int r = 0; r < n; r++) {
+        for (int r = 0; r < d; r++) {
           for (int c = 0; c < n; c++) {
             final OreType? ore = puzzle.layers[y][r][c];
             if (ore == null) continue;
             final _Vec3 center = _Vec3(
               c - halfSpan,
               _pedestalTop + y + 0.5 + dropOffset,
-              r - halfSpan,
+              r - halfDepthSpan,
             );
             final List<_RenderQuad> quads = _computeVoxelQuads(
               center: center,
@@ -541,14 +545,14 @@ class _VoxelWorldPainter extends CustomPainter {
         }
       } else if (y == selectedLayer) {
         final double padY = _pedestalTop + selectedLayer + 0.05;
-        for (int r = 0; r < n; r++) {
+        for (int r = 0; r < d; r++) {
           for (int c = 0; c < n; c++) {
             final OreType? draftOre = draftLayers[y][r][c];
             if (draftOre != null) {
               final _Vec3 center = _Vec3(
                 c - halfSpan,
                 _pedestalTop + y + 0.5,
-                r - halfSpan,
+                r - halfDepthSpan,
               );
               final List<_RenderQuad> quads = _computeVoxelQuads(
                 center: center,

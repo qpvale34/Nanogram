@@ -91,19 +91,20 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _initPuzzleState() {
     final int h = _activePuzzle.height;
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
     _layerIndex = 0;
     _confirmedLayers = List<bool>.filled(h, false);
     _draftLayers = List<List<List<OreType?>>>.generate(
       h,
       (_) => List<List<OreType?>>.generate(
-        n,
+        d,
         (_) => List<OreType?>.filled(n, null),
       ),
     );
     _markedLayers = List<List<List<bool>>>.generate(
       h,
-      (_) => List<List<bool>>.generate(n, (_) => List<bool>.filled(n, false)),
+      (_) => List<List<bool>>.generate(d, (_) => List<bool>.filled(n, false)),
     );
     _errorCells.clear();
     _selectedOre = _activePuzzle.primaryOreForLayer(0);
@@ -126,8 +127,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     for (final OreType ore in OreType.values) {
       counts[ore] = 0;
     }
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         final OreType? target = _activePuzzle.layers[_layerIndex][r][c];
         if (target != null) {
@@ -195,9 +197,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _clearCurrentLayer() {
     if (_confirmedLayers[_layerIndex]) return;
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
     setState(() {
-      for (int r = 0; r < n; r++) {
+      for (int r = 0; r < d; r++) {
         for (int c = 0; c < n; c++) {
           _draftLayers[_layerIndex][r][c] = null;
           _markedLayers[_layerIndex][r][c] = false;
@@ -211,10 +214,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _confirmCurrentLayer() {
     if (_confirmedLayers[_layerIndex]) return;
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
     final List<(int, int)> mismatches = <(int, int)>[];
 
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         final OreType? expected = _activePuzzle.layers[_layerIndex][r][c];
         final OreType? actual = _draftLayers[_layerIndex][r][c];
@@ -285,8 +289,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _selectLayer(targetLayer);
     }
 
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         final OreType? expected = _activePuzzle.layers[targetLayer][r][c];
         final OreType? actual = _draftLayers[targetLayer][r][c];
@@ -306,11 +311,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _quickSolve() {
     final int h = _activePuzzle.height;
+    final int d = _activePuzzle.depth;
     final int n = _activePuzzle.size;
     setState(() {
       for (int y = 0; y < h; y++) {
         _confirmedLayers[y] = true;
-        for (int r = 0; r < n; r++) {
+        for (int r = 0; r < d; r++) {
           for (int c = 0; c < n; c++) {
             _draftLayers[y][r][c] = _activePuzzle.layers[y][r][c];
             _markedLayers[y][r][c] = false;

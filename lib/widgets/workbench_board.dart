@@ -169,13 +169,14 @@ class WorkbenchBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final int d = puzzle.depth;
     final int n = puzzle.size;
     final List<List<OreClue>> rowClues = puzzle.rowCluesForLayer(layer);
     final List<List<OreClue>> colClues = puzzle.colCluesForLayer(layer);
     final int targetCount = puzzle.layerTargetCells(layer);
 
     int draftCount = 0;
-    for (int r = 0; r < n; r++) {
+    for (int r = 0; r < d; r++) {
       for (int c = 0; c < n; c++) {
         if (draftGrid[r][c] != null) draftCount++;
       }
@@ -330,7 +331,7 @@ class WorkbenchBoard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      ...List<Widget>.generate(n, (int r) {
+                      ...List<Widget>.generate(d, (int r) {
                         final List<List<OreType?>> grid = isConfirmed
                             ? puzzle.layers[layer]
                             : draftGrid;
