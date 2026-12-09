@@ -171,6 +171,17 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     double yaw,
     double pitch,
   ) {
+    return _projectPointWithDepth(x, y, z, size, yaw, pitch)?.pos;
+  }
+
+  static ({Offset pos, double depth})? _projectPointWithDepth(
+    double x,
+    double y,
+    double z,
+    Size size,
+    double yaw,
+    double pitch,
+  ) {
     final double cosY = math.cos(yaw);
     final double sinY = math.sin(yaw);
     final double x1 = x * cosY - z * sinY;
@@ -184,12 +195,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final double depth = _cameraDist - z2;
     if (depth <= 0.4) return null;
 
-    final double focal = math.min(size.width, size.height) * 1.12;
-    final double centerX = size.width * 0.55;
-    final double centerY = size.height * 0.56;
+    final double focal = math.min(size.width, size.height) * 1.04;
+    final double centerX = size.width * 0.56;
+    final double centerY = size.height * 0.57;
     final double sx = centerX + (x1 / depth) * focal;
     final double sy = centerY - (y2 / depth) * focal;
-    return Offset(sx, sy);
+    return (pos: Offset(sx, sy), depth: depth);
   }
 
   (int, int)? _hitTestCell(Offset localPos, Size size) {
@@ -692,18 +703,24 @@ class _VoxelScenePainter extends CustomPainter {
       double depthSum = 0;
       for (final int i in idx) {
         final (double x, double y, double z) = v[i];
-        final Offset? p = VoxelCanvas3DState._projectPoint(
-          x,
-          y,
-          z,
-          size,
-          yaw,
-          pitch,
-        );
+        final ({Offset pos, double depth})? p =
+            VoxelCanvas3DState._projectPointWithDepth(
+              x,
+              y,
+              z,
+              size,
+              yaw,
+              pitch,
+            );
         if (p == null) return;
-        pts.add(p);
-        depthSum += (9.6 - z);
+        pts.add(p.pos);
+        depthSum += p.depth;
       }
+      // 2D screen cross-product back-face culling (y increases downward)
+      final Offset e1 = pts[1] - pts[0];
+      final Offset e2 = pts[2] - pts[0];
+      if (e1.dx * e2.dy - e1.dy * e2.dx >= 0) return;
+
       out.add(
         _ProjectedQuad(
           points: pts,
@@ -715,16 +732,12 @@ class _VoxelScenePainter extends CustomPainter {
       );
     }
 
-    // Front face
+    // Outward right-handed faces; screen back-face culling selects visible faces
     addFace(<int>[0, 1, 2, 3], frontColor);
-    // Top face
     addFace(<int>[3, 2, 6, 7], topColor);
-    // Side faces
-    if (yaw >= 0) {
-      addFace(<int>[1, 5, 6, 2], sideColor);
-    } else {
-      addFace(<int>[4, 0, 3, 7], sideColor);
-    }
+    addFace(<int>[4, 5, 1, 0], sideColor);
+    addFace(<int>[1, 5, 6, 2], sideColor);
+    addFace(<int>[4, 0, 3, 7], sideColor);
   }
 
   void _drawVoxelDetails(Canvas canvas, Size size) {
@@ -794,45 +807,65 @@ class _VoxelScenePainter extends CustomPainter {
     final List<List<OreClue>> rowClues = puzzle.rowClues;
     final List<List<OreClue>> colClues = puzzle.colClues;
 
-    // Row clues at (-2.72, cy, 0.12) extending left
+    // Row clues anchored left of the 3D board, dynamically spaced to prevent clipping
     for (int r = 0; r < puzzle.size; r++) {
       final double cy = 2.0 - r;
       final bool satisfied = puzzle.isRowSatisfied(r, placedGrid);
       final List<OreClue> clues = rowClues[r];
+      final Offset? anchor = VoxelCanvas3DState._projectPoint(
+        -2.62,
+        cy,
+        0.10,
+        size,
+        yaw,
+        pitch,
+      );
+      if (anchor == null || clues.isEmpty) continue;
+      final double step = clues.length <= 1
+          ? 0.0
+          : math.min(
+              22.0,
+              math.max(13.0, (anchor.dx - 13.0) / (clues.length - 1)),
+            );
+      final double badgeWidth = clues.length >= 4 && step < 20.0 ? 17.5 : 20.5;
       for (int i = 0; i < clues.length; i++) {
         final OreClue clue = clues[clues.length - 1 - i];
-        final Offset? p = VoxelCanvas3DState._projectPoint(
-          -2.72 - i * 0.56,
-          cy,
-          0.12,
-          size,
-          yaw,
-          pitch,
+        final Offset p = Offset(
+          (anchor.dx - i * step).clamp(11.0, size.width - 11.0),
+          anchor.dy,
         );
-        if (p != null) {
-          _drawClueChip(canvas, p, clue, satisfied);
-        }
+        _drawClueChip(canvas, p, clue, satisfied, width: badgeWidth);
       }
     }
 
-    // Col clues at (cx, 2.72, 0.12) stacking up
+    // Col clues anchored above the 3D board, dynamically spaced to prevent clipping
     for (int c = 0; c < puzzle.size; c++) {
       final double cx = c - 2.0;
       final bool satisfied = puzzle.isColSatisfied(c, placedGrid);
       final List<OreClue> clues = colClues[c];
+      final Offset? anchor = VoxelCanvas3DState._projectPoint(
+        cx,
+        2.62,
+        0.10,
+        size,
+        yaw,
+        pitch,
+      );
+      if (anchor == null || clues.isEmpty) continue;
+      final double step = clues.length <= 1
+          ? 0.0
+          : math.min(
+              20.0,
+              math.max(12.5, (anchor.dy - 12.0) / (clues.length - 1)),
+            );
+      final double badgeHeight = clues.length >= 4 && step < 18.0 ? 16.5 : 19.0;
       for (int i = 0; i < clues.length; i++) {
         final OreClue clue = clues[clues.length - 1 - i];
-        final Offset? p = VoxelCanvas3DState._projectPoint(
-          cx,
-          2.72 + i * 0.52,
-          0.12,
-          size,
-          yaw,
-          pitch,
+        final Offset p = Offset(
+          anchor.dx,
+          (anchor.dy - i * step).clamp(10.0, size.height - 10.0),
         );
-        if (p != null) {
-          _drawClueChip(canvas, p, clue, satisfied);
-        }
+        _drawClueChip(canvas, p, clue, satisfied, height: badgeHeight);
       }
     }
   }
@@ -841,8 +874,10 @@ class _VoxelScenePainter extends CustomPainter {
     Canvas canvas,
     Offset center,
     OreClue clue,
-    bool satisfied,
-  ) {
+    bool satisfied, {
+    double width = 20.5,
+    double height = 19.0,
+  }) {
     final Color bg = clue.ore?.baseColor ?? const Color(0xFF334155);
     final Color border = satisfied
         ? const Color(0xFF10B981)
@@ -855,6 +890,8 @@ class _VoxelScenePainter extends CustomPainter {
       fg: Colors.white,
       border: border,
       borderWidth: satisfied ? 2.0 : 1.0,
+      width: width,
+      height: height,
     );
   }
 
@@ -866,8 +903,14 @@ class _VoxelScenePainter extends CustomPainter {
     required Color fg,
     required Color border,
     double borderWidth = 1.2,
+    double width = 21.0,
+    double height = 19.0,
   }) {
-    final Rect rect = Rect.fromCenter(center: center, width: 22, height: 20);
+    final Rect rect = Rect.fromCenter(
+      center: center,
+      width: width,
+      height: height,
+    );
     final RRect rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
     canvas.drawRRect(rrect, Paint()..color = bg);
     canvas.drawRRect(
@@ -880,7 +923,11 @@ class _VoxelScenePainter extends CustomPainter {
     final TextPainter tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w800),
+        style: TextStyle(
+          color: fg,
+          fontSize: width < 19 || height < 18 ? 9.5 : 10.5,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -909,12 +956,17 @@ class _VoxelScenePainter extends CustomPainter {
 
   void _drawHeldBlock(Canvas canvas, Size size) {
     final double bob = math.sin(idlePhase * math.pi * 2) * 5.0;
-    final Offset base = Offset(size.width - 54, size.height - 46 + bob);
+    final double recoil = explosion != null ? 16.0 : 0.0;
+    final Offset base = Offset(
+      size.width - 52 + recoil,
+      size.height - 44 + bob + recoil,
+    );
     final Color top = selectedOre?.topColor ?? const Color(0xFF94A3B8);
     final Color front = selectedOre?.baseColor ?? const Color(0xFF475569);
     final Color side = selectedOre?.sideColor ?? const Color(0xFF334155);
+    final Color dark = selectedOre?.darkColor ?? const Color(0xFF1E293B);
 
-    // Isometric mini held block
+    // Isometric mini held block with crisp bevel stroke & vein specks
     final Path frontPath = Path()
       ..moveTo(base.dx - 20, base.dy - 8)
       ..lineTo(base.dx + 4, base.dy)
@@ -937,6 +989,40 @@ class _VoxelScenePainter extends CustomPainter {
     canvas.drawPath(frontPath, Paint()..color = front);
     canvas.drawPath(sidePath, Paint()..color = side);
     canvas.drawPath(topPath, Paint()..color = top);
+
+    final Paint edgePaint = Paint()
+      ..color = dark
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawPath(frontPath, edgePaint);
+    canvas.drawPath(sidePath, edgePaint);
+    canvas.drawPath(topPath, edgePaint);
+
+    if (selectedOre != null) {
+      final Paint veinPaint = Paint()..color = selectedOre!.veinColor;
+      canvas.drawRect(
+        Rect.fromLTWH(base.dx - 14, base.dy + 1, 5, 5),
+        veinPaint,
+      );
+      canvas.drawRect(Rect.fromLTWH(base.dx - 5, base.dy + 8, 5, 5), veinPaint);
+      canvas.drawRect(
+        Rect.fromLTWH(base.dx + 11, base.dy + 1, 4, 4),
+        veinPaint,
+      );
+    } else {
+      final TextPainter tp = TextPainter(
+        text: const TextSpan(
+          text: 'X',
+          style: TextStyle(
+            color: Color(0xFFF8FAFC),
+            fontSize: 13,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(base.dx - 12, base.dy + 1));
+    }
   }
 
   @override

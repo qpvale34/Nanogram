@@ -111,20 +111,20 @@ class MinecraftStatusBars extends StatelessWidget {
         ? 0
         : ((placedCount / totalCells) * 100).round();
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.82),
+        color: const Color(0xFF0F172A).withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: alive ? const Color(0xFF334155) : const Color(0xFFEF4444),
         ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Row(
-            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(
                 alive ? Icons.favorite_rounded : Icons.heart_broken_rounded,
@@ -134,45 +134,40 @@ class MinecraftStatusBars extends StatelessWidget {
                     : const Color(0xFF94A3B8),
               ),
               const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  alive ? '1/1 CAN • TEK HATA = BOMBA' : '0/1 CAN • PATLADI!',
+                  style: TextStyle(
+                    color: alive
+                        ? const Color(0xFFF8FAFC)
+                        : const Color(0xFFFCA5A5),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.3,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               Text(
-                alive ? '1/1 CAN • TEK HATA = BOMBA' : '0/1 CAN • PATLADI!',
-                style: TextStyle(
-                  color: alive
-                      ? const Color(0xFFF8FAFC)
-                      : const Color(0xFFFCA5A5),
+                '$placedCount/$totalCells • %$pct',
+                style: const TextStyle(
+                  color: Color(0xFFCBD5E1),
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.3,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 5),
-          SizedBox(
-            width: 170,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: totalCells == 0 ? 0 : placedCount / totalCells,
-                    minHeight: 12,
-                    backgroundColor: const Color(0xFF1E293B),
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      alive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                    ),
-                  ),
-                ),
-                Text(
-                  '$placedCount/$totalCells • %$pct',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: totalCells == 0 ? 0 : placedCount / totalCells,
+              minHeight: 8,
+              backgroundColor: const Color(0xFF1E293B),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                alive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
             ),
           ),
         ],

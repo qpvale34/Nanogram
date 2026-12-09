@@ -350,15 +350,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                 placeAnimTick: _placeAnimTick,
                 onCellTap: _onCellTap,
               ),
-              Positioned(
-                top: 10,
-                left: 12,
-                child: MinecraftStatusBars(
-                  placedCount: _placedCount,
-                  totalCells: _puzzle.totalTargetCells,
-                  alive: !_failed,
-                ),
-              ),
               if (_showFailOverlay)
                 Center(
                   child: Container(
@@ -416,17 +407,28 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           ),
         ),
 
-        // Bottom Docked Minecraft Hotbar
+        // Bottom Docked Minecraft HUD & Hotbar (unobstructed 3D viewport)
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-          child: MinecraftHotbar(
-            selectedOre: _selectedOre,
-            remainingCounts: _remainingCounts,
-            onSelect: (OreType? ore) {
-              setState(() {
-                _selectedOre = ore;
-              });
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              MinecraftStatusBars(
+                placedCount: _placedCount,
+                totalCells: _puzzle.totalTargetCells,
+                alive: !_failed,
+              ),
+              const SizedBox(height: 6),
+              MinecraftHotbar(
+                selectedOre: _selectedOre,
+                remainingCounts: _remainingCounts,
+                onSelect: (OreType? ore) {
+                  setState(() {
+                    _selectedOre = ore;
+                  });
+                },
+              ),
+            ],
           ),
         ),
       ],
