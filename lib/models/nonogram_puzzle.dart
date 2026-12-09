@@ -155,7 +155,7 @@ class NonogramPuzzle {
     required this.accentColor,
     required this.glbAssetPath,
     required this.pngAssetPath,
-    required this.solution,
+    required this.layers,
   });
 
   final String id;
@@ -165,29 +165,14 @@ class NonogramPuzzle {
   final Color accentColor;
   final String glbAssetPath;
   final String pngAssetPath;
-  final List<List<OreType?>> solution;
+  final List<List<List<OreType?>>> layers;
 
-  int get size => solution.length;
+  int get height => layers.length;
+  int get size => layers.first.length;
 
-  List<List<OreClue>> get rowClues {
-    return solution.map(_computeLineClues).toList();
-  }
-
-  List<List<OreClue>> get colClues {
-    final List<List<OreClue>> cols = <List<OreClue>>[];
-    for (int c = 0; c < size; c++) {
-      final List<OreType?> col = <OreType?>[];
-      for (int r = 0; r < size; r++) {
-        col.add(solution[r][c]);
-      }
-      cols.add(_computeLineClues(col));
-    }
-    return cols;
-  }
-
-  int get totalTargetCells {
+  int layerTargetCells(int y) {
     int count = 0;
-    for (final List<OreType?> row in solution) {
+    for (final List<OreType?> row in layers[y]) {
       for (final OreType? cell in row) {
         if (cell != null) count++;
       }
@@ -195,9 +180,33 @@ class NonogramPuzzle {
     return count;
   }
 
-  Map<OreType, int> get requiredOreCounts {
+  int get totalTargetCells {
+    int count = 0;
+    for (int y = 0; y < height; y++) {
+      count += layerTargetCells(y);
+    }
+    return count;
+  }
+
+  List<List<OreClue>> rowCluesForLayer(int y) {
+    return layers[y].map(_computeLineClues).toList();
+  }
+
+  List<List<OreClue>> colCluesForLayer(int y) {
+    final List<List<OreClue>> cols = <List<OreClue>>[];
+    for (int x = 0; x < size; x++) {
+      final List<OreType?> col = <OreType?>[];
+      for (int z = 0; z < size; z++) {
+        col.add(layers[y][z][x]);
+      }
+      cols.add(_computeLineClues(col));
+    }
+    return cols;
+  }
+
+  Map<OreType, int> requiredOreCountsForLayer(int y) {
     final Map<OreType, int> counts = <OreType, int>{};
-    for (final List<OreType?> row in solution) {
+    for (final List<OreType?> row in layers[y]) {
       for (final OreType? cell in row) {
         if (cell != null) {
           counts[cell] = (counts[cell] ?? 0) + 1;
@@ -205,6 +214,33 @@ class NonogramPuzzle {
       }
     }
     return counts;
+  }
+
+  Map<OreType, int> get requiredOreCounts {
+    final Map<OreType, int> counts = <OreType, int>{};
+    for (int y = 0; y < height; y++) {
+      for (final List<OreType?> row in layers[y]) {
+        for (final OreType? cell in row) {
+          if (cell != null) {
+            counts[cell] = (counts[cell] ?? 0) + 1;
+          }
+        }
+      }
+    }
+    return counts;
+  }
+
+  OreType primaryOreForLayer(int y) {
+    final Map<OreType, int> counts = requiredOreCountsForLayer(y);
+    OreType best = OreType.ruby;
+    int bestCount = -1;
+    for (final MapEntry<OreType, int> entry in counts.entries) {
+      if (entry.value > bestCount) {
+        best = entry.key;
+        bestCount = entry.value;
+      }
+    }
+    return best;
   }
 
   OreType get primaryOre {
@@ -220,29 +256,25 @@ class NonogramPuzzle {
     return best;
   }
 
-  bool isRowSatisfied(int r, List<List<OreType?>> placed) {
-    final List<OreClue> target = _computeLineClues(solution[r]);
-    final List<OreClue> current = _computeLineClues(placed[r]);
-    return _cluesEqual(target, current);
-  }
-
-  bool isColSatisfied(int c, List<List<OreType?>> placed) {
-    final List<OreType?> targetCol = <OreType?>[];
-    final List<OreType?> currentCol = <OreType?>[];
-    for (int r = 0; r < size; r++) {
-      targetCol.add(solution[r][c]);
-      currentCol.add(placed[r][c]);
+  bool isRowSatisfied(int y, int z, List<OreType?> placedRow) {
+    for (int x = 0; x < size; x++) {
+      if (layers[y][z][x] != placedRow[x]) return false;
     }
-    return _cluesEqual(
-      _computeLineClues(targetCol),
-      _computeLineClues(currentCol),
-    );
+    return true;
   }
 
-  static bool _cluesEqual(List<OreClue> a, List<OreClue> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i].count != b[i].count || a[i].ore != b[i].ore) return false;
+  bool isColSatisfied(int y, int x, List<List<OreType?>> placedLayer) {
+    for (int z = 0; z < size; z++) {
+      if (layers[y][z][x] != placedLayer[z][x]) return false;
+    }
+    return true;
+  }
+
+  bool isLayerComplete(int y, List<List<OreType?>> placedLayer) {
+    for (int z = 0; z < size; z++) {
+      for (int x = 0; x < size; x++) {
+        if (layers[y][z][x] != placedLayer[z][x]) return false;
+      }
     }
     return true;
   }
@@ -250,26 +282,27 @@ class NonogramPuzzle {
   static List<OreClue> _computeLineClues(List<OreType?> line) {
     final List<OreClue> clues = <OreClue>[];
     OreType? currentOre;
-    int run = 0;
+    int currentCount = 0;
+
     for (final OreType? cell in line) {
       if (cell == null) {
-        if (run > 0) {
-          clues.add(OreClue(count: run, ore: currentOre));
-          run = 0;
+        if (currentCount > 0) {
+          clues.add(OreClue(count: currentCount, ore: currentOre));
           currentOre = null;
+          currentCount = 0;
         }
       } else if (cell == currentOre) {
-        run++;
+        currentCount++;
       } else {
-        if (run > 0) {
-          clues.add(OreClue(count: run, ore: currentOre));
+        if (currentCount > 0) {
+          clues.add(OreClue(count: currentCount, ore: currentOre));
         }
         currentOre = cell;
-        run = 1;
+        currentCount = 1;
       }
     }
-    if (run > 0) {
-      clues.add(OreClue(count: run, ore: currentOre));
+    if (currentCount > 0) {
+      clues.add(OreClue(count: currentCount, ore: currentOre));
     }
     if (clues.isEmpty) {
       clues.add(const OreClue(count: 0, ore: null));
@@ -282,91 +315,148 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
   NonogramPuzzle(
     id: 'heart',
     title: 'Yakut Kalp',
-    subtitle: '5×5 • Yakut & Altın',
+    subtitle: '4×4×4 • 4 Katlı Heykel',
     gemLabel: 'Yakut Taşlı Kupa',
-    accentColor: Color(0xFFE11D48),
+    accentColor: Color(0xFFE0245E),
     glbAssetPath: 'assets/models/heart_trophy.glb',
     pngAssetPath: 'assets/models/heart_trophy.png',
-    solution: <List<OreType?>>[
-      <OreType?>[null, OreType.gold, null, OreType.gold, null],
-      <OreType?>[
-        OreType.gold,
-        OreType.ruby,
-        OreType.ruby,
-        OreType.ruby,
-        OreType.gold,
+    layers: <List<List<OreType?>>>[
+      // y = 0
+      <List<OreType?>>[
+        <OreType?>[null, OreType.obsidian, OreType.obsidian, null],
+        <OreType?>[
+          OreType.obsidian,
+          OreType.gold,
+          OreType.gold,
+          OreType.obsidian,
+        ],
+        <OreType?>[
+          OreType.obsidian,
+          OreType.gold,
+          OreType.gold,
+          OreType.obsidian,
+        ],
+        <OreType?>[null, OreType.obsidian, OreType.obsidian, null],
       ],
-      <OreType?>[
-        OreType.ruby,
-        OreType.ruby,
-        OreType.ruby,
-        OreType.ruby,
-        OreType.ruby,
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[null, null, null, null],
+        <OreType?>[OreType.ruby, OreType.ruby, OreType.ruby, OreType.ruby],
+        <OreType?>[OreType.ruby, OreType.ruby, OreType.ruby, OreType.ruby],
+        <OreType?>[null, null, null, null],
       ],
-      <OreType?>[null, OreType.ruby, OreType.gold, OreType.ruby, null],
-      <OreType?>[null, null, OreType.ruby, null, null],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[null, null, null, null],
+        <OreType?>[OreType.ruby, OreType.gold, OreType.gold, OreType.ruby],
+        <OreType?>[OreType.ruby, OreType.ruby, OreType.ruby, OreType.ruby],
+        <OreType?>[null, null, null, null],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[null, null, null, null],
+        <OreType?>[OreType.ruby, null, null, OreType.ruby],
+        <OreType?>[OreType.ruby, null, null, OreType.ruby],
+        <OreType?>[null, null, null, null],
+      ],
     ],
   ),
   NonogramPuzzle(
     id: 'crown',
     title: 'Altın Taç',
-    subtitle: '5×5 • Altın, Yakut, Elmas & Obsidyen',
+    subtitle: '4×4×4 • Kraliyet Heykeli',
     gemLabel: 'Altın & Safir Kupa',
-    accentColor: Color(0xFFF59E0B),
+    accentColor: Color(0xFFD4AF37),
     glbAssetPath: 'assets/models/crown_trophy.glb',
     pngAssetPath: 'assets/models/crown_trophy.png',
-    solution: <List<OreType?>>[
-      <OreType?>[OreType.gold, null, OreType.ruby, null, OreType.gold],
-      <OreType?>[
-        OreType.gold,
-        OreType.gold,
-        OreType.gold,
-        OreType.gold,
-        OreType.gold,
+    layers: <List<List<OreType?>>>[
+      // y = 0
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.gold,
+          OreType.gold,
+          OreType.obsidian,
+        ],
+        <OreType?>[OreType.gold, null, null, OreType.gold],
+        <OreType?>[OreType.gold, null, null, OreType.gold],
+        <OreType?>[
+          OreType.obsidian,
+          OreType.gold,
+          OreType.gold,
+          OreType.obsidian,
+        ],
       ],
-      <OreType?>[
-        OreType.gold,
-        OreType.diamond,
-        OreType.ruby,
-        OreType.diamond,
-        OreType.gold,
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[OreType.gold, OreType.ruby, OreType.ruby, OreType.gold],
+        <OreType?>[OreType.emerald, null, null, OreType.emerald],
+        <OreType?>[OreType.emerald, null, null, OreType.emerald],
+        <OreType?>[OreType.gold, OreType.ruby, OreType.ruby, OreType.gold],
       ],
-      <OreType?>[null, OreType.gold, OreType.gold, OreType.gold, null],
-      <OreType?>[
-        null,
-        OreType.obsidian,
-        OreType.obsidian,
-        OreType.obsidian,
-        null,
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[OreType.gold, null, null, OreType.gold],
+        <OreType?>[null, null, null, null],
+        <OreType?>[null, null, null, null],
+        <OreType?>[OreType.gold, null, null, OreType.gold],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[OreType.diamond, null, null, OreType.diamond],
+        <OreType?>[null, null, null, null],
+        <OreType?>[null, null, null, null],
+        <OreType?>[OreType.diamond, null, null, OreType.diamond],
       ],
     ],
   ),
   NonogramPuzzle(
     id: 'crystal',
-    title: 'Zümrüt Elmas',
-    subtitle: '5×5 • Zümrüt, Elmas & Obsidyen',
+    title: 'Zümrüt Kule',
+    subtitle: '4×4×4 • Tapınak Dikilitaşı',
     gemLabel: 'Zümrüt Kristal Kupa',
-    accentColor: Color(0xFF10B981),
+    accentColor: Color(0xFF17BF63),
     glbAssetPath: 'assets/models/crystal_trophy.glb',
     pngAssetPath: 'assets/models/crystal_trophy.png',
-    solution: <List<OreType?>>[
-      <OreType?>[null, null, OreType.diamond, null, null],
-      <OreType?>[null, OreType.diamond, OreType.emerald, OreType.emerald, null],
-      <OreType?>[
-        OreType.emerald,
-        OreType.emerald,
-        OreType.diamond,
-        OreType.emerald,
-        OreType.emerald,
+    layers: <List<List<OreType?>>>[
+      // y = 0
+      <List<OreType?>>[
+        <OreType?>[null, OreType.obsidian, OreType.obsidian, null],
+        <OreType?>[
+          OreType.obsidian,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.obsidian,
+        ],
+        <OreType?>[
+          OreType.obsidian,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.obsidian,
+        ],
+        <OreType?>[null, OreType.obsidian, OreType.obsidian, null],
       ],
-      <OreType?>[
-        null,
-        OreType.emerald,
-        OreType.emerald,
-        OreType.obsidian,
-        null,
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[null, OreType.emerald, OreType.emerald, null],
+        <OreType?>[null, OreType.diamond, OreType.diamond, null],
+        <OreType?>[null, OreType.diamond, OreType.diamond, null],
+        <OreType?>[null, OreType.emerald, OreType.emerald, null],
       ],
-      <OreType?>[null, null, OreType.obsidian, null, null],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[null, null, null, null],
+        <OreType?>[null, OreType.diamond, OreType.diamond, null],
+        <OreType?>[null, OreType.diamond, OreType.diamond, null],
+        <OreType?>[null, null, null, null],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[null, null, null, null],
+        <OreType?>[null, OreType.emerald, OreType.diamond, null],
+        <OreType?>[null, OreType.diamond, OreType.emerald, null],
+        <OreType?>[null, null, null, null],
+      ],
     ],
   ),
 ];

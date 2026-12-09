@@ -1,86 +1,101 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
-import 'package:reklam_getirisi_uygulamasi/screens/showcase_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 
 void main() {
-  test('All built-in puzzles have valid 5x5 multi-ore solutions and clues', () {
-    expect(kBuiltInPuzzles.length, 3);
-    for (final NonogramPuzzle puzzle in kBuiltInPuzzles) {
-      expect(puzzle.size, 5);
-      expect(puzzle.solution.length, 5);
-      for (final List<OreType?> row in puzzle.solution) {
-        expect(row.length, 5);
+  test('3D sculpture integrity and bottom-up support', () {
+    for (final NonogramPuzzle p in kBuiltInPuzzles) {
+      expect(p.height, 4);
+      expect(p.size, 4);
+      expect(p.totalTargetCells, greaterThan(0));
+      for (int y = 0; y < p.height; y++) {
+        expect(p.rowCluesForLayer(y).length, 4);
+        expect(p.colCluesForLayer(y).length, 4);
+        expect(p.requiredOreCountsForLayer(y).isNotEmpty, isTrue);
+        if (y > 0) {
+          for (int r = 0; r < p.size; r++) {
+            for (int c = 0; c < p.size; c++) {
+              if (p.layers[y][r][c] != null) {
+                expect(
+                  p.layers[y - 1][r][c],
+                  isNotNull,
+                  reason: '${p.id} has floating block at ($y,$r,$c)',
+                );
+              }
+            }
+          }
+        }
       }
-
-      final Map<OreType, int> counts = puzzle.requiredOreCounts;
-      final int sumCounts = counts.values.fold<int>(0, (int a, int b) => a + b);
-      expect(sumCounts, puzzle.totalTargetCells);
-      expect(puzzle.rowClues.length, 5);
-      expect(puzzle.colClues.length, 5);
     }
   });
 
-  testWidgets('1st-person HUD, hotbar, TNT fail & retry flow', (
+  testWidgets('Bottom-up layer progression and camera mode toggle', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const Nanogram3DApp());
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('1/1 CAN • TEK HATA = BOMBA'), findsOneWidget);
-    for (final String label in <String>[
-      'Yakut',
-      'Altın',
-      'Zümrüt',
-      'Elmas',
-      'Obsid.',
-      'İşaret',
-    ]) {
-      expect(find.text(label), findsOneWidget);
+    expect(find.text('Kat 1/4'), findsOneWidget);
+
+    for (int i = 0; i < 12; i++) {
+      await tester.tap(find.text('İpucu'));
+      await tester.pump(const Duration(milliseconds: 60));
     }
+    await tester.pump(const Duration(milliseconds: 250));
 
-    // Select Zümrüt (wrong ore for Yakut Kalp)
-    await tester.tap(find.text('Zümrüt').first);
-    await tester.pump();
+    expect(find.text('Kat 2/4'), findsOneWidget);
 
-    // Tap cell (2, 2) on VoxelCanvas3D
-    final Finder canvasFinder = find.byType(VoxelCanvas3D);
-    expect(canvasFinder, findsOneWidget);
+    await tester.tap(find.byTooltip('Kamera Modu'));
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('3D TNT explosion and retry', (WidgetTester tester) async {
+    await tester.pumpWidget(const Nanogram3DApp());
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Zümrüt'));
+    await tester.pump(const Duration(milliseconds: 80));
+
     final VoxelCanvas3DState canvasState = tester.state<VoxelCanvas3DState>(
-      canvasFinder,
+      find.byType(VoxelCanvas3D),
     );
-    final Offset? cellCenter = canvasState.getCellScreenCenter(2, 2);
+    final Offset? cellCenter = canvasState.getActiveCellScreenCenter(0, 1);
     expect(cellCenter, isNotNull);
-    final Offset topLeft = tester.getTopLeft(canvasFinder);
-    await tester.tapAt(topLeft + cellCenter!);
-    await tester.pump();
+
+    final Offset globalCenter =
+        tester.getTopLeft(find.byType(VoxelCanvas3D)) + cellCenter!;
+    await tester.tapAt(globalCenter);
     await tester.pump(const Duration(milliseconds: 1100));
 
     expect(find.text('PATLADI!'), findsOneWidget);
-    expect(find.text('0/1 CAN • PATLADI!'), findsOneWidget);
     expect(find.text('Tekrar Dene'), findsOneWidget);
 
     await tester.tap(find.text('Tekrar Dene'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('1/1 CAN • TEK HATA = BOMBA'), findsOneWidget);
-    expect(find.text('PATLADI!'), findsNothing);
+    expect(find.text('Kat 1/4'), findsOneWidget);
+    expect(find.textContaining('TEK HATA = BOMBA'), findsOneWidget);
   });
 
-  testWidgets('Quick solve opens solved dialog and navigates to Showcase', (
+  testWidgets('Quick solve and Sculta 3D showcase transition', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const Nanogram3DApp());
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.byTooltip('Hızlı Çöz'));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Hızlı Çöz'));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Yakut Kalp Çözüldü!'), findsOneWidget);
-    await tester.tap(find.text('3D Vitrinde Gör'));
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('3D Vitrinde Gör'), findsOneWidget);
 
-    expect(find.byType(ShowcaseScreen), findsOneWidget);
+    await tester.tap(find.text('3D Vitrinde Gör'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(Slider), findsOneWidget);
+    expect(find.text('Otomatik Döndür'), findsOneWidget);
+    expect(find.text('Tel Kafes'), findsOneWidget);
   });
 }

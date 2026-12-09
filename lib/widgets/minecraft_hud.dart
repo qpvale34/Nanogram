@@ -288,3 +288,111 @@ class MinecraftHotbar extends StatelessWidget {
     );
   }
 }
+
+class MinecraftWalkPad extends StatefulWidget {
+  const MinecraftWalkPad({super.key, required this.onMove});
+
+  final void Function(double forward, double strafe) onMove;
+
+  @override
+  State<MinecraftWalkPad> createState() => _MinecraftWalkPadState();
+}
+
+class _MinecraftWalkPadState extends State<MinecraftWalkPad> {
+  Offset _knobOffset = Offset.zero;
+
+  void _updateFromLocal(Offset localPos) {
+    const Offset center = Offset(44, 44);
+    const double maxRadius = 28.0;
+    final Offset delta = localPos - center;
+    final double dist = delta.distance;
+    final Offset clamped = dist > maxRadius
+        ? delta * (maxRadius / dist)
+        : delta;
+    setState(() {
+      _knobOffset = clamped;
+    });
+    final double strafe = (clamped.dx / maxRadius).clamp(-1.0, 1.0);
+    final double forward = (-clamped.dy / maxRadius).clamp(-1.0, 1.0);
+    widget.onMove(forward, strafe);
+  }
+
+  void _reset() {
+    setState(() {
+      _knobOffset = Offset.zero;
+    });
+    widget.onMove(0.0, 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanStart: (DragStartDetails d) => _updateFromLocal(d.localPosition),
+      onPanUpdate: (DragUpdateDetails d) => _updateFromLocal(d.localPosition),
+      onPanEnd: (_) => _reset(),
+      onPanCancel: _reset,
+      child: Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.72),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: const Color(0xFF64748B).withValues(alpha: 0.8),
+            width: 2,
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            const Positioned(
+              top: 4,
+              child: Icon(
+                Icons.keyboard_arrow_up,
+                color: Colors.white54,
+                size: 18,
+              ),
+            ),
+            const Positioned(
+              bottom: 4,
+              child: Icon(
+                Icons.keyboard_arrow_down,
+                color: Colors.white54,
+                size: 18,
+              ),
+            ),
+            const Positioned(
+              left: 4,
+              child: Icon(
+                Icons.keyboard_arrow_left,
+                color: Colors.white54,
+                size: 18,
+              ),
+            ),
+            const Positioned(
+              right: 4,
+              child: Icon(
+                Icons.keyboard_arrow_right,
+                color: Colors.white54,
+                size: 18,
+              ),
+            ),
+            Transform.translate(
+              offset: _knobOffset,
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.85),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

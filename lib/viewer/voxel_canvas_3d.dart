@@ -26,6 +26,7 @@ class DebrisParticle {
 
 class VoxelExplosionState {
   VoxelExplosionState({
+    required this.layer,
     required this.row,
     required this.col,
     required this.attemptedOre,
@@ -34,6 +35,7 @@ class VoxelExplosionState {
     required this.particles,
   });
 
+  final int layer;
   final int row;
   final int col;
   final OreType? attemptedOre;
@@ -42,13 +44,14 @@ class VoxelExplosionState {
   final List<DebrisParticle> particles;
 
   static VoxelExplosionState create({
+    required int layer,
     required int row,
     required int col,
     required OreType? attemptedOre,
     required OreType? expectedOre,
     required double progress,
   }) {
-    final math.Random rng = math.Random(row * 31 + col * 17 + 42);
+    final math.Random rng = math.Random(layer * 53 + row * 31 + col * 17 + 42);
     final List<Color> palette = <Color>[
       const Color(0xFFEF4444),
       const Color(0xFFF97316),
@@ -74,6 +77,7 @@ class VoxelExplosionState {
       );
     });
     return VoxelExplosionState(
+      layer: layer,
       row: row,
       col: col,
       attemptedOre: attemptedOre,
@@ -85,6 +89,7 @@ class VoxelExplosionState {
 
   VoxelExplosionState copyWith({double? progress}) {
     return VoxelExplosionState(
+      layer: layer,
       row: row,
       col: col,
       attemptedOre: attemptedOre,
@@ -99,24 +104,30 @@ class VoxelCanvas3D extends StatefulWidget {
   const VoxelCanvas3D({
     super.key,
     required this.puzzle,
-    required this.placedGrid,
-    required this.markedXGrid,
+    required this.activeLayer,
+    required this.placedLayers,
+    required this.markedLayers,
     required this.selectedOre,
     required this.explosion,
+    required this.lastPlacedLayer,
     required this.lastPlacedRow,
     required this.lastPlacedCol,
     required this.placeAnimTick,
+    required this.firstPersonMode,
     required this.onCellTap,
   });
 
   final NonogramPuzzle puzzle;
-  final List<List<OreType?>> placedGrid;
-  final List<List<bool>> markedXGrid;
+  final int activeLayer;
+  final List<List<List<OreType?>>> placedLayers;
+  final List<List<List<bool>>> markedLayers;
   final OreType? selectedOre; // null means 'X' barrier marker
   final VoxelExplosionState? explosion;
+  final int? lastPlacedLayer;
   final int? lastPlacedRow;
   final int? lastPlacedCol;
   final int placeAnimTick;
+  final bool firstPersonMode;
   final void Function(int row, int col) onCellTap;
 
   @override
@@ -125,157 +136,347 @@ class VoxelCanvas3D extends StatefulWidget {
 
 class VoxelCanvas3DState extends State<VoxelCanvas3D>
     with SingleTickerProviderStateMixin {
-  double _yaw = -0.18;
-  double _pitch = 0.08;
-  static const double _cameraDist = 9.6;
+  late final AnimationController _loopController;
+  DateTime _lastTick = DateTime.now();
 
-  late final AnimationController _idleController;
-  (int, int)? _aimedCell;
-  Size _lastSize = Size.zero;
+  double _charX = 0.0;
+  double _charZ = 6.2;
+  double _charYaw = 0.0;
+  double _walkForward = 0.0;
+  double _walkStrafe = 0.0;
+  double _walkPhase = 0.0;
+
+  double _orbitYaw = 0.0;
+  double _pitch = -0.38;
+  double _zoom = 1.0;
+
+  double _smoothLayerY = 0.55;
+
+  int? _aimRow;
+  int? _aimCol;
+
+  int _lastSeenAnimTick = -1;
+  double _placePop = 1.0;
+
+  Size _lastSize = const Size(400, 600);
 
   @override
   void initState() {
     super.initState();
-    _idleController = AnimationController(
+    _smoothLayerY = widget.activeLayer + 0.55;
+    _loopController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    )..repeat();
+      duration: const Duration(seconds: 1),
+    )..addListener(_onFrame);
+    _loopController.repeat();
   }
 
   @override
   void dispose() {
-    _idleController.dispose();
+    _loopController.dispose();
     super.dispose();
+  }
+
+  void setWalkInput(double forward, double strafe) {
+    _walkForward = forward.clamp(-1.0, 1.0);
+    _walkStrafe = strafe.clamp(-1.0, 1.0);
+  }
+
+  void nudgeOrbit(double deltaRadians) {
+    setState(() {
+      _orbitYaw += deltaRadians;
+    });
   }
 
   void resetCamera() {
     setState(() {
-      _yaw = -0.18;
-      _pitch = 0.08;
+      _charX = 0.0;
+      _charZ = 6.2;
+      _charYaw = 0.0;
+      _orbitYaw = 0.0;
+      _pitch = -0.38;
+      _zoom = 1.0;
     });
   }
 
-  Offset? getCellScreenCenter(int r, int c, [Size? overrideSize]) {
-    final Size size = overrideSize ?? _lastSize;
-    if (size.isEmpty) return null;
-    final double cx = c - 2.0;
-    final double cy = 2.0 - r;
-    return _projectPoint(cx, cy, 0.2, size, _yaw, _pitch);
+  Offset? getActiveCellScreenCenter(int row, int col, {Size? overrideSize}) {
+    final Size sz = overrideSize ?? _lastSize;
+    if (sz.width <= 0 || sz.height <= 0) return null;
+    final _CameraBasis cam = _computeCamera();
+    final _Vec3 center = _cellWorldCenter(widget.activeLayer, row, col);
+    return _projectPoint(center, cam, sz);
   }
 
-  static Offset? _projectPoint(
-    double x,
-    double y,
-    double z,
+  void _onFrame() {
+    final DateTime now = DateTime.now();
+    final double dt = (now.difference(_lastTick).inMicroseconds / 1000000.0)
+        .clamp(0.0, 0.05);
+    _lastTick = now;
+
+    if (widget.placeAnimTick != _lastSeenAnimTick) {
+      _lastSeenAnimTick = widget.placeAnimTick;
+      _placePop = 0.0;
+    }
+    if (_placePop < 1.0) {
+      _placePop = (_placePop + dt * 5.0).clamp(0.0, 1.0);
+    }
+
+    final double targetLayerY = widget.activeLayer + 0.55;
+    _smoothLayerY +=
+        (targetLayerY - _smoothLayerY) * (dt * 7.5).clamp(0.0, 1.0);
+
+    if (_walkForward.abs() > 0.02 || _walkStrafe.abs() > 0.02) {
+      const double speed = 4.2;
+      final double moveYaw = _orbitYaw;
+      final double fwdX = math.sin(moveYaw);
+      final double fwdZ = -math.cos(moveYaw);
+      final double rightX = math.cos(moveYaw);
+      final double rightZ = math.sin(moveYaw);
+
+      final double vx = fwdX * _walkForward + rightX * _walkStrafe;
+      final double vz = fwdZ * _walkForward + rightZ * _walkStrafe;
+      final double len = math.sqrt(vx * vx + vz * vz);
+      if (len > 0.001) {
+        final double nx = vx / len;
+        final double nz = vz / len;
+        _charX += nx * speed * dt;
+        _charZ += nz * speed * dt;
+        _charYaw = math.atan2(nx, -nz);
+        _walkPhase += dt * 9.5;
+      }
+
+      final double r = math.sqrt(_charX * _charX + _charZ * _charZ);
+      if (r < 3.65 && r > 0.0001) {
+        _charX = (_charX / r) * 3.65;
+        _charZ = (_charZ / r) * 3.65;
+      } else if (r > 9.2) {
+        _charX = (_charX / r) * 9.2;
+        _charZ = (_charZ / r) * 9.2;
+      }
+    } else {
+      _walkPhase = 0.0;
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  _Vec3 _cellWorldCenter(int layer, int row, int col) {
+    final int size = widget.puzzle.size;
+    final double half = (size - 1) / 2.0;
+    final double x = (col - half) * 1.0;
+    final double z = (row - half) * 1.0;
+    final double y = layer + 0.5;
+    return _Vec3(x, y, z);
+  }
+
+  _CameraBasis _computeCamera() {
+    if (widget.firstPersonMode) {
+      final double bob = math.sin(_walkPhase * 2.0).abs() * 0.06;
+      final _Vec3 camPos = _Vec3(_charX, 1.65 + bob, _charZ);
+      final double yaw = _orbitYaw;
+      final double cp = math.cos(_pitch);
+      final _Vec3 forward = _Vec3(
+        math.sin(yaw) * cp,
+        math.sin(_pitch),
+        -math.cos(yaw) * cp,
+      ).normalized();
+      final _Vec3 right = forward.cross(const _Vec3(0, 1, 0)).normalized();
+      final _Vec3 up = right.cross(forward).normalized();
+      return _CameraBasis(pos: camPos, forward: forward, right: right, up: up);
+    } else {
+      final double dist = 3.2 / _zoom.clamp(0.65, 1.75);
+      final double camX = _charX - math.sin(_orbitYaw) * dist;
+      final double camZ = _charZ + math.cos(_orbitYaw) * dist;
+      final double camY = _smoothLayerY * 0.65 + 3.0;
+      final _Vec3 camPos = _Vec3(camX, camY, camZ);
+
+      final _Vec3 lookTarget = _Vec3(0.0, _smoothLayerY, 0.0);
+      final _Vec3 baseForward = (lookTarget - camPos).normalized();
+      final double tilt = _pitch + 0.38;
+      final _Vec3 right = baseForward.cross(const _Vec3(0, 1, 0)).normalized();
+      final _Vec3 up0 = right.cross(baseForward).normalized();
+      final _Vec3 forward =
+          (baseForward * math.cos(tilt) + up0 * math.sin(tilt)).normalized();
+      final _Vec3 up = right.cross(forward).normalized();
+      return _CameraBasis(pos: camPos, forward: forward, right: right, up: up);
+    }
+  }
+
+  Offset? _projectPoint(_Vec3 world, _CameraBasis cam, Size size) {
+    final _Vec3 rel = world - cam.pos;
+    final double vz = rel.dot(cam.forward);
+    if (vz < 0.35) return null;
+    final double vx = rel.dot(cam.right);
+    final double vy = rel.dot(cam.up);
+    final double focal = math.min(size.width, size.height) * 0.92 * _zoom;
+    final double sx = size.width * 0.5 + (vx / vz) * focal;
+    final double sy = size.height * 0.48 - (vy / vz) * focal;
+    return Offset(sx, sy);
+  }
+
+  _ProjectedPoint? _projectPointWithDepth(
+    _Vec3 world,
+    _CameraBasis cam,
     Size size,
-    double yaw,
-    double pitch,
   ) {
-    return _projectPointWithDepth(x, y, z, size, yaw, pitch)?.pos;
+    final _Vec3 rel = world - cam.pos;
+    final double vz = rel.dot(cam.forward);
+    if (vz < 0.35) return null;
+    final double vx = rel.dot(cam.right);
+    final double vy = rel.dot(cam.up);
+    final double focal = math.min(size.width, size.height) * 0.92 * _zoom;
+    final double sx = size.width * 0.5 + (vx / vz) * focal;
+    final double sy = size.height * 0.48 - (vy / vz) * focal;
+    return _ProjectedPoint(Offset(sx, sy), vz);
   }
 
-  static ({Offset pos, double depth})? _projectPointWithDepth(
-    double x,
-    double y,
-    double z,
-    Size size,
-    double yaw,
-    double pitch,
-  ) {
-    final double cosY = math.cos(yaw);
-    final double sinY = math.sin(yaw);
-    final double x1 = x * cosY - z * sinY;
-    final double z1 = x * sinY + z * cosY;
+  void _handleTapUp(TapUpDetails details) {
+    final Offset tap = details.localPosition;
+    final _CameraBasis cam = _computeCamera();
+    final int size = widget.puzzle.size;
+    final int layer = widget.activeLayer;
 
-    final double cosP = math.cos(pitch);
-    final double sinP = math.sin(pitch);
-    final double y2 = y * cosP - z1 * sinP;
-    final double z2 = y * sinP + z1 * cosP;
+    int? hitRow;
+    int? hitCol;
+    double bestDist2 = double.infinity;
 
-    final double depth = _cameraDist - z2;
-    if (depth <= 0.4) return null;
-
-    final double focal = math.min(size.width, size.height) * 1.04;
-    final double centerX = size.width * 0.56;
-    final double centerY = size.height * 0.57;
-    final double sx = centerX + (x1 / depth) * focal;
-    final double sy = centerY - (y2 / depth) * focal;
-    return (pos: Offset(sx, sy), depth: depth);
-  }
-
-  (int, int)? _hitTestCell(Offset localPos, Size size) {
-    final int n = widget.puzzle.size;
-    (int, int)? best;
-    double bestDist = double.infinity;
-    final double maxRadius = math.min(size.width, size.height) * 0.11;
-
-    for (int r = 0; r < n; r++) {
-      for (int c = 0; c < n; c++) {
-        final Offset? center = getCellScreenCenter(r, c, size);
-        if (center == null) continue;
-        final double d = (center - localPos).distance;
-        if (d < maxRadius && d < bestDist) {
-          bestDist = d;
-          best = (r, c);
+    for (int r = 0; r < size; r++) {
+      for (int c = 0; c < size; c++) {
+        final _Vec3 center = _cellWorldCenter(layer, r, c);
+        final double yTop = center.y + 0.5;
+        final List<Offset?> corners = <Offset?>[
+          _projectPoint(
+            _Vec3(center.x - 0.5, yTop, center.z - 0.5),
+            cam,
+            _lastSize,
+          ),
+          _projectPoint(
+            _Vec3(center.x + 0.5, yTop, center.z - 0.5),
+            cam,
+            _lastSize,
+          ),
+          _projectPoint(
+            _Vec3(center.x + 0.5, yTop, center.z + 0.5),
+            cam,
+            _lastSize,
+          ),
+          _projectPoint(
+            _Vec3(center.x - 0.5, yTop, center.z + 0.5),
+            cam,
+            _lastSize,
+          ),
+        ];
+        if (corners.any((Offset? p) => p == null)) continue;
+        final List<Offset> poly = corners.cast<Offset>();
+        if (_pointInQuad(tap, poly)) {
+          final Offset? c2d = _projectPoint(
+            _Vec3(center.x, yTop, center.z),
+            cam,
+            _lastSize,
+          );
+          final double d2 = c2d == null ? 0.0 : (tap - c2d).distanceSquared;
+          if (d2 < bestDist2) {
+            bestDist2 = d2;
+            hitRow = r;
+            hitCol = c;
+          }
         }
       }
     }
-    return best;
+
+    if (hitRow == null) {
+      double minDist = 36.0;
+      for (int r = 0; r < size; r++) {
+        for (int c = 0; c < size; c++) {
+          final _Vec3 center = _cellWorldCenter(layer, r, c);
+          final Offset? p = _projectPoint(center, cam, _lastSize);
+          if (p == null) continue;
+          final double d = (tap - p).distance;
+          if (d < minDist) {
+            minDist = d;
+            hitRow = r;
+            hitCol = c;
+          }
+        }
+      }
+    }
+
+    if (hitRow != null && hitCol != null) {
+      setState(() {
+        _aimRow = hitRow;
+        _aimCol = hitCol;
+      });
+      widget.onCellTap(hitRow, hitCol);
+    }
+  }
+
+  bool _pointInQuad(Offset p, List<Offset> q) {
+    bool? sign;
+    for (int i = 0; i < 4; i++) {
+      final Offset a = q[i];
+      final Offset b = q[(i + 1) % 4];
+      final double cross =
+          (b.dx - a.dx) * (p.dy - a.dy) - (b.dy - a.dy) * (p.dx - a.dx);
+      if (cross.abs() < 1e-6) continue;
+      final bool pos = cross > 0;
+      if (sign == null) {
+        sign = pos;
+      } else if (sign != pos) {
+        return false;
+      }
+    }
+    return sign != null;
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final Size size = Size(constraints.maxWidth, constraints.maxHeight);
-        _lastSize = size;
+        _lastSize = Size(constraints.maxWidth, constraints.maxHeight);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanUpdate: (DragUpdateDetails details) {
+          onScaleUpdate: (ScaleUpdateDetails details) {
             setState(() {
-              _yaw = (_yaw + details.delta.dx * 0.007).clamp(-0.85, 0.85);
-              _pitch = (_pitch + details.delta.dy * 0.006).clamp(-0.45, 0.55);
-              _aimedCell = _hitTestCell(
-                Offset(size.width * 0.5, size.height * 0.5),
-                size,
+              _orbitYaw += details.focalPointDelta.dx * 0.008;
+              _pitch = (_pitch - details.focalPointDelta.dy * 0.006).clamp(
+                -1.10,
+                -0.05,
               );
+              if (details.scale != 1.0) {
+                _zoom = (_zoom * (1.0 + (details.scale - 1.0) * 0.08)).clamp(
+                  0.65,
+                  1.75,
+                );
+              }
             });
           },
-          onTapUp: (TapUpDetails details) {
-            final (int, int)? hit = _hitTestCell(details.localPosition, size);
-            if (hit != null) {
-              setState(() {
-                _aimedCell = hit;
-              });
-              widget.onCellTap(hit.$1, hit.$2);
-            }
-          },
-          child: AnimatedBuilder(
-            animation: _idleController,
-            builder: (BuildContext context, Widget? child) {
-              return CustomPaint(
-                size: size,
-                painter: _VoxelScenePainter(
-                  puzzle: widget.puzzle,
-                  placedGrid: widget.placedGrid,
-                  markedXGrid: widget.markedXGrid,
-                  selectedOre: widget.selectedOre,
-                  explosion: widget.explosion,
-                  lastPlacedRow: widget.lastPlacedRow,
-                  lastPlacedCol: widget.lastPlacedCol,
-                  placeAnimTick: widget.placeAnimTick,
-                  yaw: _yaw,
-                  pitch: _pitch,
-                  idlePhase: _idleController.value,
-                  aimedCell:
-                      _aimedCell ??
-                      _hitTestCell(
-                        Offset(size.width * 0.5, size.height * 0.5),
-                        size,
-                      ),
-                ),
-              );
-            },
+          onTapUp: _handleTapUp,
+          child: CustomPaint(
+            size: _lastSize,
+            painter: _VoxelWorldPainter(
+              puzzle: widget.puzzle,
+              activeLayer: widget.activeLayer,
+              placedLayers: widget.placedLayers,
+              markedLayers: widget.markedLayers,
+              explosion: widget.explosion,
+              lastPlacedLayer: widget.lastPlacedLayer,
+              lastPlacedRow: widget.lastPlacedRow,
+              lastPlacedCol: widget.lastPlacedCol,
+              placePop: _placePop,
+              firstPersonMode: widget.firstPersonMode,
+              charX: _charX,
+              charZ: _charZ,
+              charYaw: _charYaw,
+              walkPhase: _walkPhase,
+              aimRow: _aimRow,
+              aimCol: _aimCol,
+              cam: _computeCamera(),
+              projectPoint: _projectPoint,
+              projectPointWithDepth: _projectPointWithDepth,
+              cellWorldCenter: _cellWorldCenter,
+            ),
           ),
         );
       },
@@ -283,748 +484,692 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 }
 
-class _ProjectedQuad {
-  _ProjectedQuad({
-    required this.points,
-    required this.depth,
-    required this.color,
-    this.strokeColor,
-    this.strokeWidth = 0.8,
-  });
-
-  final List<Offset> points;
-  final double depth;
-  final Color color;
-  final Color? strokeColor;
-  final double strokeWidth;
-}
-
-class _VoxelScenePainter extends CustomPainter {
-  _VoxelScenePainter({
+class _VoxelWorldPainter extends CustomPainter {
+  _VoxelWorldPainter({
     required this.puzzle,
-    required this.placedGrid,
-    required this.markedXGrid,
-    required this.selectedOre,
+    required this.activeLayer,
+    required this.placedLayers,
+    required this.markedLayers,
     required this.explosion,
+    required this.lastPlacedLayer,
     required this.lastPlacedRow,
     required this.lastPlacedCol,
-    required this.placeAnimTick,
-    required this.yaw,
-    required this.pitch,
-    required this.idlePhase,
-    required this.aimedCell,
+    required this.placePop,
+    required this.firstPersonMode,
+    required this.charX,
+    required this.charZ,
+    required this.charYaw,
+    required this.walkPhase,
+    required this.aimRow,
+    required this.aimCol,
+    required this.cam,
+    required this.projectPoint,
+    required this.projectPointWithDepth,
+    required this.cellWorldCenter,
   });
 
   final NonogramPuzzle puzzle;
-  final List<List<OreType?>> placedGrid;
-  final List<List<bool>> markedXGrid;
-  final OreType? selectedOre;
+  final int activeLayer;
+  final List<List<List<OreType?>>> placedLayers;
+  final List<List<List<bool>>> markedLayers;
   final VoxelExplosionState? explosion;
+  final int? lastPlacedLayer;
   final int? lastPlacedRow;
   final int? lastPlacedCol;
-  final int placeAnimTick;
-  final double yaw;
-  final double pitch;
-  final double idlePhase;
-  final (int, int)? aimedCell;
+  final double placePop;
+  final bool firstPersonMode;
+  final double charX;
+  final double charZ;
+  final double charYaw;
+  final double walkPhase;
+  final int? aimRow;
+  final int? aimCol;
+  final _CameraBasis cam;
+  final Offset? Function(_Vec3, _CameraBasis, Size) projectPoint;
+  final _ProjectedPoint? Function(_Vec3, _CameraBasis, Size)
+  projectPointWithDepth;
+  final _Vec3 Function(int, int, int) cellWorldCenter;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Screen shake during TNT blast
-    double shakeX = 0;
-    double shakeY = 0;
-    if (explosion != null && explosion!.progress >= 0.20) {
-      final double blastT = ((explosion!.progress - 0.20) / 0.80).clamp(
-        0.0,
-        1.0,
-      );
-      final double amp = (1.0 - blastT) * 12.0;
-      shakeX = math.sin(blastT * 48.0) * amp;
-      shakeY = math.cos(blastT * 39.0) * amp * 0.7;
+    _paintSky(canvas, size);
+
+    final List<_RenderItem> items = <_RenderItem>[];
+
+    // 1) Courtyard floor tiles (y = 0.0)
+    for (int gx = -8; gx <= 8; gx += 2) {
+      for (int gz = -8; gz <= 8; gz += 2) {
+        final _Vec3 center = _Vec3(gx.toDouble(), 0.0, gz.toDouble());
+        final _ProjectedPoint? proj = projectPointWithDepth(center, cam, size);
+        if (proj == null) continue;
+        final bool isCobble = gx.abs() <= 3 && gz.abs() <= 3;
+        final bool alt = ((gx + gz) ~/ 2) % 2 == 0;
+        final Color c = isCobble
+            ? (alt ? const Color(0xFF475569) : const Color(0xFF334155))
+            : (alt ? const Color(0xFF15803D) : const Color(0xFF166534));
+        items.add(
+          _RenderItem(
+            depth: proj.depth + 2.0,
+            draw: () =>
+                _drawFloorTile(canvas, size, gx.toDouble(), gz.toDouble(), c),
+          ),
+        );
+      }
     }
 
-    canvas.save();
-    canvas.translate(shakeX, shakeY);
+    // 2) 4 corner stone pillars with glowing amber lanterns
+    const List<List<double>> pillars = <List<double>>[
+      <double>[-5.4, -5.4],
+      <double>[5.4, -5.4],
+      <double>[-5.4, 5.4],
+      <double>[5.4, 5.4],
+    ];
+    for (final List<double> p in pillars) {
+      for (int h = 0; h < 3; h++) {
+        _addVoxelItem(
+          items,
+          canvas,
+          size,
+          _Vec3(p[0], h + 0.5, p[1]),
+          0.9,
+          0.9,
+          0.9,
+          h == 2 ? const Color(0xFFF59E0B) : const Color(0xFF64748B),
+          h == 2 ? const Color(0xFFFDE68A) : const Color(0xFF94A3B8),
+          h == 2 ? const Color(0xFFD97706) : const Color(0xFF475569),
+        );
+      }
+    }
 
-    // 1. Sky-to-horizon gradient
-    final Rect fullRect = Offset.zero & size;
+    // 3) 4 voxel trees
+    const List<List<double>> trees = <List<double>>[
+      <double>[-7.8, -7.8],
+      <double>[7.8, -7.8],
+      <double>[-7.8, 7.8],
+      <double>[7.8, 7.8],
+    ];
+    for (final List<double> t in trees) {
+      for (int h = 0; h < 2; h++) {
+        _addVoxelItem(
+          items,
+          canvas,
+          size,
+          _Vec3(t[0], h + 0.5, t[1]),
+          0.6,
+          1.0,
+          0.6,
+          const Color(0xFF78350F),
+          const Color(0xFF92400E),
+          const Color(0xFF451A03),
+        );
+      }
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        _Vec3(t[0], 2.5, t[1]),
+        1.8,
+        1.4,
+        1.8,
+        const Color(0xFF15803D),
+        const Color(0xFF22C55E),
+        const Color(0xFF14532D),
+      );
+    }
+
+    // 4) 360° perimeter low stone wall
+    for (int i = -9; i <= 9; i += 2) {
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        _Vec3(i.toDouble(), 0.45, -9.6),
+        1.9,
+        0.9,
+        0.6,
+        const Color(0xFF475569),
+        const Color(0xFF64748B),
+        const Color(0xFF334155),
+      );
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        _Vec3(i.toDouble(), 0.45, 9.6),
+        1.9,
+        0.9,
+        0.6,
+        const Color(0xFF475569),
+        const Color(0xFF64748B),
+        const Color(0xFF334155),
+      );
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        _Vec3(-9.6, 0.45, i.toDouble()),
+        0.6,
+        0.9,
+        1.9,
+        const Color(0xFF475569),
+        const Color(0xFF64748B),
+        const Color(0xFF334155),
+      );
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        _Vec3(9.6, 0.45, i.toDouble()),
+        0.6,
+        0.9,
+        1.9,
+        const Color(0xFF475569),
+        const Color(0xFF64748B),
+        const Color(0xFF334155),
+      );
+    }
+
+    // 5) Bottom-up 3D sculpture (layers 0..activeLayer)
+    final int gridSize = puzzle.size;
+    for (int y = 0; y <= activeLayer && y < puzzle.height; y++) {
+      final bool isActive = y == activeLayer;
+      for (int r = 0; r < gridSize; r++) {
+        for (int c = 0; c < gridSize; c++) {
+          final OreType? placed = placedLayers[y][r][c];
+          final bool marked = markedLayers[y][r][c];
+          final _Vec3 center = cellWorldCenter(y, r, c);
+
+          if (placed != null) {
+            final bool isPopping =
+                y == lastPlacedLayer &&
+                r == lastPlacedRow &&
+                c == lastPlacedCol &&
+                placePop < 1.0;
+            final double s = isPopping ? (0.4 + 0.6 * placePop) : 0.96;
+            _addVoxelItem(
+              items,
+              canvas,
+              size,
+              center,
+              s,
+              s,
+              s,
+              placed.baseColor,
+              placed.topColor,
+              placed.sideColor,
+              highlight: isActive,
+            );
+          } else if (isActive) {
+            final bool isAimed = aimRow == r && aimCol == c;
+            _addActivePadItem(
+              items,
+              canvas,
+              size,
+              center,
+              marked: marked,
+              aimed: isAimed,
+            );
+          }
+        }
+      }
+    }
+
+    // 6) Animated blocky Minecraft builder character (3rd-person only)
+    if (!firstPersonMode) {
+      _addCharacterItems(items, canvas, size);
+    }
+
+    // 7) 3D TNT explosion
+    if (explosion != null) {
+      _addExplosionItems(items, canvas, size, explosion!);
+    }
+
+    items.sort((_RenderItem a, _RenderItem b) => b.depth.compareTo(a.depth));
+    for (final _RenderItem item in items) {
+      item.draw();
+    }
+
+    // 8) 3D floating row/col clues anchored to activeLayer
+    _paintActiveLayerClues(canvas, size);
+  }
+
+  void _paintSky(Canvas canvas, Size size) {
+    final Rect rect = Offset.zero & size;
     final Paint skyPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: <Color>[
           Color(0xFF0F172A),
-          Color(0xFF1E293B),
-          Color(0xFF334155),
-          Color(0xFF111827),
+          Color(0xFF1E3A5F),
+          Color(0xFF38BDF8),
         ],
-        stops: <double>[0.0, 0.45, 0.72, 1.0],
-      ).createShader(fullRect);
-    canvas.drawRect(fullRect, skyPaint);
+        stops: <double>[0.0, 0.55, 1.0],
+      ).createShader(rect);
+    canvas.drawRect(rect, skyPaint);
 
-    // Blocky clouds
-    _drawClouds(canvas, size);
-
-    // 2. 3D perspective workshop stone-grid floor (y = -3.15)
-    _drawFloorGrid(canvas, size);
-
-    // 3. Collect 3D quads for Painter's algorithm
-    final List<_ProjectedQuad> quads = <_ProjectedQuad>[];
-
-    // Dark slate/oak 3D build canvas frame (z = -0.22..0.0)
-    _addCubeQuads(
-      quads,
-      size: size,
-      cx: 0,
-      cy: 0,
-      cz: -0.16,
-      sx: 5.5,
-      sy: 5.5,
-      sz: 0.24,
-      topColor: const Color(0xFF334155),
-      frontColor: const Color(0xFF1E293B),
-      sideColor: const Color(0xFF0F172A),
-      strokeColor: const Color(0xFF475569),
+    final Offset sunPos = Offset(size.width * 0.82, size.height * 0.14);
+    canvas.drawRect(
+      Rect.fromCenter(center: sunPos, width: 34, height: 34),
+      Paint()..color = const Color(0xFFFDE047),
     );
+  }
 
-    // Recessed 5x5 grid slots + placed blocks + X markers
-    final int n = puzzle.size;
-    for (int r = 0; r < n; r++) {
-      for (int c = 0; c < n; c++) {
-        final double cx = c - 2.0;
-        final double cy = 2.0 - r;
-        final bool isAimed = aimedCell == (r, c);
-        final bool isCrater =
-            explosion != null &&
-            explosion!.row == r &&
-            explosion!.col == c &&
-            explosion!.progress >= 0.20;
-
-        // Slot recess tile
-        _addCubeQuads(
-          quads,
-          size: size,
-          cx: cx,
-          cy: cy,
-          cz: -0.01,
-          sx: 0.90,
-          sy: 0.90,
-          sz: 0.06,
-          topColor: isCrater
-              ? const Color(0xFF1C1917)
-              : isAimed
-              ? const Color(0xFF475569)
-              : const Color(0xFF0F172A),
-          frontColor: isCrater
-              ? const Color(0xFF0C0A09)
-              : const Color(0xFF1E293B),
-          sideColor: const Color(0xFF090D16),
-          strokeColor: isAimed
-              ? const Color(0xFFFACC15)
-              : const Color(0xFF334155),
-          strokeWidth: isAimed ? 1.8 : 0.8,
-        );
-
-        final OreType? ore = placedGrid[r][c];
-        if (ore != null) {
-          final bool isNew = lastPlacedRow == r && lastPlacedCol == c;
-          final double scale = isNew ? 0.94 : 0.90;
-          _addCubeQuads(
-            quads,
-            size: size,
-            cx: cx,
-            cy: cy,
-            cz: 0.45,
-            sx: scale,
-            sy: scale,
-            sz: scale,
-            topColor: ore.topColor,
-            frontColor: ore.baseColor,
-            sideColor: ore.sideColor,
-            strokeColor: ore.darkColor,
-            strokeWidth: 1.1,
-          );
-        } else if (markedXGrid[r][c]) {
-          // Safe 'X' barrier marker
-          _addCubeQuads(
-            quads,
-            size: size,
-            cx: cx,
-            cy: cy,
-            cz: 0.14,
-            sx: 0.56,
-            sy: 0.56,
-            sz: 0.22,
-            topColor: const Color(0xFF64748B),
-            frontColor: const Color(0xFF475569),
-            sideColor: const Color(0xFF334155),
-            strokeColor: const Color(0xFF94A3B8),
-          );
-        }
-      }
-    }
-
-    // TNT block & debris
-    if (explosion != null) {
-      final double ex = explosion!.col - 2.0;
-      final double ey = 2.0 - explosion!.row;
-      if (explosion!.progress < 0.20) {
-        final double pulse = 1.0 + math.sin(explosion!.progress * 50.0) * 0.14;
-        _addCubeQuads(
-          quads,
-          size: size,
-          cx: ex,
-          cy: ey,
-          cz: 0.52,
-          sx: 0.96 * pulse,
-          sy: 0.96 * pulse,
-          sz: 0.96 * pulse,
-          topColor: const Color(0xFFFCA5A5),
-          frontColor: const Color(0xFFDC2626),
-          sideColor: const Color(0xFF991B1B),
-          strokeColor: Colors.white,
-          strokeWidth: 1.6,
-        );
-      } else {
-        final double t = ((explosion!.progress - 0.20) / 0.80).clamp(0.0, 1.0);
-        for (final DebrisParticle p in explosion!.particles) {
-          final double px = ex + p.vx * t * 1.3;
-          final double py = ey + p.vy * t * 1.1 - 4.9 * t * t;
-          final double pz = 0.4 + p.vz * t * 1.2;
-          final double s = p.size * (1.0 - t * 0.5);
-          if (s <= 0.01) continue;
-          _addCubeQuads(
-            quads,
-            size: size,
-            cx: px,
-            cy: py,
-            cz: pz,
-            sx: s,
-            sy: s,
-            sz: s,
-            topColor: p.color,
-            frontColor: p.color,
-            sideColor: p.color.withValues(alpha: 0.8),
-          );
-        }
-      }
-    }
-
-    // Sort quads back-to-front
-    quads.sort(
-      (_ProjectedQuad a, _ProjectedQuad b) => b.depth.compareTo(a.depth),
+  void _drawFloorTile(
+    Canvas canvas,
+    Size size,
+    double gx,
+    double gz,
+    Color color,
+  ) {
+    final List<Offset?> pts = <Offset?>[
+      projectPoint(_Vec3(gx - 1.0, 0.0, gz - 1.0), cam, size),
+      projectPoint(_Vec3(gx + 1.0, 0.0, gz - 1.0), cam, size),
+      projectPoint(_Vec3(gx + 1.0, 0.0, gz + 1.0), cam, size),
+      projectPoint(_Vec3(gx - 1.0, 0.0, gz + 1.0), cam, size),
+    ];
+    if (pts.any((Offset? p) => p == null)) return;
+    final Path path = Path()
+      ..moveTo(pts[0]!.dx, pts[0]!.dy)
+      ..lineTo(pts[1]!.dx, pts[1]!.dy)
+      ..lineTo(pts[2]!.dx, pts[2]!.dy)
+      ..lineTo(pts[3]!.dx, pts[3]!.dy)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.15)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
     );
-    for (final _ProjectedQuad q in quads) {
-      final Path path = Path()..addPolygon(q.points, true);
-      canvas.drawPath(path, Paint()..color = q.color);
-      if (q.strokeColor != null) {
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = q.strokeColor!
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = q.strokeWidth,
-        );
-      }
-    }
+  }
 
-    // Draw ore vein speckles & X labels on front faces
-    _drawVoxelDetails(canvas, size);
-
-    // Draw TNT label if priming
-    if (explosion != null && explosion!.progress < 0.20) {
-      final double ex = explosion!.col - 2.0;
-      final double ey = 2.0 - explosion!.row;
-      final Offset? p = VoxelCanvas3DState._projectPoint(
-        ex,
-        ey,
-        1.05,
-        size,
-        yaw,
-        pitch,
-      );
-      if (p != null) {
-        _drawBadge(
+  void _addVoxelItem(
+    List<_RenderItem> items,
+    Canvas canvas,
+    Size size,
+    _Vec3 center,
+    double sx,
+    double sy,
+    double sz,
+    Color frontColor,
+    Color topColor,
+    Color sideColor, {
+    bool highlight = false,
+  }) {
+    final _ProjectedPoint? proj = projectPointWithDepth(center, cam, size);
+    if (proj == null) return;
+    items.add(
+      _RenderItem(
+        depth: proj.depth,
+        draw: () => _drawCube(
           canvas,
-          p,
-          'TNT',
-          bg: Colors.white,
-          fg: const Color(0xFFDC2626),
-          border: const Color(0xFFDC2626),
-        );
-      }
-    }
-
-    // Fireball core & shockwave
-    if (explosion != null && explosion!.progress >= 0.20) {
-      final double t = ((explosion!.progress - 0.20) / 0.80).clamp(0.0, 1.0);
-      final double ex = explosion!.col - 2.0;
-      final double ey = 2.0 - explosion!.row;
-      final Offset? center = VoxelCanvas3DState._projectPoint(
-        ex,
-        ey,
-        0.5,
-        size,
-        yaw,
-        pitch,
-      );
-      if (center != null && t < 0.65) {
-        final double alpha = (1.0 - t / 0.65).clamp(0.0, 1.0);
-        canvas.drawCircle(
+          size,
           center,
-          24.0 + t * 90.0,
-          Paint()
-            ..color = const Color(0xFFF97316).withValues(alpha: alpha * 0.55),
-        );
-        canvas.drawCircle(
-          center,
-          12.0 + t * 44.0,
-          Paint()
-            ..color = const Color(0xFFFEF08A).withValues(alpha: alpha * 0.85),
-        );
-      }
-    }
-
-    // 4. 3D-Anchored color-coded Monogram clues
-    _draw3DClues(canvas, size);
-
-    canvas.restore();
-
-    // 5. First-person center crosshair
-    _drawCrosshair(canvas, size);
-
-    // 6. Bottom-right 1st-person held 3D block
-    _drawHeldBlock(canvas, size);
-
-    // 7. Crimson edge blast flash
-    if (explosion != null && explosion!.progress >= 0.20) {
-      final double t = ((explosion!.progress - 0.20) / 0.80).clamp(0.0, 1.0);
-      final double flashAlpha = ((1.0 - t) * 0.38).clamp(0.0, 0.38);
-      canvas.drawRect(
-        fullRect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 28
-          ..color = const Color(0xFFEF4444).withValues(alpha: flashAlpha),
-      );
-    }
-  }
-
-  void _drawClouds(Canvas canvas, Size size) {
-    final Paint cloudPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06);
-    final double drift = idlePhase * 40.0;
-    canvas.drawRect(
-      Rect.fromLTWH((size.width * 0.12 + drift) % size.width, 28, 76, 18),
-      cloudPaint,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH((size.width * 0.62 + drift * 0.7) % size.width, 46, 94, 20),
-      cloudPaint,
+          sx,
+          sy,
+          sz,
+          frontColor,
+          topColor,
+          sideColor,
+          highlight: highlight,
+        ),
+      ),
     );
   }
 
-  void _drawFloorGrid(Canvas canvas, Size size) {
-    final Paint linePaint = Paint()
-      ..color = const Color(0xFF475569).withValues(alpha: 0.28)
-      ..strokeWidth = 1.0;
-    for (int i = -5; i <= 5; i++) {
-      final Offset? a = VoxelCanvas3DState._projectPoint(
-        i.toDouble(),
-        -3.15,
-        -4.0,
-        size,
-        yaw,
-        pitch,
-      );
-      final Offset? b = VoxelCanvas3DState._projectPoint(
-        i.toDouble(),
-        -3.15,
-        3.0,
-        size,
-        yaw,
-        pitch,
-      );
-      if (a != null && b != null) canvas.drawLine(a, b, linePaint);
-    }
-    for (int z = -4; z <= 3; z++) {
-      final Offset? a = VoxelCanvas3DState._projectPoint(
-        -5.0,
-        -3.15,
-        z.toDouble(),
-        size,
-        yaw,
-        pitch,
-      );
-      final Offset? b = VoxelCanvas3DState._projectPoint(
-        5.0,
-        -3.15,
-        z.toDouble(),
-        size,
-        yaw,
-        pitch,
-      );
-      if (a != null && b != null) canvas.drawLine(a, b, linePaint);
-    }
-  }
-
-  void _addCubeQuads(
-    List<_ProjectedQuad> out, {
-    required Size size,
-    required double cx,
-    required double cy,
-    required double cz,
-    required double sx,
-    required double sy,
-    required double sz,
-    required Color topColor,
-    required Color frontColor,
-    required Color sideColor,
-    Color? strokeColor,
-    double strokeWidth = 0.8,
+  void _drawCube(
+    Canvas canvas,
+    Size size,
+    _Vec3 center,
+    double sx,
+    double sy,
+    double sz,
+    Color frontColor,
+    Color topColor,
+    Color sideColor, {
+    bool highlight = false,
   }) {
     final double hx = sx * 0.5;
     final double hy = sy * 0.5;
     final double hz = sz * 0.5;
 
-    final List<(double, double, double)> v = <(double, double, double)>[
-      (cx - hx, cy - hy, cz + hz), // 0: front-bottom-left
-      (cx + hx, cy - hy, cz + hz), // 1: front-bottom-right
-      (cx + hx, cy + hy, cz + hz), // 2: front-top-right
-      (cx - hx, cy + hy, cz + hz), // 3: front-top-left
-      (cx - hx, cy - hy, cz - hz), // 4: back-bottom-left
-      (cx + hx, cy - hy, cz - hz), // 5: back-bottom-right
-      (cx + hx, cy + hy, cz - hz), // 6: back-top-right
-      (cx - hx, cy + hy, cz - hz), // 7: back-top-left
+    final List<_Vec3> v = <_Vec3>[
+      _Vec3(center.x - hx, center.y - hy, center.z - hz),
+      _Vec3(center.x + hx, center.y - hy, center.z - hz),
+      _Vec3(center.x + hx, center.y + hy, center.z - hz),
+      _Vec3(center.x - hx, center.y + hy, center.z - hz),
+      _Vec3(center.x - hx, center.y - hy, center.z + hz),
+      _Vec3(center.x + hx, center.y - hy, center.z + hz),
+      _Vec3(center.x + hx, center.y + hy, center.z + hz),
+      _Vec3(center.x - hx, center.y + hy, center.z + hz),
     ];
 
-    void addFace(List<int> idx, Color color) {
-      final List<Offset> pts = <Offset>[];
-      double depthSum = 0;
-      for (final int i in idx) {
-        final (double x, double y, double z) = v[i];
-        final ({Offset pos, double depth})? p =
-            VoxelCanvas3DState._projectPointWithDepth(
-              x,
-              y,
-              z,
-              size,
-              yaw,
-              pitch,
-            );
-        if (p == null) return;
-        pts.add(p.pos);
-        depthSum += p.depth;
-      }
-      // 2D screen cross-product back-face culling (y increases downward)
-      final Offset e1 = pts[1] - pts[0];
-      final Offset e2 = pts[2] - pts[0];
-      if (e1.dx * e2.dy - e1.dy * e2.dx >= 0) return;
+    final List<Offset?> p = v
+        .map((_Vec3 pt) => projectPoint(pt, cam, size))
+        .toList();
 
-      out.add(
-        _ProjectedQuad(
-          points: pts,
-          depth: depthSum / idx.length,
-          color: color,
-          strokeColor: strokeColor,
-          strokeWidth: strokeWidth,
-        ),
+    void drawFace(List<int> idx, Color c) {
+      if (idx.any((int i) => p[i] == null)) return;
+      final Path path = Path()
+        ..moveTo(p[idx[0]]!.dx, p[idx[0]]!.dy)
+        ..lineTo(p[idx[1]]!.dx, p[idx[1]]!.dy)
+        ..lineTo(p[idx[2]]!.dx, p[idx[2]]!.dy)
+        ..lineTo(p[idx[3]]!.dx, p[idx[3]]!.dy)
+        ..close();
+      canvas.drawPath(path, Paint()..color = c);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = highlight
+              ? Colors.white.withValues(alpha: 0.35)
+              : Colors.black.withValues(alpha: 0.28)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = highlight ? 1.2 : 0.8,
       );
     }
 
-    // Outward right-handed faces; screen back-face culling selects visible faces
-    addFace(<int>[0, 1, 2, 3], frontColor);
-    addFace(<int>[3, 2, 6, 7], topColor);
-    addFace(<int>[4, 5, 1, 0], sideColor);
-    addFace(<int>[1, 5, 6, 2], sideColor);
-    addFace(<int>[4, 0, 3, 7], sideColor);
-  }
-
-  void _drawVoxelDetails(Canvas canvas, Size size) {
-    final int n = puzzle.size;
-    for (int r = 0; r < n; r++) {
-      for (int c = 0; c < n; c++) {
-        final OreType? ore = placedGrid[r][c];
-        final double cx = c - 2.0;
-        final double cy = 2.0 - r;
-        if (ore != null) {
-          final Offset? p = VoxelCanvas3DState._projectPoint(
-            cx,
-            cy,
-            0.92,
-            size,
-            yaw,
-            pitch,
-          );
-          if (p != null) {
-            final Paint vein = Paint()..color = ore.veinColor;
-            canvas.drawRect(
-              Rect.fromCenter(center: p, width: 6, height: 6),
-              vein,
-            );
-            canvas.drawRect(
-              Rect.fromCenter(
-                center: p + const Offset(-7, -6),
-                width: 4,
-                height: 4,
-              ),
-              vein,
-            );
-            canvas.drawRect(
-              Rect.fromCenter(
-                center: p + const Offset(6, 5),
-                width: 4,
-                height: 4,
-              ),
-              vein,
-            );
-          }
-        } else if (markedXGrid[r][c]) {
-          final Offset? p = VoxelCanvas3DState._projectPoint(
-            cx,
-            cy,
-            0.28,
-            size,
-            yaw,
-            pitch,
-          );
-          if (p != null) {
-            _drawBadge(
-              canvas,
-              p,
-              'X',
-              bg: const Color(0xFF334155),
-              fg: const Color(0xFFE2E8F0),
-              border: const Color(0xFF94A3B8),
-            );
-          }
-        }
-      }
+    if (cam.pos.z < center.z) {
+      drawFace(<int>[0, 1, 2, 3], frontColor);
+    } else {
+      drawFace(<int>[4, 5, 6, 7], frontColor);
+    }
+    if (cam.pos.x < center.x) {
+      drawFace(<int>[0, 3, 7, 4], sideColor);
+    } else {
+      drawFace(<int>[1, 2, 6, 5], sideColor);
+    }
+    if (cam.pos.y > center.y) {
+      drawFace(<int>[3, 2, 6, 7], topColor);
     }
   }
 
-  void _draw3DClues(Canvas canvas, Size size) {
-    final List<List<OreClue>> rowClues = puzzle.rowClues;
-    final List<List<OreClue>> colClues = puzzle.colClues;
-
-    // Row clues anchored left of the 3D board, dynamically spaced to prevent clipping
-    for (int r = 0; r < puzzle.size; r++) {
-      final double cy = 2.0 - r;
-      final bool satisfied = puzzle.isRowSatisfied(r, placedGrid);
-      final List<OreClue> clues = rowClues[r];
-      final Offset? anchor = VoxelCanvas3DState._projectPoint(
-        -2.62,
-        cy,
-        0.10,
-        size,
-        yaw,
-        pitch,
-      );
-      if (anchor == null || clues.isEmpty) continue;
-      final double step = clues.length <= 1
-          ? 0.0
-          : math.min(
-              22.0,
-              math.max(13.0, (anchor.dx - 13.0) / (clues.length - 1)),
-            );
-      final double badgeWidth = clues.length >= 4 && step < 20.0 ? 17.5 : 20.5;
-      for (int i = 0; i < clues.length; i++) {
-        final OreClue clue = clues[clues.length - 1 - i];
-        final Offset p = Offset(
-          (anchor.dx - i * step).clamp(11.0, size.width - 11.0),
-          anchor.dy,
-        );
-        _drawClueChip(canvas, p, clue, satisfied, width: badgeWidth);
-      }
-    }
-
-    // Col clues anchored above the 3D board, dynamically spaced to prevent clipping
-    for (int c = 0; c < puzzle.size; c++) {
-      final double cx = c - 2.0;
-      final bool satisfied = puzzle.isColSatisfied(c, placedGrid);
-      final List<OreClue> clues = colClues[c];
-      final Offset? anchor = VoxelCanvas3DState._projectPoint(
-        cx,
-        2.62,
-        0.10,
-        size,
-        yaw,
-        pitch,
-      );
-      if (anchor == null || clues.isEmpty) continue;
-      final double step = clues.length <= 1
-          ? 0.0
-          : math.min(
-              20.0,
-              math.max(12.5, (anchor.dy - 12.0) / (clues.length - 1)),
-            );
-      final double badgeHeight = clues.length >= 4 && step < 18.0 ? 16.5 : 19.0;
-      for (int i = 0; i < clues.length; i++) {
-        final OreClue clue = clues[clues.length - 1 - i];
-        final Offset p = Offset(
-          anchor.dx,
-          (anchor.dy - i * step).clamp(10.0, size.height - 10.0),
-        );
-        _drawClueChip(canvas, p, clue, satisfied, height: badgeHeight);
-      }
-    }
-  }
-
-  void _drawClueChip(
+  void _addActivePadItem(
+    List<_RenderItem> items,
     Canvas canvas,
-    Offset center,
-    OreClue clue,
-    bool satisfied, {
-    double width = 20.5,
-    double height = 19.0,
+    Size size,
+    _Vec3 center, {
+    required bool marked,
+    required bool aimed,
   }) {
-    final Color bg = clue.ore?.baseColor ?? const Color(0xFF334155);
-    final Color border = satisfied
-        ? const Color(0xFF10B981)
-        : Colors.white.withValues(alpha: 0.35);
-    _drawBadge(
-      canvas,
-      center,
-      '${clue.count}',
-      bg: bg.withValues(alpha: satisfied ? 0.55 : 0.92),
-      fg: Colors.white,
-      border: border,
-      borderWidth: satisfied ? 2.0 : 1.0,
-      width: width,
-      height: height,
+    final _ProjectedPoint? proj = projectPointWithDepth(center, cam, size);
+    if (proj == null) return;
+    items.add(
+      _RenderItem(
+        depth: proj.depth,
+        draw: () =>
+            _drawActivePad(canvas, size, center, marked: marked, aimed: aimed),
+      ),
     );
   }
 
-  void _drawBadge(
+  void _drawActivePad(
     Canvas canvas,
-    Offset center,
-    String text, {
-    required Color bg,
-    required Color fg,
-    required Color border,
-    double borderWidth = 1.2,
-    double width = 21.0,
-    double height = 19.0,
+    Size size,
+    _Vec3 center, {
+    required bool marked,
+    required bool aimed,
   }) {
-    final Rect rect = Rect.fromCenter(
-      center: center,
-      width: width,
-      height: height,
-    );
-    final RRect rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
-    canvas.drawRRect(rrect, Paint()..color = bg);
-    canvas.drawRRect(
-      rrect,
+    final double y = center.y - 0.45;
+    final List<Offset?> pts = <Offset?>[
+      projectPoint(_Vec3(center.x - 0.46, y, center.z - 0.46), cam, size),
+      projectPoint(_Vec3(center.x + 0.46, y, center.z - 0.46), cam, size),
+      projectPoint(_Vec3(center.x + 0.46, y, center.z + 0.46), cam, size),
+      projectPoint(_Vec3(center.x - 0.46, y, center.z + 0.46), cam, size),
+    ];
+    if (pts.any((Offset? p) => p == null)) return;
+    final Path path = Path()
+      ..moveTo(pts[0]!.dx, pts[0]!.dy)
+      ..lineTo(pts[1]!.dx, pts[1]!.dy)
+      ..lineTo(pts[2]!.dx, pts[2]!.dy)
+      ..lineTo(pts[3]!.dx, pts[3]!.dy)
+      ..close();
+
+    canvas.drawPath(
+      path,
       Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth,
+        ..color = aimed
+            ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+            : Colors.white.withValues(alpha: 0.08),
     );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = aimed
+            ? const Color(0xFFFBBF24)
+            : Colors.white.withValues(alpha: 0.32)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = aimed ? 1.8 : 1.0,
+    );
+
+    if (marked) {
+      final Paint xPaint = Paint()
+        ..color = const Color(0xFFF59E0B)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(pts[0]!, pts[2]!, xPaint);
+      canvas.drawLine(pts[1]!, pts[3]!, xPaint);
+    }
+  }
+
+  void _addCharacterItems(List<_RenderItem> items, Canvas canvas, Size size) {
+    final double swing = math.sin(walkPhase) * 0.25;
+    _addVoxelItem(
+      items,
+      canvas,
+      size,
+      _Vec3(charX - 0.14, 0.35 + swing.abs() * 0.1, charZ),
+      0.24,
+      0.7,
+      0.24,
+      const Color(0xFF1D4ED8),
+      const Color(0xFF2563EB),
+      const Color(0xFF1E3A8A),
+    );
+    _addVoxelItem(
+      items,
+      canvas,
+      size,
+      _Vec3(charX + 0.14, 0.35 + swing.abs() * 0.1, charZ),
+      0.24,
+      0.7,
+      0.24,
+      const Color(0xFF1D4ED8),
+      const Color(0xFF2563EB),
+      const Color(0xFF1E3A8A),
+    );
+    _addVoxelItem(
+      items,
+      canvas,
+      size,
+      _Vec3(charX, 1.05, charZ),
+      0.52,
+      0.7,
+      0.28,
+      const Color(0xFF06B6D4),
+      const Color(0xFF22D3EE),
+      const Color(0xFF0E7490),
+    );
+    _addVoxelItem(
+      items,
+      canvas,
+      size,
+      _Vec3(charX, 1.65, charZ),
+      0.48,
+      0.48,
+      0.48,
+      const Color(0xFFFDBA74),
+      const Color(0xFF78350F),
+      const Color(0xFFFB923C),
+    );
+  }
+
+  void _addExplosionItems(
+    List<_RenderItem> items,
+    Canvas canvas,
+    Size size,
+    VoxelExplosionState exp,
+  ) {
+    final _Vec3 base = cellWorldCenter(exp.layer, exp.row, exp.col);
+    for (final DebrisParticle p in exp.particles) {
+      final double t = exp.progress;
+      final _Vec3 pos = _Vec3(
+        base.x + p.vx * t,
+        base.y + p.vy * t - 4.5 * t * t,
+        base.z + p.vz * t,
+      );
+      if (pos.y < 0.05) continue;
+      _addVoxelItem(
+        items,
+        canvas,
+        size,
+        pos,
+        p.size,
+        p.size,
+        p.size,
+        p.color,
+        p.color,
+        p.color,
+      );
+    }
+  }
+
+  void _paintActiveLayerClues(Canvas canvas, Size size) {
+    final int gridSize = puzzle.size;
+    final List<List<OreClue>> rowClues = puzzle.rowCluesForLayer(activeLayer);
+    final List<List<OreClue>> colClues = puzzle.colCluesForLayer(activeLayer);
+
+    final double rowSide = cam.right.x >= 0 ? -1.0 : 1.0;
+    for (int r = 0; r < gridSize; r++) {
+      final _Vec3 anchor = cellWorldCenter(
+        activeLayer,
+        r,
+        rowSide < 0 ? 0 : gridSize - 1,
+      );
+      final Offset? p = projectPoint(
+        _Vec3(anchor.x + rowSide * 1.15, anchor.y + 0.15, anchor.z),
+        cam,
+        size,
+      );
+      if (p == null) continue;
+      final bool done = puzzle.isRowSatisfied(
+        activeLayer,
+        r,
+        placedLayers[activeLayer][r],
+      );
+      _drawCluePill(canvas, size, p, rowClues[r], done);
+    }
+
+    final double colSide = cam.forward.z <= 0 ? 1.0 : -1.0;
+    for (int c = 0; c < gridSize; c++) {
+      final _Vec3 anchor = cellWorldCenter(
+        activeLayer,
+        colSide > 0 ? gridSize - 1 : 0,
+        c,
+      );
+      final Offset? p = projectPoint(
+        _Vec3(anchor.x, anchor.y + 0.15, anchor.z + colSide * 1.15),
+        cam,
+        size,
+      );
+      if (p == null) continue;
+      final bool done = puzzle.isColSatisfied(
+        activeLayer,
+        c,
+        placedLayers[activeLayer],
+      );
+      _drawCluePill(canvas, size, p, colClues[c], done);
+    }
+  }
+
+  void _drawCluePill(
+    Canvas canvas,
+    Size size,
+    Offset center,
+    List<OreClue> clues,
+    bool satisfied,
+  ) {
+    final double x = center.dx.clamp(28.0, size.width - 28.0);
+    final double y = center.dy.clamp(112.0, size.height - 80.0);
+    final String label = clues
+        .map((OreClue c) => c.count == 0 ? '0' : '${c.count}')
+        .join(' ');
     final TextPainter tp = TextPainter(
       text: TextSpan(
-        text: text,
+        text: label,
         style: TextStyle(
-          color: fg,
-          fontSize: width < 19 || height < 18 ? 9.5 : 10.5,
+          color: satisfied ? const Color(0xFF4ADE80) : Colors.white,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
-  }
 
-  void _drawCrosshair(Canvas canvas, Size size) {
-    final Offset center = Offset(size.width * 0.5, size.height * 0.5);
-    final Color color = aimedCell != null
-        ? const Color(0xFFFACC15)
-        : Colors.white.withValues(alpha: 0.72);
-    final Paint p = Paint()
-      ..color = color
-      ..strokeWidth = 2.0;
-    canvas.drawLine(
-      center + const Offset(-8, 0),
-      center + const Offset(8, 0),
-      p,
+    final Rect bg = Rect.fromCenter(
+      center: Offset(x, y),
+      width: tp.width + 12,
+      height: 20,
     );
-    canvas.drawLine(
-      center + const Offset(0, -8),
-      center + const Offset(0, 8),
-      p,
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bg, const Radius.circular(6)),
+      Paint()
+        ..color = satisfied
+            ? const Color(0xFF064E3B).withValues(alpha: 0.85)
+            : const Color(0xFF0F172A).withValues(alpha: 0.82),
     );
-  }
-
-  void _drawHeldBlock(Canvas canvas, Size size) {
-    final double bob = math.sin(idlePhase * math.pi * 2) * 5.0;
-    final double recoil = explosion != null ? 16.0 : 0.0;
-    final Offset base = Offset(
-      size.width - 52 + recoil,
-      size.height - 44 + bob + recoil,
-    );
-    final Color top = selectedOre?.topColor ?? const Color(0xFF94A3B8);
-    final Color front = selectedOre?.baseColor ?? const Color(0xFF475569);
-    final Color side = selectedOre?.sideColor ?? const Color(0xFF334155);
-    final Color dark = selectedOre?.darkColor ?? const Color(0xFF1E293B);
-
-    // Isometric mini held block with crisp bevel stroke & vein specks
-    final Path frontPath = Path()
-      ..moveTo(base.dx - 20, base.dy - 8)
-      ..lineTo(base.dx + 4, base.dy)
-      ..lineTo(base.dx + 4, base.dy + 24)
-      ..lineTo(base.dx - 20, base.dy + 16)
-      ..close();
-    final Path sidePath = Path()
-      ..moveTo(base.dx + 4, base.dy)
-      ..lineTo(base.dx + 24, base.dy - 10)
-      ..lineTo(base.dx + 24, base.dy + 14)
-      ..lineTo(base.dx + 4, base.dy + 24)
-      ..close();
-    final Path topPath = Path()
-      ..moveTo(base.dx - 20, base.dy - 8)
-      ..lineTo(base.dx, base.dy - 18)
-      ..lineTo(base.dx + 24, base.dy - 10)
-      ..lineTo(base.dx + 4, base.dy)
-      ..close();
-
-    canvas.drawPath(frontPath, Paint()..color = front);
-    canvas.drawPath(sidePath, Paint()..color = side);
-    canvas.drawPath(topPath, Paint()..color = top);
-
-    final Paint edgePaint = Paint()
-      ..color = dark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawPath(frontPath, edgePaint);
-    canvas.drawPath(sidePath, edgePaint);
-    canvas.drawPath(topPath, edgePaint);
-
-    if (selectedOre != null) {
-      final Paint veinPaint = Paint()..color = selectedOre!.veinColor;
-      canvas.drawRect(
-        Rect.fromLTWH(base.dx - 14, base.dy + 1, 5, 5),
-        veinPaint,
-      );
-      canvas.drawRect(Rect.fromLTWH(base.dx - 5, base.dy + 8, 5, 5), veinPaint);
-      canvas.drawRect(
-        Rect.fromLTWH(base.dx + 11, base.dy + 1, 4, 4),
-        veinPaint,
-      );
-    } else {
-      final TextPainter tp = TextPainter(
-        text: const TextSpan(
-          text: 'X',
-          style: TextStyle(
-            color: Color(0xFFF8FAFC),
-            fontSize: 13,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(base.dx - 12, base.dy + 1));
-    }
+    tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
   }
 
   @override
-  bool shouldRepaint(covariant _VoxelScenePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _VoxelWorldPainter oldDelegate) => true;
+}
+
+class _Vec3 {
+  const _Vec3(this.x, this.y, this.z);
+  final double x;
+  final double y;
+  final double z;
+
+  _Vec3 operator +(_Vec3 o) => _Vec3(x + o.x, y + o.y, z + o.z);
+  _Vec3 operator -(_Vec3 o) => _Vec3(x - o.x, y - o.y, z - o.z);
+  _Vec3 operator *(double s) => _Vec3(x * s, y * s, z * s);
+
+  double dot(_Vec3 o) => x * o.x + y * o.y + z * o.z;
+
+  _Vec3 cross(_Vec3 o) =>
+      _Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x);
+
+  _Vec3 normalized() {
+    final double len = math.sqrt(x * x + y * y + z * z);
+    if (len < 1e-8) return const _Vec3(0, 0, -1);
+    return _Vec3(x / len, y / len, z / len);
+  }
+}
+
+class _CameraBasis {
+  const _CameraBasis({
+    required this.pos,
+    required this.forward,
+    required this.right,
+    required this.up,
+  });
+
+  final _Vec3 pos;
+  final _Vec3 forward;
+  final _Vec3 right;
+  final _Vec3 up;
+}
+
+class _ProjectedPoint {
+  const _ProjectedPoint(this.offset, this.depth);
+  final Offset offset;
+  final double depth;
+}
+
+class _RenderItem {
+  const _RenderItem({required this.depth, required this.draw});
+  final double depth;
+  final VoidCallback draw;
 }
