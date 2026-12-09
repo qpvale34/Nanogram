@@ -38,6 +38,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Kat 1/4'), findsOneWidget);
+    expect(find.text('3. şahıs'), findsOneWidget);
 
     for (int i = 0; i < 12; i++) {
       await tester.tap(find.text('İpucu'));
@@ -49,6 +50,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Kamera Modu'));
     await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('1. şahıs'), findsOneWidget);
   });
 
   testWidgets('3D TNT explosion and retry', (WidgetTester tester) async {
@@ -70,6 +73,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1100));
 
     expect(find.text('PATLADI!'), findsOneWidget);
+    expect(find.textContaining('Kat 1, Satır 1, Sütun 2'), findsOneWidget);
     expect(find.text('Tekrar Dene'), findsOneWidget);
 
     await tester.tap(find.text('Tekrar Dene'));

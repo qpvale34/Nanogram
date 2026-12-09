@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart';
 import '../widgets/minecraft_hud.dart';
 
@@ -115,6 +117,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (_placedLayers[_activeLayer][row][col] != null) return;
 
     if (_selectedOre == null) {
+      HapticFeedback.selectionClick();
       setState(() {
         _markedLayers[_activeLayer][row][col] =
             !_markedLayers[_activeLayer][row][col];
@@ -124,6 +127,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
     final OreType? expected = _puzzle.layers[_activeLayer][row][col];
     if (expected == _selectedOre) {
+      HapticFeedback.lightImpact();
       setState(() {
         _placedLayers[_activeLayer][row][col] = _selectedOre;
         _markedLayers[_activeLayer][row][col] = false;
@@ -136,6 +140,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
       if (_puzzle.isLayerComplete(_activeLayer, _placedLayers[_activeLayer])) {
         if (_activeLayer + 1 < _puzzle.height) {
+          HapticFeedback.mediumImpact();
           final int finishedLayer = _activeLayer + 1;
           final int nextLayer = _activeLayer + 2;
           setState(() {
@@ -152,10 +157,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
             }
           });
         } else {
+          HapticFeedback.mediumImpact();
           _onPuzzleCompleted();
         }
       }
     } else {
+      HapticFeedback.heavyImpact();
       setState(() {
         _exploded = true;
         _explosion = VoxelExplosionState.create(
@@ -239,9 +246,37 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               ),
             ],
           ),
-          content: Text(
-            '${_puzzle.gemLabel} başarıyla inşa edildi! Şimdi 3D Vitrinde inceleyebilirsin.',
-            style: const TextStyle(color: Color(0xFFCBD5E1)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  height: 140,
+                  width: 220,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF171A24),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _puzzle.accentColor.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Glb3DViewer(
+                      assetPath: _puzzle.glbAssetPath,
+                      autoRotate: true,
+                      showWireframe: false,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${_puzzle.gemLabel} başarıyla inşa edildi! Şimdi 3D Vitrinde inceleyebilirsin.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFCBD5E1)),
+                ),
+              ],
+            ),
           ),
           actions: <Widget>[
             TextButton(
@@ -291,124 +326,139 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     return remaining;
   }
 
+  String _explosionReasonText() {
+    final VoxelExplosionState? exp = _explosion;
+    if (exp == null) {
+      return 'Yanlış cevher yerleştirildi ve TNT patladı!';
+    }
+    final String coords =
+        'Kat ${exp.layer + 1}, Satır ${exp.row + 1}, Sütun ${exp.col + 1}';
+    final String attempted = exp.attemptedOre?.label ?? 'Boş';
+    final String expected = exp.expectedOre == null
+        ? 'Bu hücre boş bırakılmalıydı.'
+        : 'Beklenen cevher: ${exp.expectedOre!.label}.';
+    return '$coords konumunda yanlış cevher ($attempted) denendi!\n$expected';
+  }
+
   @override
   Widget build(BuildContext context) {
     final int total = _puzzle.totalTargetCells;
     final int currentLayerNum = _activeLayer + 1;
     final int totalLayers = _puzzle.height;
 
-    return Stack(
+    return Column(
       children: <Widget>[
-        // Fullscreen 3D World
-        Positioned.fill(
-          child: VoxelCanvas3D(
-            key: _canvasKey,
-            puzzle: _puzzle,
-            activeLayer: _activeLayer,
-            placedLayers: _placedLayers,
-            markedLayers: _markedLayers,
-            selectedOre: _selectedOre,
-            explosion: _explosion,
-            lastPlacedLayer: _lastPlacedLayer,
-            lastPlacedRow: _lastPlacedRow,
-            lastPlacedCol: _lastPlacedCol,
-            placeAnimTick: _placeAnimTick,
-            firstPersonMode: _firstPersonMode,
-            onCellTap: _onCellTap,
+        // Compact Top Toolbar
+        Container(
+          color: const Color(0xFF0F172A),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (int i = 0; i < widget.puzzles.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(
+                          widget.puzzles[i].title,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _puzzleIndex == i
+                                ? Colors.black
+                                : Colors.white,
+                          ),
+                        ),
+                        selected: _puzzleIndex == i,
+                        selectedColor: widget.puzzles[i].accentColor,
+                        backgroundColor: const Color(0xFF1E293B),
+                        onSelected: (_) => _selectPuzzle(i),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Kamera Modu',
+                    onPressed: () {
+                      setState(() {
+                        _firstPersonMode = !_firstPersonMode;
+                      });
+                    },
+                    icon: Icon(
+                      _firstPersonMode
+                          ? Icons.person_rounded
+                          : Icons.visibility_rounded,
+                      color: Colors.white,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  ActionChip(
+                    label: const Text(
+                      'İpucu',
+                      style: TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                    backgroundColor: const Color(0xFF1E293B),
+                    onPressed: _useHint,
+                  ),
+                  const SizedBox(width: 4),
+                  ActionChip(
+                    label: const Text(
+                      'Hızlı Çöz',
+                      style: TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                    backgroundColor: const Color(0xFF1E293B),
+                    onPressed: _quickSolve,
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Kamerayı Sıfırla',
+                    onPressed: () => _canvasKey.currentState?.resetCamera(),
+                    icon: const Icon(
+                      Icons.center_focus_strong,
+                      color: Colors.white,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E293B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
 
-        // Top HUD bar
-        Positioned(
-          top: 8,
-          left: 10,
-          right: 10,
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: <Widget>[
-                      for (int i = 0; i < widget.puzzles.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text(
-                              widget.puzzles[i].title,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: _puzzleIndex == i
-                                    ? Colors.black
-                                    : Colors.white,
-                              ),
-                            ),
-                            selected: _puzzleIndex == i,
-                            selectedColor: widget.puzzles[i].accentColor,
-                            backgroundColor: const Color(0xFF0F172A)
-                                .withValues(alpha: 0.78),
-                            onSelected: (_) => _selectPuzzle(i),
-                          ),
-                        ),
-                      IconButton(
-                        tooltip: 'Kamera Modu',
-                        onPressed: () {
-                          setState(() {
-                            _firstPersonMode = !_firstPersonMode;
-                          });
-                        },
-                        icon: Icon(
-                          _firstPersonMode
-                              ? Icons.person_rounded
-                              : Icons.visibility_rounded,
-                          color: Colors.white,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F172A)
-                              .withValues(alpha: 0.78),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      ActionChip(
-                        label: const Text(
-                          'İpucu',
-                          style: TextStyle(fontSize: 11, color: Colors.white),
-                        ),
-                        backgroundColor: const Color(0xFF0F172A)
-                            .withValues(alpha: 0.78),
-                        onPressed: _useHint,
-                      ),
-                      const SizedBox(width: 4),
-                      ActionChip(
-                        label: const Text(
-                          'Hızlı Çöz',
-                          style: TextStyle(fontSize: 11, color: Colors.white),
-                        ),
-                        backgroundColor: const Color(0xFF0F172A)
-                            .withValues(alpha: 0.78),
-                        onPressed: _quickSolve,
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        tooltip: 'Kamerayı Sıfırla',
-                        onPressed: () => _canvasKey.currentState?.resetCamera(),
-                        icon: const Icon(
-                          Icons.center_focus_strong,
-                          color: Colors.white,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F172A)
-                              .withValues(alpha: 0.78),
-                        ),
-                      ),
-                    ],
-                  ),
+        // Expanded 3D Viewport Stack
+        Expanded(
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: VoxelCanvas3D(
+                  key: _canvasKey,
+                  puzzle: _puzzle,
+                  activeLayer: _activeLayer,
+                  placedLayers: _placedLayers,
+                  markedLayers: _markedLayers,
+                  selectedOre: _selectedOre,
+                  explosion: _explosion,
+                  lastPlacedLayer: _lastPlacedLayer,
+                  lastPlacedRow: _lastPlacedRow,
+                  lastPlacedCol: _lastPlacedCol,
+                  placeAnimTick: _placeAnimTick,
+                  firstPersonMode: _firstPersonMode,
+                  onCellTap: _onCellTap,
                 ),
-                const SizedBox(height: 6),
-                Row(
+              ),
+
+              // Top-left Kat & Camera mode badges
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -416,7 +466,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A).withValues(alpha: 0.78),
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.84),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.2),
@@ -431,134 +481,166 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: MinecraftStatusBars(
-                        alive: !_exploded,
-                        placedCount: _placedCount,
-                        totalCells: total,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Layer-up banner
-        if (_layerUpBanner != null)
-          Positioned(
-            top: 120,
-            left: 24,
-            right: 24,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF065F46).withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF34D399),
-                    width: 1.5,
-                  ),
-                ),
-                child: Text(
-                  _layerUpBanner!,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-        // TNT Explosion overlay
-        if (_exploded)
-          Positioned.fill(
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.55),
-              alignment: Alignment.center,
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 28),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1B18),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEF4444), width: 2),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const Text(
-                      'PATLADI!',
-                      style: TextStyle(
-                        color: Color(0xFFEF4444),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.84),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _firstPersonMode
+                              ? const Color(0xFF38BDF8)
+                              : Colors.white.withValues(alpha: 0.2),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Yanlış cevher yerleştirildi ve TNT patladı!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEF4444),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _initPuzzleState();
-                        });
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text(
-                        'Tekrar Dene',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                      child: Text(
+                        _firstPersonMode ? '1. şahıs' : '3. şahıs',
+                        style: TextStyle(
+                          color: _firstPersonMode
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFFCBD5E1),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
 
-        // Bottom docked WalkPad + Hotbar
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 12,
-          child: SafeArea(
-            top: false,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                MinecraftWalkPad(
+              // Layer-up banner
+              if (_layerUpBanner != null)
+                Positioned(
+                  top: 46,
+                  left: 24,
+                  right: 24,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF065F46).withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF34D399),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        _layerUpBanner!,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Bottom-left floating WalkPad
+              Positioned(
+                left: 12,
+                bottom: 12,
+                child: MinecraftWalkPad(
                   onMove: (double forward, double strafe) {
                     _canvasKey.currentState?.setWalkInput(forward, strafe);
                   },
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: MinecraftHotbar(
-                    selectedOre: _selectedOre,
-                    remainingCounts: _remainingCountsForActiveLayer(),
-                    onSelect: (OreType? ore) {
-                      setState(() {
-                        _selectedOre = ore;
-                      });
-                    },
+              ),
+
+              // TNT Explosion overlay
+              if (_exploded)
+                Positioned.fill(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    alignment: Alignment.center,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 28),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E1B18),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFEF4444),
+                          width: 2,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const Text(
+                            'PATLADI!',
+                            style: TextStyle(
+                              color: Color(0xFFEF4444),
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _explosionReasonText(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFEF4444),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _initPuzzleState();
+                              });
+                            },
+                            icon: const Icon(Icons.refresh),
+                            label: const Text(
+                              'Tekrar Dene',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                ),
+            ],
+          ),
+        ),
+
+        // Full-width Docked Bottom HUD (StatusBars + Hotbar)
+        Container(
+          color: const Color(0xFF0B1120),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                MinecraftStatusBars(
+                  alive: !_exploded,
+                  placedCount: _placedCount,
+                  totalCells: total,
+                ),
+                const SizedBox(height: 6),
+                MinecraftHotbar(
+                  selectedOre: _selectedOre,
+                  remainingCounts: _remainingCountsForActiveLayer(),
+                  onSelect: (OreType? ore) {
+                    setState(() {
+                      _selectedOre = ore;
+                    });
+                  },
                 ),
               ],
             ),
