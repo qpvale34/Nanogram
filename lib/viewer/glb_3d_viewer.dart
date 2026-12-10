@@ -423,6 +423,7 @@ class Glb3DViewer extends StatefulWidget {
 class Glb3DViewerState extends State<Glb3DViewer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ticker;
+  double _lastPhase = 0;
   GlbMeshData? _mesh;
   String? _error;
 
@@ -435,11 +436,13 @@ class Glb3DViewerState extends State<Glb3DViewer>
   void initState() {
     super.initState();
     _ticker =
-        AnimationController(vsync: this, duration: const Duration(seconds: 12))
+        AnimationController(vsync: this, duration: const Duration(seconds: 28))
           ..addListener(() {
             if (widget.autoRotate && mounted) {
               setState(() {
-                _yaw += 0.012;
+                final phase = _ticker.value;
+                _yaw += ((phase - _lastPhase) % 1) * 2 * math.pi;
+                _lastPhase = phase;
               });
             }
           });

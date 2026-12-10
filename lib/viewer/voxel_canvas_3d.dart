@@ -285,7 +285,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final Size size = overrideSize ?? _viewportSize;
     if (size.isEmpty) return null;
     final _CameraBasis cam = _buildCameraBasis(size);
-    final double padY = _pedestalTop + widget.selectedLayer + 0.05;
+    final double padY = _pedestalTop + widget.selectedLayer + 0.5;
     final _Vec3 world = _Vec3(
       col - (widget.puzzle.size - 1) / 2.0,
       padY,
@@ -357,68 +357,49 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   void _handleTapUp(TapUpDetails details) {
     if (_viewportSize.isEmpty) return;
-    final Offset tap = details.localPosition;
-    final _CameraBasis cam = _buildCameraBasis(_viewportSize);
-    final int n = widget.puzzle.size;
-    final int d = widget.puzzle.depth;
-    final double halfSpan = (n - 1) / 2.0;
-    final double halfDepthSpan = (d - 1) / 2.0;
-    final double padY = _pedestalTop + widget.selectedLayer + 0.05;
-
-    for (int r = 0; r < d; r++) {
-      for (int c = 0; c < n; c++) {
-        final double cx = c - halfSpan;
-        final double cz = r - halfDepthSpan;
-        const double h = 0.46;
-        final _ProjectedPoint? p0 = cam.project(_Vec3(cx - h, padY, cz - h));
-        final _ProjectedPoint? p1 = cam.project(_Vec3(cx + h, padY, cz - h));
-        final _ProjectedPoint? p2 = cam.project(_Vec3(cx + h, padY, cz + h));
-        final _ProjectedPoint? p3 = cam.project(_Vec3(cx - h, padY, cz + h));
-        if (p0 != null && p1 != null && p2 != null && p3 != null) {
-          if (_pointInQuad(tap, p0.offset, p1.offset, p2.offset, p3.offset)) {
-            widget.onPlatformCellTap(r, c);
-            return;
+    final cam = _buildCameraBasis(_viewportSize);
+    final offset = details.localPosition - cam.center;
+    final ray =
+        cam.forward +
+        cam.right * (offset.dx / cam.focal) +
+        cam.up * (-offset.dy / cam.focal);
+    double closest = double.infinity;
+    (int, int)? hit;
+    for (int row = 0; row < widget.puzzle.depth; row++) {
+      for (int col = 0; col < widget.puzzle.size; col++) {
+        final center = _Vec3(
+          col - (widget.puzzle.size - 1) / 2,
+          _pedestalTop + widget.selectedLayer + 0.5,
+          row - (widget.puzzle.depth - 1) / 2,
+        );
+        final delta = center - cam.camPos;
+        double near = 0;
+        double far = double.infinity;
+        for (final (distance, direction) in [
+          (delta.x, ray.x),
+          (delta.y, ray.y),
+          (delta.z, ray.z),
+        ]) {
+          const half = 0.46;
+          if (direction.abs() < 1e-9) {
+            if (distance.abs() > half) {
+              far = -1;
+              break;
+            }
+            continue;
           }
+          final a = (distance - half) / direction;
+          final b = (distance + half) / direction;
+          near = math.max(near, math.min(a, b));
+          far = math.min(far, math.max(a, b));
+        }
+        if (near <= far && near < closest) {
+          closest = near;
+          hit = (row, col);
         }
       }
     }
-
-    int? bestR;
-    int? bestC;
-    double bestDist = 34.0;
-    for (int r = 0; r < d; r++) {
-      for (int c = 0; c < n; c++) {
-        final Offset? center = getPlatformCellScreenCenter(r, c);
-        if (center == null) continue;
-        final double d = (center - tap).distance;
-        if (d < bestDist) {
-          bestDist = d;
-          bestR = r;
-          bestC = c;
-        }
-      }
-    }
-    if (bestR != null && bestC != null) {
-      widget.onPlatformCellTap(bestR, bestC);
-    }
-  }
-
-  bool _pointInQuad(Offset p, Offset a, Offset b, Offset c, Offset d) {
-    return _pointInTriangle(p, a, b, c) || _pointInTriangle(p, a, c, d);
-  }
-
-  bool _pointInTriangle(Offset p, Offset a, Offset b, Offset c) {
-    final double d1 = _sign(p, a, b);
-    final double d2 = _sign(p, b, c);
-    final double d3 = _sign(p, c, a);
-    final bool hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-    final bool hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-    return !(hasNeg && hasPos);
-  }
-
-  double _sign(Offset p1, Offset p2, Offset p3) {
-    return (p1.dx - p3.dx) * (p2.dy - p3.dy) -
-        (p2.dx - p3.dx) * (p1.dy - p3.dy);
+    if (hit != null) widget.onPlatformCellTap(hit.$1, hit.$2);
   }
 
   @override
@@ -569,6 +550,7 @@ class _VoxelWorldPainter extends CustomPainter {
     final double halfSpan = (n - 1) / 2.0;
     final double halfDepthSpan = (d - 1) / 2.0;
     // 5. Collect depth-sorted atomic draw ops for GLB triangles, cubes, empty active pads, and debris
+    final lastBuiltLayer = confirmedLayers.lastIndexOf(true);
     final List<_DrawOp> ops = <_DrawOp>[];
     final bool hasGlb =
         glbMesh != null && glbTriCells != null && glbWorldVerts != null;
@@ -664,7 +646,7 @@ class _VoxelWorldPainter extends CustomPainter {
           if (!confirmedLayers[y]) continue;
           final bool ghosted = workbenchOpen && y > selectedLayer;
           alpha = ghosted ? 0.24 : 1.0;
-          if (y == selectedLayer && confirmPop < 1.0) {
+          if (y == lastBuiltLayer && confirmPop < 1.0) {
             final double eased = Curves.easeOutBack.transform(
               confirmPop.clamp(0.0, 1.0),
             );
@@ -710,7 +692,7 @@ class _VoxelWorldPainter extends CustomPainter {
         final double alpha = ghosted ? 0.24 : 1.0;
         double dropOffset = 0.0;
         bool shimmer = false;
-        if (y == selectedLayer && confirmPop < 1.0) {
+        if (y == lastBuiltLayer && confirmPop < 1.0) {
           final double eased = Curves.easeOutBack.transform(
             confirmPop.clamp(0.0, 1.0),
           );
