@@ -36,24 +36,22 @@ class PuzzleScreen extends StatefulWidget {
 }
 
 class _PuzzleScreenState extends State<PuzzleScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final GlobalKey<VoxelCanvas3DState> _canvasKey =
       GlobalKey<VoxelCanvas3DState>();
 
   int _puzzleIndex = 0;
-  late int _layerIndex;
-  OreType? _selectedOre;
-  late List<bool> _confirmedLayers;
-  late List<List<List<OreType?>>> _draftLayers;
-  late List<List<List<bool>>> _markedLayers;
-
+  late OreType _selectedOre;
+  late List<List<OreType?>> _placed;
+  (int, int)? _pendingCell;
+  OreType? _pendingOre;
+  late final AnimationController _placementController;
   bool _exploded = false;
   bool _showExplosionPopup = false;
   bool _puzzleCompleted = false;
   Timer? _explosionPopupTimer;
   VoxelExplosionState? _explosion;
   late final AnimationController _explosionController;
-  int _confirmAnimTick = 0;
 
   NonogramPuzzle get _activePuzzle {
     if (widget.puzzle != null) return widget.puzzle!;
@@ -64,6 +62,15 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void initState() {
     super.initState();
+    _placementController =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 340),
+          )
+          ..addListener(() => setState(() {}))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed) _resolvePlacement();
+          });
     _explosionController =
         AnimationController(
           vsync: this,
@@ -89,23 +96,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   void _initPuzzleState() {
-    final int h = _activePuzzle.height;
-    final int d = _activePuzzle.depth;
-    final int n = _activePuzzle.size;
-    _layerIndex = 0;
-    _confirmedLayers = List<bool>.filled(h, false);
-    _draftLayers = List<List<List<OreType?>>>.generate(
-      h,
-      (_) => List<List<OreType?>>.generate(
-        d,
-        (_) => List<OreType?>.filled(n, null),
-      ),
+    _placementController.stop();
+    _pendingCell = null;
+    _pendingOre = null;
+    _placed = List.generate(
+      _activePuzzle.height,
+      (_) => List<OreType?>.filled(_activePuzzle.size, null),
     );
-    _markedLayers = List<List<List<bool>>>.generate(
-      h,
-      (_) => List<List<bool>>.generate(d, (_) => List<bool>.filled(n, false)),
-    );
-    _selectedOre = _activePuzzle.primaryOreForLayer(0);
+    _selectedOre = _activePuzzle.primaryOre;
     _explosionPopupTimer?.cancel();
     _exploded = false;
     _showExplosionPopup = false;
@@ -116,13 +114,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void dispose() {
     _explosionPopupTimer?.cancel();
+    _placementController.dispose();
     _explosionController.dispose();
     super.dispose();
   }
 
   Map<OreType, int> get _remainingOreCounts {
-    final counts = _activePuzzle.requiredOreCountsForLayer(_layerIndex);
-    for (final row in _draftLayers[_layerIndex]) {
+    final counts = _activePuzzle.requiredOreCounts;
+    for (final row in _placed) {
       for (final ore in row.whereType<OreType>()) {
         counts[ore] = counts[ore]! - 1;
       }
@@ -141,49 +140,44 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   void _onCellTap(int row, int col) {
     if (_exploded ||
         _puzzleCompleted ||
-        _draftLayers[_layerIndex][row][col] != null) {
-      return;
-    }
-    final target = _activePuzzle.layers[_layerIndex][row][col];
-    if (_selectedOre != target) {
-      _explode(row, col, target);
-      return;
-    }
-    if (target == null) {
-      setState(
-        () => _markedLayers[_layerIndex][row][col] =
-            !_markedLayers[_layerIndex][row][col],
-      );
-      HapticFeedback.selectionClick();
+        _pendingCell != null ||
+        _placed[row][col] != null) {
       return;
     }
     setState(() {
-      _draftLayers[_layerIndex][row][col] = target;
-      _markedLayers[_layerIndex][row][col] = false;
-      final fullRow = _remainingOreCounts.values.every((count) => count == 0);
-      if (fullRow) {
-        _confirmedLayers[_layerIndex] = true;
-        _confirmAnimTick++;
-        if (_layerIndex + 1 < _activePuzzle.height) {
-          _layerIndex++;
-          _selectedOre = _activePuzzle.primaryOreForLayer(_layerIndex);
-        }
-      }
+      _pendingCell = (row, col);
+      _pendingOre = _selectedOre;
     });
-    HapticFeedback.lightImpact();
-    if (_confirmedLayers.last) _onPuzzleCompleted();
+    _placementController.forward(from: 0);
   }
 
-  void _explode(int row, int col, OreType? target) {
+  void _resolvePlacement() {
+    final cell = _pendingCell;
+    final ore = _pendingOre;
+    if (cell == null || ore == null) return;
+    final (row, col) = cell;
+    final target = _activePuzzle.layers[row].single[col];
+    _pendingCell = null;
+    _pendingOre = null;
+    if (target != ore) {
+      _explode(row, col, ore, target);
+      return;
+    }
+    setState(() => _placed[row][col] = ore);
+    HapticFeedback.lightImpact();
+    if (_remainingOreCounts.values.every((n) => n == 0)) _onPuzzleCompleted();
+  }
+
+  void _explode(int row, int col, OreType ore, OreType? target) {
     HapticFeedback.heavyImpact();
     setState(() {
       _exploded = true;
       _showExplosionPopup = false;
       _explosion = VoxelExplosionState.create(
-        layer: _layerIndex,
-        row: row,
+        layer: row,
+        row: 0,
         col: col,
-        attemptedOre: _selectedOre,
+        attemptedOre: ore,
         expectedOre: target,
         progress: 0,
         puzzleSize: _activePuzzle.size,
@@ -206,24 +200,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     });
   }
 
-  void _resetLayerAfterExplosion() {
-    for (final row in _draftLayers[_layerIndex]) {
-      row.fillRange(0, row.length, null);
-    }
-    for (final row in _markedLayers[_layerIndex]) {
-      row.fillRange(0, row.length, false);
-    }
-    _fixAndRetry();
-  }
-
   void _useHint() {
-    if (_exploded || _puzzleCompleted) return;
-    for (int row = 0; row < _activePuzzle.depth; row++) {
-      for (int col = 0; col < _activePuzzle.size; col++) {
-        final ore = _activePuzzle.layers[_layerIndex][row][col];
-        if (ore != null && _draftLayers[_layerIndex][row][col] == null) {
+    if (_exploded || _puzzleCompleted || _pendingCell != null) return;
+    for (int y = 0; y < _activePuzzle.height; y++) {
+      for (int c = 0; c < _activePuzzle.size; c++) {
+        final ore = _activePuzzle.layers[y].single[c];
+        if (ore != null && _placed[y][c] == null) {
           _selectedOre = ore;
-          _onCellTap(row, col);
+          _onCellTap(y, c);
           return;
         }
       }
@@ -231,27 +215,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   void _quickSolve() {
-    if (_exploded || _puzzleCompleted) return;
-    final int h = _activePuzzle.height;
-    final int d = _activePuzzle.depth;
-    final int n = _activePuzzle.size;
-    setState(() {
-      for (int y = 0; y < h; y++) {
-        _confirmedLayers[y] = true;
-        for (int r = 0; r < d; r++) {
-          for (int c = 0; c < n; c++) {
-            _draftLayers[y][r][c] = _activePuzzle.layers[y][r][c];
-            _markedLayers[y][r][c] = false;
-          }
-        }
-      }
-      _explosionPopupTimer?.cancel();
-      _exploded = false;
-      _showExplosionPopup = false;
-      _explosion = null;
-      _confirmAnimTick++;
-      _layerIndex = h - 1;
-    });
+    if (_exploded || _puzzleCompleted || _pendingCell != null) return;
+    _placed = [for (final slice in _activePuzzle.layers) List.of(slice.single)];
     _onPuzzleCompleted();
   }
 
@@ -262,8 +227,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
     final String actualLabel = exp.attemptedOre?.label ?? 'İşaret';
     final String expectedLabel = exp.expectedOre?.label ?? 'Boş';
-    return 'Kat ${exp.layer + 1}, Sütun ${exp.col + 1}: '
-        'Beklenen $expectedLabel yerine $actualLabel yerleştirildi.';
+    return 'Seçilen: $actualLabel · Beklenen: $expectedLabel';
   }
 
   void _onPuzzleCompleted() {
@@ -307,13 +271,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                       VoxelCanvas3D(
                         key: _canvasKey,
                         puzzle: _activePuzzle,
-                        selectedLayer: _layerIndex,
-                        confirmedLayers: _confirmedLayers,
-                        draftLayers: _draftLayers,
-                        markedLayers: _markedLayers,
-                        workbenchOpen: !_puzzleCompleted,
+                        placed: _placed,
+                        pendingCell: _pendingCell,
+                        pendingOre: _pendingOre,
+                        placementProgress: _placementController.value,
+                        completed: _puzzleCompleted,
                         explosion: _explosion,
-                        confirmAnimTick: _confirmAnimTick,
                         onPlatformCellTap: _onCellTap,
                       ),
                       if (_puzzleCompleted)
@@ -474,19 +437,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                         runSpacing: 8,
                                         alignment: WrapAlignment.center,
                                         children: <Widget>[
-                                          OutlinedButton(
-                                            onPressed:
-                                                _resetLayerAfterExplosion,
-                                            style: OutlinedButton.styleFrom(
-                                              foregroundColor: const Color(
-                                                0xFFFCA5A5,
-                                              ),
-                                              side: const BorderSide(
-                                                color: Color(0xFFEF4444),
-                                              ),
-                                            ),
-                                            child: const Text('Katı Sıfırla'),
-                                          ),
                                           ElevatedButton(
                                             onPressed: _fixAndRetry,
                                             style: ElevatedButton.styleFrom(
@@ -515,7 +465,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               ElectronicsWorkbench(
                 puzzle: _activePuzzle,
                 puzzles: puzzles,
-                layer: _layerIndex,
                 remainingCounts: _remainingOreCounts,
                 selectedOre: _selectedOre,
                 onSelectOre: (ore) => setState(() => _selectedOre = ore),

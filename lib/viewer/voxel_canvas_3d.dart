@@ -116,49 +116,26 @@ class VoxelExplosionState {
   }
 }
 
-// The shared Stage 1 Sculta molds use 0.20-unit blocks on a 0.22-unit pitch.
-extension TrophyGrid on GlbMeshData {
-  int stageCellForTriangle(GlbTriangle triangle) {
-    final material = materials[triangle.materialIndex].name;
-    if (material == 'slate_matte' || material == 'gold_trim') {
-      return -1;
-    }
-    double rawCenter(int axis) {
-      final sum =
-          vertices[triangle.i0 * 3 + axis] +
-          vertices[triangle.i1 * 3 + axis] +
-          vertices[triangle.i2 * 3 + axis];
-      return sum * normRadius / 3 + normCenter[axis];
-    }
-
-    final col = (rawCenter(0) / 0.22).round() + 2;
-    final row = ((rawCenter(1) - 0.65) / 0.22).round();
-    return row * 5 + col;
-  }
-}
-
 class VoxelCanvas3D extends StatefulWidget {
   const VoxelCanvas3D({
     super.key,
     required this.puzzle,
-    required this.selectedLayer,
-    required this.confirmedLayers,
-    required this.draftLayers,
-    required this.markedLayers,
-    required this.workbenchOpen,
+    required this.placed,
+    required this.pendingCell,
+    required this.pendingOre,
+    required this.placementProgress,
+    required this.completed,
     required this.explosion,
-    required this.confirmAnimTick,
     required this.onPlatformCellTap,
   });
 
   final NonogramPuzzle puzzle;
-  final int selectedLayer;
-  final List<bool> confirmedLayers;
-  final List<List<List<OreType?>>> draftLayers;
-  final List<List<List<bool>>> markedLayers;
-  final bool workbenchOpen;
+  final List<List<OreType?>> placed;
+  final (int, int)? pendingCell;
+  final OreType? pendingOre;
+  final double placementProgress;
+  final bool completed;
   final VoxelExplosionState? explosion;
-  final int confirmAnimTick;
   final void Function(int row, int col) onPlatformCellTap;
 
   @override
@@ -177,7 +154,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   double _zoom = _heroZoom;
   double _baseZoom = _heroZoom;
 
-  double _confirmPop = 1.0;
+  bool _rotating = false;
+  Map<OreType, GlbMeshData> _blocks = {};
 
   Size _viewportSize = Size.zero;
 
@@ -200,12 +178,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   @override
   void didUpdateWidget(covariant VoxelCanvas3D oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.confirmAnimTick != oldWidget.confirmAnimTick) {
-      _confirmPop = 0.0;
-      _lastTick = Duration.zero;
-      if (!_ticker.isActive) _ticker.start();
-    }
     if (widget.puzzle.glbAssetPath != _loadedAssetPath) {
+      _ticker.stop();
+      _rotating = false;
+      _yaw = _heroYaw;
+      _pitch = _heroPitch;
+      _zoom = _heroZoom;
       _loadGlbMesh();
     }
   }
@@ -213,11 +191,18 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   Future<void> _loadGlbMesh() async {
     final String assetPath = widget.puzzle.glbAssetPath;
     _loadedAssetPath = assetPath;
+    _blocks = {};
     _glbMesh = null;
     _glbTriCells = null;
     _glbWorldVerts = null;
     try {
-      final GlbMeshData mesh = await GlbLoader.fromAsset(assetPath);
+      final puzzleId = widget.puzzle.id;
+      final mesh = await GlbLoader.fromAsset(assetPath);
+      final blocks = await Future.wait(
+        OreType.values.map(
+          (ore) => TrophyBlocks.forOre(ore, puzzleId: puzzleId),
+        ),
+      );
       if (!mounted || _loadedAssetPath != assetPath) return;
       final double cx = mesh.normCenter[0];
       final double cy = mesh.normCenter[1];
@@ -238,6 +223,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         _glbMesh = mesh;
         _glbTriCells = triCells;
         _glbWorldVerts = worldVerts;
+        _blocks = Map.fromIterables(OreType.values, blocks);
       });
     } catch (_) {
       // Fallback to procedural voxels if GLB fails to load.
@@ -251,21 +237,18 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   void _onTick(Duration elapsed) {
-    final double dt = _lastTick == Duration.zero
-        ? 0.016
-        : ((elapsed - _lastTick).inMicroseconds / 1000000.0).clamp(0.0, 0.05);
+    final delta = (elapsed - _lastTick).inMicroseconds / 1000000;
     _lastTick = elapsed;
+    setState(() => _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi));
+  }
 
-    bool dirty = false;
-    if (_confirmPop < 1.0) {
-      _confirmPop = (_confirmPop + dt * 2.2).clamp(0.0, 1.0);
-      dirty = true;
-    }
-
-    if (_confirmPop >= 1.0) _ticker.stop();
-
-    if (dirty && mounted) {
-      setState(() {});
+  void _toggleRotation() {
+    setState(() => _rotating = !_rotating);
+    if (_rotating) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    } else {
+      _ticker.stop();
     }
   }
 
@@ -277,20 +260,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     });
   }
 
-  Offset? getPlatformSlotScreenCenter(int col, {Size? overrideSize}) {
-    return getPlatformCellScreenCenter(0, col, overrideSize: overrideSize);
-  }
-
   Offset? getPlatformCellScreenCenter(int row, int col, {Size? overrideSize}) {
     final Size size = overrideSize ?? _viewportSize;
     if (size.isEmpty) return null;
     final _CameraBasis cam = _buildCameraBasis(size);
-    final double padY = _pedestalTop + widget.selectedLayer + 0.5;
-    final _Vec3 world = _Vec3(
-      col - (widget.puzzle.size - 1) / 2.0,
-      padY,
-      row - (widget.puzzle.depth - 1) / 2.0,
-    );
+    final double padY = _pedestalTop + row + 0.5;
+    final _Vec3 world = _Vec3(col - (widget.puzzle.size - 1) / 2.0, padY, 0);
     final _ProjectedPoint? p = cam.project(world);
     return p?.offset;
   }
@@ -319,7 +294,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final double width = math.max(1.0, size.width);
     final double height = math.max(
       1.0,
-      size.height - (widget.workbenchOpen ? 8 : 50),
+      size.height - (widget.completed ? 50 : 8),
     );
     double focal = double.infinity;
     for (final double y in [
@@ -335,7 +310,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         for (final double z in [-halfDepth, halfDepth]) {
           final delta = _Vec3(x, y, z) - camPos;
           final depth = delta.dot(forward);
-          if (!base || !widget.workbenchOpen) {
+          if (!base || widget.completed) {
             focal = math.min(
               focal,
               width * 0.46 * depth / delta.dot(right).abs(),
@@ -365,12 +340,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         cam.up * (-offset.dy / cam.focal);
     double closest = double.infinity;
     (int, int)? hit;
-    for (int row = 0; row < widget.puzzle.depth; row++) {
+    for (int row = 0; row < widget.puzzle.height; row++) {
       for (int col = 0; col < widget.puzzle.size; col++) {
         final center = _Vec3(
           col - (widget.puzzle.size - 1) / 2,
-          _pedestalTop + widget.selectedLayer + 0.5,
-          row - (widget.puzzle.depth - 1) / 2,
+          _pedestalTop + row + 0.5,
+          0,
         );
         final delta = center - cam.camPos;
         double near = 0;
@@ -446,13 +421,13 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                   size: _viewportSize,
                   painter: _VoxelWorldPainter(
                     puzzle: widget.puzzle,
-                    selectedLayer: widget.selectedLayer,
-                    confirmedLayers: widget.confirmedLayers,
-                    draftLayers: widget.draftLayers,
-                    markedLayers: widget.markedLayers,
-                    workbenchOpen: widget.workbenchOpen,
+                    placed: widget.placed,
+                    pendingCell: widget.pendingCell,
+                    pendingOre: widget.pendingOre,
+                    placementProgress: widget.placementProgress,
+                    completed: widget.completed,
                     explosion: widget.explosion,
-                    confirmPop: _confirmPop,
+                    pendingBlock: _blocks[widget.pendingOre],
                     camera: cam,
                     glbMesh: _glbMesh,
                     glbTriCells: _glbTriCells,
@@ -465,9 +440,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
               top: 6,
               right: 6,
               child: IconButton.filledTonal(
-                tooltip: 'Platformu 45° döndür',
-                onPressed: () => setState(() => _yaw += math.pi / 4),
-                icon: const Icon(Icons.rotate_right),
+                key: const ValueKey('rotation_toggle'),
+                tooltip: _rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
+                onPressed: _toggleRotation,
+                icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
               ),
             ),
           ],
@@ -480,13 +456,13 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 class _VoxelWorldPainter extends CustomPainter {
   _VoxelWorldPainter({
     required this.puzzle,
-    required this.selectedLayer,
-    required this.confirmedLayers,
-    required this.draftLayers,
-    required this.markedLayers,
-    required this.workbenchOpen,
+    required this.placed,
+    required this.pendingCell,
+    required this.pendingOre,
+    required this.placementProgress,
+    required this.completed,
     required this.explosion,
-    required this.confirmPop,
+    this.pendingBlock,
     required this.camera,
     this.glbMesh,
     this.glbTriCells,
@@ -494,13 +470,13 @@ class _VoxelWorldPainter extends CustomPainter {
   });
 
   final NonogramPuzzle puzzle;
-  final int selectedLayer;
-  final List<bool> confirmedLayers;
-  final List<List<List<OreType?>>> draftLayers;
-  final List<List<List<bool>>> markedLayers;
-  final bool workbenchOpen;
+  final List<List<OreType?>> placed;
+  final (int, int)? pendingCell;
+  final OreType? pendingOre;
+  final double placementProgress;
+  final bool completed;
   final VoxelExplosionState? explosion;
-  final double confirmPop;
+  final GlbMeshData? pendingBlock;
   final _CameraBasis camera;
   final GlbMeshData? glbMesh;
   final List<int>? glbTriCells;
@@ -550,7 +526,7 @@ class _VoxelWorldPainter extends CustomPainter {
     final double halfSpan = (n - 1) / 2.0;
     final double halfDepthSpan = (d - 1) / 2.0;
     // 5. Collect depth-sorted atomic draw ops for GLB triangles, cubes, empty active pads, and debris
-    final lastBuiltLayer = confirmedLayers.lastIndexOf(true);
+    final drop = 0.65 * (1 - Curves.easeOutCubic.transform(placementProgress));
     final List<_DrawOp> ops = <_DrawOp>[];
     final bool hasGlb =
         glbMesh != null && glbTriCells != null && glbWorldVerts != null;
@@ -562,28 +538,23 @@ class _VoxelWorldPainter extends CustomPainter {
       void drawFace(
         GlbTriangle tri,
         GlbMaterial mat,
+        List<double> vertices,
         double dx,
         double dropOffset,
+        double scale,
         double alpha,
       ) {
         final int i0 = tri.i0 * 3;
         final int i1 = tri.i1 * 3;
         final int i2 = tri.i2 * 3;
-        final _Vec3 v0 = _Vec3(
-          wv[i0] + dx,
-          wv[i0 + 1] + dropOffset,
-          wv[i0 + 2],
+        _Vec3 vertex(int i) => _Vec3(
+          vertices[i] * scale + dx,
+          vertices[i + 1] * scale + dropOffset,
+          vertices[i + 2] * scale,
         );
-        final _Vec3 v1 = _Vec3(
-          wv[i1] + dx,
-          wv[i1 + 1] + dropOffset,
-          wv[i1 + 2],
-        );
-        final _Vec3 v2 = _Vec3(
-          wv[i2] + dx,
-          wv[i2 + 1] + dropOffset,
-          wv[i2 + 2],
-        );
+        final v0 = vertex(i0);
+        final v1 = vertex(i1);
+        final v2 = vertex(i2);
         final _ProjectedPoint? p0 = camera.project(v0);
         final _ProjectedPoint? p1 = camera.project(v1);
         final _ProjectedPoint? p2 = camera.project(v2);
@@ -628,190 +599,92 @@ class _VoxelWorldPainter extends CustomPainter {
         );
       }
 
-      final templateCell = cells.firstWhere((cell) => cell >= 0);
-      final blockFaces = <GlbTriangle>[];
-      final oreMaterials = <OreType, GlbMaterial>{};
-      for (int t = 0; t < mesh.triangles.length; t++) {
-        final int cell = cells[t];
-        double alpha = 1.0;
-        double dropOffset = 0.0;
-        if (cell >= 0) {
-          final int y = cell ~/ 5;
-          final int c = cell % 5;
-          final face = mesh.triangles[t];
-          if (cell == templateCell) blockFaces.add(face);
-          final ore = puzzle.layers[y][0][c];
-          if (ore == null) continue;
-          oreMaterials[ore] = mesh.materials[face.materialIndex];
-          if (!confirmedLayers[y]) continue;
-          final bool ghosted = workbenchOpen && y > selectedLayer;
-          alpha = ghosted ? 0.24 : 1.0;
-          if (y == lastBuiltLayer && confirmPop < 1.0) {
-            final double eased = Curves.easeOutBack.transform(
-              confirmPop.clamp(0.0, 1.0),
-            );
-            dropOffset = (1.0 - eased) * 0.65;
-          }
-        }
-        final GlbTriangle tri = mesh.triangles[t];
-        drawFace(tri, mesh.materials[tri.materialIndex], 0, dropOffset, alpha);
+      for (int i = 0; i < cells.length; i++) {
+        final cell = cells[i];
+        if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
+        final face = mesh.triangles[i];
+        drawFace(face, mesh.materials[face.materialIndex], wv, 0, 0, 1, 1);
       }
-      // Reuse one beveled block for provisional placements, including wrong guesses.
-      for (int y = 0; y < puzzle.height; y++) {
-        if (confirmedLayers[y]) continue;
-        for (int c = 0; c < n; c++) {
-          final ore = draftLayers[y][0][c];
-          if (ore == null) continue;
-          final material =
-              oreMaterials[ore] ??
-              GlbMaterial(
-                baseColor: ore.baseColor,
-                metallic: 0.18,
-                roughness: 0.14,
-              );
-          for (final face in blockFaces) {
-            drawFace(
-              face,
-              material,
-              (c - templateCell % n).toDouble(),
-              (y - templateCell ~/ n).toDouble(),
-              0.9,
-            );
-          }
+      final pending = pendingCell;
+      final block = pendingBlock;
+      if (pending != null && block != null) {
+        for (final face in block.triangles) {
+          drawFace(
+            face,
+            block.materials[face.materialIndex],
+            block.vertices,
+            pending.$2 - halfSpan,
+            _pedestalTop + pending.$1 + 0.5 + drop,
+            0.1 * math.sqrt(3) / 0.22,
+            1,
+          );
         }
       }
     }
 
-    final building = confirmedLayers.contains(false);
     for (int y = 0; y < puzzle.height; y++) {
-      final bool isConfirmed = confirmedLayers[y];
-      final bool isAboveSelected = y > selectedLayer;
-      final bool ghosted = workbenchOpen && isAboveSelected && isConfirmed;
-
-      if (isConfirmed && !hasGlb) {
-        final double alpha = ghosted ? 0.24 : 1.0;
-        double dropOffset = 0.0;
-        bool shimmer = false;
-        if (y == lastBuiltLayer && confirmPop < 1.0) {
-          final double eased = Curves.easeOutBack.transform(
-            confirmPop.clamp(0.0, 1.0),
-          );
-          dropOffset = (1.0 - eased) * 0.65;
-          shimmer = true;
-        }
-        for (int r = 0; r < d; r++) {
-          for (int c = 0; c < n; c++) {
-            final OreType? ore = puzzle.layers[y][r][c];
-            if (ore == null) continue;
-            final _Vec3 center = _Vec3(
+      final padY = _pedestalTop + y + 0.06;
+      for (int c = 0; c < n; c++) {
+        final pending = pendingCell == (y, c);
+        final ore = pending ? pendingOre : placed[y][c];
+        if (ore != null) {
+          if (!hasGlb || (pending && pendingBlock == null)) {
+            final center = _Vec3(
               c - halfSpan,
-              _pedestalTop + y + 0.5 + dropOffset,
-              r - halfDepthSpan,
+              _pedestalTop + y + 0.5 + (pending ? drop : 0),
+              0,
             );
-            final List<_RenderQuad> quads = _computeVoxelQuads(
+            final quads = _computeVoxelQuads(
               center: center,
-              halfSize: 0.47,
+              halfSize: 0.46,
               ore: ore,
-              alpha: alpha,
-              shimmerGold: shimmer,
-              drawFlecks: !ghosted,
+              alpha: 1,
+              shimmerGold: false,
+              drawFlecks: false,
             );
-            if (quads.isEmpty) continue;
             ops.add(
               _DrawOp(
                 depth: (center - camera.camPos).dot(camera.forward),
-                draw: (Canvas c2) => _drawQuads(c2, quads),
+                draw: (canvas) => _drawQuads(canvas, quads),
               ),
             );
           }
+          continue;
         }
-      }
-      if (building) {
-        final double padY = _pedestalTop + y + 0.05;
-        for (int r = 0; r < d; r++) {
-          for (int c = 0; c < n; c++) {
-            if (isConfirmed && puzzle.layers[y][r][c] != null) continue;
-            final OreType? draftOre = isConfirmed ? null : draftLayers[y][r][c];
-            if (draftOre != null) {
-              if (hasGlb) continue;
-              final _Vec3 center = _Vec3(
-                c - halfSpan,
-                _pedestalTop + y + 0.5,
-                r - halfDepthSpan,
-              );
-              final List<_RenderQuad> quads = _computeVoxelQuads(
-                center: center,
-                halfSize: 0.45,
-                ore: draftOre,
-                alpha: 0.72,
-                shimmerGold: false,
-                drawFlecks: true,
-                holographicEdge: true,
-              );
-              if (quads.isEmpty) continue;
-              ops.add(
-                _DrawOp(
-                  depth: (center - camera.camPos).dot(camera.forward),
-                  draw: (Canvas c2) => _drawQuads(c2, quads),
-                ),
-              );
-            } else {
-              final double cx = c - halfSpan;
-              final double cz = r - halfDepthSpan;
-              const double h = 0.43;
-              final double topY = padY + 0.88;
-              final _ProjectedPoint? b0 = camera.project(
-                _Vec3(cx - h, padY, cz - h),
-              );
-              final _ProjectedPoint? b1 = camera.project(
-                _Vec3(cx + h, padY, cz - h),
-              );
-              final _ProjectedPoint? b2 = camera.project(
-                _Vec3(cx + h, padY, cz + h),
-              );
-              final _ProjectedPoint? b3 = camera.project(
-                _Vec3(cx - h, padY, cz + h),
-              );
-              final _ProjectedPoint? t0 = camera.project(
-                _Vec3(cx - h, topY, cz - h),
-              );
-              final _ProjectedPoint? t1 = camera.project(
-                _Vec3(cx + h, topY, cz - h),
-              );
-              final _ProjectedPoint? t2 = camera.project(
-                _Vec3(cx + h, topY, cz + h),
-              );
-              final _ProjectedPoint? t3 = camera.project(
-                _Vec3(cx - h, topY, cz + h),
-              );
-              if (b0 == null ||
-                  b1 == null ||
-                  b2 == null ||
-                  b3 == null ||
-                  t0 == null ||
-                  t1 == null ||
-                  t2 == null ||
-                  t3 == null) {
-                continue;
-              }
-              final bool isMarked = markedLayers[y][r][c];
-              final _Vec3 cageCenter = _Vec3(cx, padY + 0.44, cz);
-              ops.add(
-                _DrawOp(
-                  depth:
-                      (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
-                  draw: (Canvas c2) => _drawHollowSlotCage(
-                    c2,
-                    <Offset>[b0.offset, b1.offset, b2.offset, b3.offset],
-                    <Offset>[t0.offset, t1.offset, t2.offset, t3.offset],
-                    active: workbenchOpen && y == selectedLayer,
-                    isMarked: isMarked,
-                  ),
-                ),
-              );
-            }
-          }
+        if (completed) continue;
+        final double cx = c - halfSpan;
+        const cz = 0.0;
+        const double h = 0.43;
+        final double topY = padY + 0.88;
+        final _ProjectedPoint? b0 = camera.project(_Vec3(cx - h, padY, cz - h));
+        final _ProjectedPoint? b1 = camera.project(_Vec3(cx + h, padY, cz - h));
+        final _ProjectedPoint? b2 = camera.project(_Vec3(cx + h, padY, cz + h));
+        final _ProjectedPoint? b3 = camera.project(_Vec3(cx - h, padY, cz + h));
+        final _ProjectedPoint? t0 = camera.project(_Vec3(cx - h, topY, cz - h));
+        final _ProjectedPoint? t1 = camera.project(_Vec3(cx + h, topY, cz - h));
+        final _ProjectedPoint? t2 = camera.project(_Vec3(cx + h, topY, cz + h));
+        final _ProjectedPoint? t3 = camera.project(_Vec3(cx - h, topY, cz + h));
+        if (b0 == null ||
+            b1 == null ||
+            b2 == null ||
+            b3 == null ||
+            t0 == null ||
+            t1 == null ||
+            t2 == null ||
+            t3 == null) {
+          continue;
         }
+        final _Vec3 cageCenter = _Vec3(cx, padY + 0.44, cz);
+        ops.add(
+          _DrawOp(
+            depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
+            draw: (Canvas c2) => _drawHollowSlotCage(
+              c2,
+              <Offset>[b0.offset, b1.offset, b2.offset, b3.offset],
+              <Offset>[t0.offset, t1.offset, t2.offset, t3.offset],
+            ),
+          ),
+        );
       }
     }
 
@@ -916,80 +789,14 @@ class _VoxelWorldPainter extends CustomPainter {
     }
   }
 
-  void _drawHollowSlotCage(
-    Canvas canvas,
-    List<Offset> b,
-    List<Offset> t, {
-    required bool active,
-    required bool isMarked,
-  }) {
-    final Path floor = Path()
-      ..moveTo(b[0].dx, b[0].dy)
-      ..lineTo(b[1].dx, b[1].dy)
-      ..lineTo(b[2].dx, b[2].dy)
-      ..lineTo(b[3].dx, b[3].dy)
-      ..close();
-
-    if (!active) {
-      final outline = Paint()
-        ..color = const Color(0x757F9AAD)
-        ..strokeWidth = 1.0;
-      for (int i = 0; i < 4; i++) {
-        canvas.drawLine(t[i], t[(i + 1) % 4], outline);
-        canvas.drawLine(b[i], b[(i + 1) % 4], outline);
-        canvas.drawLine(t[i], b[i], outline);
-      }
-      return;
-    }
-    canvas.drawPath(
-      floor,
-      Paint()
-        ..color = isMarked ? const Color(0x2CF59E0B) : const Color(0x1C38BDF8),
-    );
-
-    final Paint wire = Paint()
-      ..color = isMarked ? const Color(0xAAF59E0B) : const Color(0x7838BDF8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.05;
-
-    canvas.drawPath(floor, wire);
-
-    final Path topLoop = Path()
-      ..moveTo(t[0].dx, t[0].dy)
-      ..lineTo(t[1].dx, t[1].dy)
-      ..lineTo(t[2].dx, t[2].dy)
-      ..lineTo(t[3].dx, t[3].dy)
-      ..close();
-    canvas.drawPath(
-      topLoop,
-      Paint()
-        ..color = isMarked ? const Color(0x66F59E0B) : const Color(0x4838BDF8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
-    );
-
-    final Paint pillar = Paint()
-      ..color = isMarked ? const Color(0x66F59E0B) : const Color(0x4438BDF8)
-      ..strokeWidth = 0.85;
+  void _drawHollowSlotCage(Canvas canvas, List<Offset> b, List<Offset> t) {
+    final wire = Paint()
+      ..color = const Color(0x887F9AAD)
+      ..strokeWidth = 1;
     for (int i = 0; i < 4; i++) {
-      canvas.drawLine(b[i], t[i], pillar);
-    }
-
-    if (isMarked) {
-      canvas.drawLine(
-        b[0],
-        b[2],
-        Paint()
-          ..color = const Color(0xDDF59E0B)
-          ..strokeWidth = 1.7,
-      );
-      canvas.drawLine(
-        b[1],
-        b[3],
-        Paint()
-          ..color = const Color(0xDDF59E0B)
-          ..strokeWidth = 1.7,
-      );
+      canvas.drawLine(t[i], t[(i + 1) % 4], wire);
+      canvas.drawLine(b[i], b[(i + 1) % 4], wire);
+      canvas.drawLine(t[i], b[i], wire);
     }
   }
 

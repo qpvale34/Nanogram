@@ -64,11 +64,11 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> tapCell(WidgetTester tester, int col) async {
+  Future<void> tapCell(WidgetTester tester, int row, int col) async {
     final canvas = find.byType(VoxelCanvas3D);
     final point = tester
         .state<VoxelCanvas3DState>(canvas)
-        .getPlatformSlotScreenCenter(col)!;
+        .getPlatformCellScreenCenter(row, col)!;
     await tester.tapAt(tester.getTopLeft(canvas) + point);
     await tester.pump();
   }
@@ -83,71 +83,81 @@ void main() {
       expect(find.byKey(const ValueKey('wb_slot_0')), findsNothing);
       final bench = find.byKey(const ValueKey('workbench'));
       expect(tester.getRect(bench).top, greaterThan(760 * 2 / 3));
-      await tapCell(tester, 2);
+      await tapCell(tester, 0, 2);
+      await tester.pump(const Duration(milliseconds: 350));
       for (final puzzle in kBuiltInPuzzles.take(2)) {
         if (puzzle.id != 'heart') {
-          await tester.tap(find.byKey(const ValueKey('puzzle_picker')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(puzzle.title).last);
+          await tester.tap(find.byKey(const ValueKey('next_puzzle')));
           await tester.pumpAndSettle();
         }
-        await tester.longPress(find.byKey(const ValueKey('ore_tray_gold')));
-        await tester.pump();
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byKey(const ValueKey('trophy_preview_hold'))),
+        );
         await tester.pump(const Duration(milliseconds: 300));
         final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
         expect(viewer.assetPath, puzzle.glbAssetPath);
         expect(viewer.autoRotate, isTrue);
-        await tester.tap(find.byTooltip('Kapat'));
+        await gesture.up();
         await tester.pumpAndSettle();
         expect(find.byType(Glb3DViewer), findsNothing);
-        final stage = tester.widget<VoxelCanvas3D>(find.byType(VoxelCanvas3D));
-        expect(stage.selectedLayer, puzzle.id == 'heart' ? 1 : 0);
       }
     },
   );
 
   testWidgets(
-    'Wrong ore explodes immediately and offers retry after one second',
+    'Wrong ore animates, explodes, then offers retry after one second',
     (tester) async {
       await start(tester);
+      const targetRow = 0, targetCol = 2;
+      VoxelCanvas3D board() => tester.widget(find.byType(VoxelCanvas3D));
+      await tapCell(tester, 4, 1);
+      await tester.pump(const Duration(milliseconds: 356));
+      expect(board().placed[4][1], OreType.ruby);
       await tester.tap(find.byKey(const ValueKey('ore_tray_emerald')));
       await tester.pump();
-      await tapCell(tester, 2);
+      await tapCell(tester, targetRow, targetCol);
+      await tester.pump(const Duration(milliseconds: 339));
+      expect(board().explosion, isNull);
+      expect(board().pendingOre, OreType.emerald);
+      await tester.pump(const Duration(milliseconds: 16));
       expect(
         tester.widget<VoxelCanvas3D>(find.byType(VoxelCanvas3D)).explosion?.col,
-        2,
+        targetCol,
       );
       await tester.pump(const Duration(milliseconds: 999));
       expect(find.text('PATLADI!'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(find.textContaining('Kat 1, Sütun 3'), findsOneWidget);
+      expect(find.textContaining('Seçilen:'), findsOneWidget);
       await tester.tap(find.text('Tekrar Dene'));
       await tester.pump();
+      expect(board().placed[4][1], OreType.ruby);
+      expect(board().placed[targetRow][targetCol], isNull);
       await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
       await tester.pump();
-      await tapCell(tester, 2);
-      expect(find.text('Kat 2/5'), findsOneWidget);
+      await tapCell(tester, 0, 2);
+      await tester.pump(const Duration(milliseconds: 350));
     },
   );
 
   testWidgets('Bench tools, inline win, next and replay', (tester) async {
     await start(tester);
-    await tester.tap(find.text('Masayı Gizle'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('ore_tray_ruby')), findsNothing);
-    await tester.tap(find.text('Masayı Aç'));
-    await tester.pump();
     final canvas = tester.state<VoxelCanvas3DState>(find.byType(VoxelCanvas3D));
-    final before = canvas.getPlatformSlotScreenCenter(1);
+    final before = canvas.getPlatformCellScreenCenter(0, 1);
     await tester.pump(const Duration(seconds: 1));
-    expect(canvas.getPlatformSlotScreenCenter(1), before);
-    await tester.tap(find.byTooltip('Platformu 45° döndür'));
+    expect(canvas.getPlatformCellScreenCenter(0, 1), before);
+    await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
     await tester.pump();
-    expect(canvas.getPlatformSlotScreenCenter(1), isNot(before));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(canvas.getPlatformCellScreenCenter(0, 1), isNot(before));
+    await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
+    await tester.pump();
+    final stopped = canvas.getPlatformCellScreenCenter(0, 1);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(canvas.getPlatformCellScreenCenter(0, 1), stopped);
     for (int i = 0; i < 3; i++) {
       await tester.tap(find.byKey(const ValueKey('bench_tools')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hızlı çöz'));
+      await tester.tap(find.text('Hızlı Çöz'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(ConfettiOverlay), findsOneWidget);
@@ -160,7 +170,6 @@ void main() {
     expect(find.text('Stage 1 Tamamlandı!'), findsOneWidget);
     await tester.tap(find.text('Tekrar Oyna'));
     await tester.pump();
-    expect(find.text('Kat 1/5'), findsOneWidget);
     expect(find.byType(ConfettiOverlay), findsNothing);
   });
 }

@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../models/nonogram_puzzle.dart';
+
 class GlbMaterial {
   const GlbMaterial({
     required this.baseColor,
@@ -103,7 +105,11 @@ class GlbMeshData {
 }
 
 class GlbLoader {
-  static Future<GlbMeshData> fromAsset(String assetPath) async {
+  static final _assets = <String, Future<GlbMeshData>>{};
+  static Future<GlbMeshData> fromAsset(String assetPath) =>
+      _assets.putIfAbsent(assetPath, () => _readAsset(assetPath));
+
+  static Future<GlbMeshData> _readAsset(String assetPath) async {
     final ByteData data = await rootBundle.load(assetPath);
     return parse(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -402,17 +408,147 @@ class GlbLoader {
   }
 }
 
+// The shared Stage 1 Sculta molds use 0.20-unit blocks on a 0.22-unit pitch.
+extension TrophyGrid on GlbMeshData {
+  int stageCellForTriangle(GlbTriangle triangle) {
+    final material = materials[triangle.materialIndex].name;
+    if (material == 'slate_matte' || material == 'gold_trim') {
+      return -1;
+    }
+    double rawCenter(int axis) {
+      final sum =
+          vertices[triangle.i0 * 3 + axis] +
+          vertices[triangle.i1 * 3 + axis] +
+          vertices[triangle.i2 * 3 + axis];
+      return sum * normRadius / 3 + normCenter[axis];
+    }
+
+    final col = (rawCenter(0) / 0.22).round() + 2;
+    final row = ((rawCenter(1) - 0.65) / 0.22).round();
+    return row * 5 + col;
+  }
+}
+
+/// Extract a single original beveled block for both the palette and the
+/// placement animation. The crown's centre ruby uses its own finish.
+class TrophyBlocks {
+  static final _blocks = <(OreType, bool), Future<GlbMeshData>>{};
+  static Future<GlbMeshData> forOre(OreType ore, {String? puzzleId}) {
+    final crownRuby = ore == OreType.ruby && puzzleId == 'crown';
+    return _blocks.putIfAbsent((ore, crownRuby), () async {
+      final (model, material) = switch (ore) {
+        OreType.ruby =>
+          crownRuby ? ('crown', 'ruby_gem') : ('heart', 'ruby_gloss'),
+        OreType.gold => ('crown', 'crown_gold'),
+        OreType.sapphire => ('crown', 'sapphire_gem'),
+        OreType.emerald => ('crystal', 'emerald_gloss'),
+        OreType.obsidian => ('heart', 'ruby_gloss'),
+      };
+      final asset = 'assets/models/${model}_trophy.glb';
+      final source = await GlbLoader.fromAsset(asset);
+      final faces = source.triangles.where(
+        (face) => source.materials[face.materialIndex].name == material,
+      );
+      final cell = source.stageCellForTriangle(faces.first);
+      final center = [(cell % 5 - 2) * 0.22, 0.65 + (cell ~/ 5) * 0.22, 0.0];
+      final vertices = <double>[];
+      final triangles = <GlbTriangle>[];
+      final indices = <int, int>{};
+      int vertex(int i) => indices.putIfAbsent(i, () {
+        final index = vertices.length ~/ 3;
+        for (int axis = 0; axis < 3; axis++) {
+          final raw =
+              source.vertices[3 * i + axis] * source.normRadius +
+              source.normCenter[axis];
+          vertices.add((raw - center[axis]) / (0.1 * math.sqrt(3)));
+        }
+        return index;
+      });
+      for (final face in faces) {
+        if (source.stageCellForTriangle(face) != cell) continue;
+        triangles.add(
+          GlbTriangle(
+            i0: vertex(face.i0),
+            i1: vertex(face.i1),
+            i2: vertex(face.i2),
+            materialIndex: 0,
+          ),
+        );
+      }
+      final finish = ore == OreType.obsidian
+          ? GlbMaterial(
+              baseColor: ore.baseColor,
+              metallic: 0.25,
+              roughness: 0.2,
+            )
+          : source.materials[faces.first.materialIndex];
+      return GlbMeshData(
+        vertices: vertices,
+        triangles: triangles,
+        materials: [finish],
+      );
+    });
+  }
+}
+
+class TrophyThumbnail extends StatelessWidget {
+  const TrophyThumbnail({super.key, required this.assetPath});
+  final String assetPath;
+
+  @override
+  Widget build(BuildContext context) =>
+      _MeshIcon(mesh: GlbLoader.fromAsset(assetPath), zoom: 1.55);
+}
+
+class TrophyOreIcon extends StatelessWidget {
+  const TrophyOreIcon({super.key, required this.ore, this.puzzleId});
+  final OreType ore;
+  final String? puzzleId;
+
+  @override
+  Widget build(BuildContext context) =>
+      _MeshIcon(mesh: TrophyBlocks.forOre(ore, puzzleId: puzzleId), zoom: 1.45);
+}
+
+class _MeshIcon extends StatelessWidget {
+  const _MeshIcon({required this.mesh, required this.zoom});
+  final Future<GlbMeshData> mesh;
+  final double zoom;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<GlbMeshData>(
+    future: mesh,
+    builder: (context, snapshot) => snapshot.hasData
+        ? RepaintBoundary(
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _GlbPainter(
+                mesh: snapshot.requireData,
+                yaw: 0.42,
+                pitch: 0.32,
+                zoom: zoom,
+                showWireframe: false,
+                shadow: false,
+              ),
+            ),
+          )
+        : const SizedBox.expand(),
+  );
+}
+
 class Glb3DViewer extends StatefulWidget {
   const Glb3DViewer({
     super.key,
     required this.assetPath,
     this.autoRotate = false,
+    this.initialZoom = 1.0,
     this.showWireframe = false,
     this.onTelemetry,
   });
 
   final String assetPath;
   final bool autoRotate;
+  final double initialZoom;
   final bool showWireframe;
   final void Function(GlbMeshData mesh)? onTelemetry;
 
@@ -429,7 +565,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   double _yaw = 0.65;
   double _pitch = 0.42;
-  double _zoom = 1.0;
+  late double _zoom = widget.initialZoom;
   double _baseZoom = 1.0;
 
   @override
@@ -468,19 +604,20 @@ class Glb3DViewerState extends State<Glb3DViewer>
   }
 
   Future<void> _loadAsset() async {
+    final path = widget.assetPath;
     setState(() {
       _mesh = null;
       _error = null;
     });
     try {
-      final GlbMeshData mesh = await GlbLoader.fromAsset(widget.assetPath);
-      if (!mounted) return;
+      final GlbMeshData mesh = await GlbLoader.fromAsset(path);
+      if (!mounted || path != widget.assetPath) return;
       setState(() {
         _mesh = mesh;
       });
       widget.onTelemetry?.call(mesh);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || path != widget.assetPath) return;
       setState(() {
         _error = e.toString();
       });
@@ -491,7 +628,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
     setState(() {
       _yaw = 0.65;
       _pitch = 0.42;
-      _zoom = 1.0;
+      _zoom = widget.initialZoom;
     });
   }
 
@@ -579,6 +716,7 @@ class _ProjectedTri {
 
 class _GlbPainter extends CustomPainter {
   _GlbPainter({
+    this.shadow = true,
     required this.mesh,
     required this.yaw,
     required this.pitch,
@@ -586,6 +724,7 @@ class _GlbPainter extends CustomPainter {
     required this.showWireframe,
   });
 
+  final bool shadow;
   final GlbMeshData mesh;
   final double yaw;
   final double pitch;
@@ -599,18 +738,19 @@ class _GlbPainter extends CustomPainter {
     final double scale = math.min(size.width, size.height) * 0.36 * zoom;
 
     // Soft studio floor shadow ellipse
-    final Paint shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.38)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(cx, cy + scale * 0.92),
-        width: scale * 1.45,
-        height: scale * 0.36,
-      ),
-      shadowPaint,
-    );
-
+    if (shadow) {
+      final Paint shadowPaint = Paint()
+        ..color = Colors.black.withValues(alpha: 0.38)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, cy + scale * 0.92),
+          width: scale * 1.45,
+          height: scale * 0.36,
+        ),
+        shadowPaint,
+      );
+    }
     final double cosY = math.cos(yaw);
     final double sinY = math.sin(yaw);
     final double cosP = math.cos(pitch);
@@ -737,7 +877,8 @@ class _GlbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlbPainter oldDelegate) {
-    return oldDelegate.yaw != yaw ||
+    return oldDelegate.shadow != shadow ||
+        oldDelegate.yaw != yaw ||
         oldDelegate.pitch != pitch ||
         oldDelegate.zoom != zoom ||
         oldDelegate.showWireframe != showWireframe ||

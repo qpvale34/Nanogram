@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
-import 'minecraft_hud.dart';
 
 enum _BenchAction { hint, resetCamera, quickSolve }
 
@@ -11,7 +10,6 @@ class ElectronicsWorkbench extends StatefulWidget {
     super.key,
     required this.puzzle,
     required this.puzzles,
-    required this.layer,
     required this.selectedOre,
     required this.remainingCounts,
     required this.onSelectOre,
@@ -23,200 +21,214 @@ class ElectronicsWorkbench extends StatefulWidget {
 
   final NonogramPuzzle puzzle;
   final List<NonogramPuzzle> puzzles;
-  final int layer;
-  final OreType? selectedOre;
+  final OreType selectedOre;
   final Map<OreType, int> remainingCounts;
-  final ValueChanged<OreType?> onSelectOre;
+  final ValueChanged<OreType> onSelectOre;
   final ValueChanged<int> onSelectPuzzle;
-  final VoidCallback onHint, onResetCamera, onQuickSolve;
+  final VoidCallback onHint;
+  final VoidCallback onResetCamera;
+  final VoidCallback onQuickSolve;
 
   @override
   State<ElectronicsWorkbench> createState() => _ElectronicsWorkbenchState();
 }
 
 class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
-  bool folded = false;
-  void _showExample() {
-    final puzzle = widget.puzzle;
-    showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 420),
-          child: Column(
-            children: [
-              ListTile(
-                title: Text(puzzle.title),
-                subtitle: const Text('Tamamlanmış model'),
-                trailing: IconButton(
-                  tooltip: 'Kapat',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
+  OverlayEntry? _previewOverlay;
+
+  int? _previewPointer;
+
+  void _showPreview(PointerDownEvent event) {
+    if (_previewOverlay != null || !mounted) return;
+    _previewPointer = event.pointer;
+    final assetPath = widget.puzzle.glbAssetPath;
+    _previewOverlay = OverlayEntry(
+      builder: (context) => AbsorbPointer(
+        child: Material(
+          color: Colors.black54,
+          child: Center(
+            child: SizedBox(
+              width: MediaQuery.sizeOf(context).shortestSide,
+              height: MediaQuery.sizeOf(context).shortestSide,
+              child: Glb3DViewer(
+                key: ValueKey(assetPath),
+                assetPath: assetPath,
+                autoRotate: true,
+                initialZoom: 1.55,
               ),
-              Expanded(
-                child: Glb3DViewer(
-                  assetPath: puzzle.glbAssetPath,
-                  autoRotate: true,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
+    Overlay.of(context, rootOverlay: true).insert(_previewOverlay!);
+  }
+
+  void _releasePreview(PointerEvent event) {
+    if (_previewPointer == event.pointer) _hidePreview();
+  }
+
+  void _hidePreview() {
+    _previewPointer = null;
+    _previewOverlay?.remove();
+    _previewOverlay = null;
+  }
+
+  @override
+  void didUpdateWidget(covariant ElectronicsWorkbench oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.puzzle.glbAssetPath != widget.puzzle.glbAssetPath) {
+      _hidePreview();
+    }
+  }
+
+  @override
+  void deactivate() {
+    _hidePreview();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _hidePreview();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final clues = widget.puzzle.rowCluesForLayer(widget.layer).first;
-    return GestureDetector(
+    final currentIndex = widget.puzzles.indexOf(widget.puzzle);
+    final hasPrev = currentIndex > 0;
+    final hasNext =
+        currentIndex >= 0 && currentIndex < widget.puzzles.length - 1;
+
+    return CustomPaint(
       key: const ValueKey('workbench'),
-      behavior: HitTestBehavior.opaque,
-      onLongPress: _showExample,
-      child: CustomPaint(
-        painter: _EsdMatSurfacePainter(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: 38,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: PopupMenuButton<int>(
-                        key: const ValueKey('puzzle_picker'),
-                        tooltip: '',
-                        onSelected: widget.onSelectPuzzle,
-                        itemBuilder: (_) => [
-                          for (int i = 0; i < widget.puzzles.length; i++)
-                            PopupMenuItem(
-                              value: i,
-                              child: Text(widget.puzzles[i].title),
-                            ),
-                        ],
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                widget.puzzle.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const Icon(Icons.arrow_drop_down),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Text('Kat ${widget.layer + 1}/${widget.puzzle.height}'),
-                    PopupMenuButton<_BenchAction>(
-                      key: const ValueKey('bench_tools'),
-                      tooltip: '',
-                      onSelected: (action) {
-                        switch (action) {
-                          case _BenchAction.hint:
-                            widget.onHint();
-                          case _BenchAction.resetCamera:
-                            widget.onResetCamera();
-                          case _BenchAction.quickSolve:
-                            widget.onQuickSolve();
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: _BenchAction.hint,
-                          child: Text('İpucu'),
-                        ),
-                        PopupMenuItem(
-                          value: _BenchAction.resetCamera,
-                          child: Text('Kamerayı Sıfırla'),
-                        ),
-                        PopupMenuItem(
-                          value: _BenchAction.quickSolve,
-                          child: Text('Hızlı çöz'),
-                        ),
-                      ],
-                      child: Semantics(
-                        label: 'Masa araçları',
-                        child: const Padding(
-                          padding: EdgeInsets.all(6),
-                          child: Icon(Icons.more_horiz),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!folded)
-                SizedBox(
-                  height: 46,
-                  child: Row(
-                    children: [
-                      for (final ore in <OreType?>[...OreType.values, null])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: _MoldedOreTray(
-                              trayKey: ValueKey(
-                                'ore_tray_${ore?.name ?? 'mark'}',
-                              ),
-                              ore: ore,
-                              label: ore?.shortLabel ?? 'İşaret',
-                              count: widget.remainingCounts[ore] ?? 0,
-                              selected: widget.selectedOre == ore,
-                              onTap: () => widget.onSelectOre(ore),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              if (!folded)
-                SizedBox(
-                  height: 24,
-                  child: Row(
-                    children: [
-                      const Text('Satır ', style: TextStyle(fontSize: 12)),
-                      for (final clue in clues)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 3),
-                          child: _ClueBadge(clue: clue, satisfied: false),
-                        ),
-                    ],
-                  ),
-                ),
-              Row(
+      painter: _EsdMatSurfacePainter(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 40,
+              child: Row(
                 children: [
+                  IconButton(
+                    key: const ValueKey('prev_puzzle'),
+                    tooltip: 'Önceki model',
+                    icon: const Icon(Icons.chevron_left),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: hasPrev
+                        ? () => widget.onSelectPuzzle(currentIndex - 1)
+                        : null,
+                  ),
                   Expanded(
+                    child: Text(
+                      widget.puzzle.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('next_puzzle'),
+                    tooltip: 'Sonraki model',
+                    icon: const Icon(Icons.chevron_right),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: hasNext
+                        ? () => widget.onSelectPuzzle(currentIndex + 1)
+                        : null,
+                  ),
+                  const SizedBox(width: 4),
+                  Listener(
+                    key: const ValueKey('trophy_preview_hold'),
+                    onPointerDown: _showPreview,
+                    onPointerUp: _releasePreview,
+                    onPointerCancel: _releasePreview,
+                    behavior: HitTestBehavior.opaque,
                     child: Semantics(
-                      button: true,
-                      onTap: _showExample,
-                      child: const Text(
-                        'Örnek için masaya basılı tut',
-                        style: TextStyle(fontSize: 12),
+                      label: 'Örnek modeli görmek için basılı tut',
+                      image: true,
+                      child: SizedBox(
+                        width: 48,
+                        height: 40,
+                        child: TrophyThumbnail(
+                          assetPath: widget.puzzle.glbAssetPath,
+                        ),
                       ),
                     ),
                   ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      minimumSize: const Size(0, 32),
+                  PopupMenuButton<_BenchAction>(
+                    key: const ValueKey('bench_tools'),
+                    tooltip: '',
+                    onSelected: (action) {
+                      switch (action) {
+                        case _BenchAction.hint:
+                          widget.onHint();
+                        case _BenchAction.resetCamera:
+                          widget.onResetCamera();
+                        case _BenchAction.quickSolve:
+                          widget.onQuickSolve();
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: _BenchAction.hint,
+                        child: Text('İpucu'),
+                      ),
+                      PopupMenuItem(
+                        value: _BenchAction.resetCamera,
+                        child: Text('Kamerayı Sıfırla'),
+                      ),
+                      PopupMenuItem(
+                        value: _BenchAction.quickSolve,
+                        child: Text('Hızlı Çöz'),
+                      ),
+                    ],
+                    child: Semantics(
+                      label: 'Masa araçları',
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(Icons.more_horiz),
+                      ),
                     ),
-                    onPressed: () => setState(() => folded = !folded),
-                    child: Text(folded ? 'Masayı Aç' : 'Masayı Gizle'),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 72,
+              child: Row(
+                children: [
+                  for (final ore in OreType.values)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: _MoldedOreTray(
+                          puzzleId: widget.puzzle.id,
+                          trayKey: ValueKey('ore_tray_${ore.name}'),
+                          ore: ore,
+                          label: ore.shortLabel,
+                          count: widget.remainingCounts[ore] ?? 0,
+                          selected: widget.selectedOre == ore,
+                          onTap: () => widget.onSelectOre(ore),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -226,6 +238,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
 class _MoldedOreTray extends StatelessWidget {
   const _MoldedOreTray({
     required this.trayKey,
+    required this.puzzleId,
     required this.ore,
     required this.label,
     required this.count,
@@ -234,7 +247,8 @@ class _MoldedOreTray extends StatelessWidget {
   });
 
   final Key trayKey;
-  final OreType? ore;
+  final String puzzleId;
+  final OreType ore;
   final String label;
   final int count;
   final bool selected;
@@ -242,16 +256,16 @@ class _MoldedOreTray extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color accent = ore?.topColor ?? const Color(0xFFF59E0B);
+    final Color accent = ore.topColor;
     return GestureDetector(
       key: trayKey,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFF0E457E) : const Color(0xFF145CA4),
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected
                 ? accent
@@ -276,26 +290,28 @@ class _MoldedOreTray extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: <Widget>[
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  MinecraftOreCubeIcon(ore: ore, size: 19),
-                  const SizedBox(height: 1),
-                  Text(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Expanded(
+                  child: TrophyOreIcon(ore: ore, puzzleId: puzzleId),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                     label,
                     maxLines: 1,
                     style: TextStyle(
                       color: selected
                           ? const Color(0xFFFFFFFF)
                           : const Color(0xFFDBEAFE),
-                      fontSize: 9.2,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
             if (count > 0)
               Positioned(
@@ -328,124 +344,38 @@ class _MoldedOreTray extends StatelessWidget {
   }
 }
 
-/// Paints the textured blue ESD silicone electronics mat base with raised rim,
-/// molded divider seams, and tiny recessed screw wells along the sides.
 class _EsdMatSurfacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
-    final RRect outer = RRect.fromRectAndRadius(
-      rect,
-      const Radius.circular(14),
-    );
+    final Paint bg = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[Color(0xFF1E75CB), Color(0xFF1560AC)],
+      ).createShader(rect);
+    canvas.drawRect(rect, bg);
 
-    // Silicone mat blue gradient matching calismamasasi.png
-    canvas.drawRRect(
-      outer,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            Color(0xFF2188E5),
-            Color(0xFF1976D2),
-            Color(0xFF1565C0),
-          ],
-        ).createShader(rect),
-    );
-
-    // Molded raised silicone perimeter lip
-    canvas.drawRRect(
-      outer.deflate(1.2),
-      Paint()
-        ..color = const Color(0xFF64B5F6).withValues(alpha: 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
-    canvas.drawRRect(
-      outer.deflate(3.5),
-      Paint()
-        ..color = const Color(0xFF0D47A1).withValues(alpha: 0.48)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
-
-    // Subtle molded silicone work-zone grid outline in center
-    final RRect workZone = RRect.fromRectAndRadius(
-      Rect.fromLTRB(6, 86, size.width - 6, size.height - 22),
-      const Radius.circular(8),
-    );
-    if (workZone.height > 20) {
-      canvas.drawRRect(
-        workZone,
-        Paint()..color = const Color(0xFF1360AE).withValues(alpha: 0.42),
-      );
-      canvas.drawRRect(
-        workZone,
-        Paint()
-          ..color = const Color(0xFF42A5F5).withValues(alpha: 0.35)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.0,
-      );
-    }
-
-    // Tiny molded screw-organizer dots on left and right margins
-    final Paint dotFill = Paint()
-      ..color = const Color(0xFF0D47A1).withValues(alpha: 0.55);
-    final Paint dotRim = Paint()
-      ..color = const Color(0xFF64B5F6).withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
+    final Paint grid = Paint()
+      ..color = const Color(0x1CFFFFFF)
       ..strokeWidth = 0.7;
-    if (size.height > 150) {
-      const double yStart = 96;
-      final double yEnd = size.height - 30;
-      const int dots = 4;
-      for (int i = 0; i < dots; i++) {
-        final double dy = yStart + (yEnd - yStart) * (i / (dots - 1));
-        for (final double dx in <double>[11, size.width - 11]) {
-          canvas.drawCircle(Offset(dx, dy), 2.2, dotFill);
-          canvas.drawCircle(Offset(dx, dy), 2.2, dotRim);
-        }
-      }
+    const double step = 18;
+    for (double x = 0; x <= size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
     }
+    for (double y = 0; y <= size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+
+    canvas.drawLine(
+      Offset.zero,
+      Offset(size.width, 0),
+      Paint()
+        ..color = const Color(0xFF93C5FD)
+        ..strokeWidth = 1.6,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _EsdMatSurfacePainter oldDelegate) => false;
-}
-
-class _ClueBadge extends StatelessWidget {
-  const _ClueBadge({required this.clue, required this.satisfied});
-
-  final OreClue clue;
-  final bool satisfied;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color bg = satisfied
-        ? const Color(0xFF065F46)
-        : (clue.ore?.baseColor ?? const Color(0xFF334155));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 1.5),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: satisfied
-              ? const Color(0xFF34D399)
-              : (clue.ore?.topColor ?? const Color(0xFF64748B)),
-          width: 0.9,
-        ),
-      ),
-      child: Text(
-        '${clue.count}',
-        style: const TextStyle(
-          color: Color(0xFFFFFFFF),
-          fontSize: 9.5,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
 }
