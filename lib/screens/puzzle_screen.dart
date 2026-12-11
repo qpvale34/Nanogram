@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../models/trophy_mission.dart';
+import '../services/game_audio.dart';
+import '../settings/game_settings.dart';
 import '../viewer/voxel_canvas_3d.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
@@ -51,6 +54,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   bool _puzzleCompleted = false;
   Timer? _explosionPopupTimer;
   VoxelExplosionState? _explosion;
+  late TrophyMission _mission;
+  bool _hasPlacedAny = false;
   late final AnimationController _explosionController;
 
   NonogramPuzzle get _activePuzzle {
@@ -62,6 +67,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void initState() {
     super.initState();
+    final next = widget._puzzles.indexWhere(
+      (p) => !(widget.solvedIds?.contains(p.id) ?? false),
+    );
+    if (next >= 0) _puzzleIndex = next;
     _placementController =
         AnimationController(
             vsync: this,
@@ -109,6 +118,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _showExplosionPopup = false;
     _puzzleCompleted = false;
     _explosion = null;
+    _mission = TrophyMission.forPuzzle(_activePuzzle.id);
+    _hasPlacedAny = false;
   }
 
   @override
@@ -148,6 +159,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _pendingCell = (row, col);
       _pendingOre = _selectedOre;
     });
+    unawaited(GameAudio.play('placement_suspense'));
     _placementController.forward(from: 0);
   }
 
@@ -160,16 +172,29 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _pendingCell = null;
     _pendingOre = null;
     if (target != ore) {
+      setState(() {
+        _mission = _mission.onWrongPlacement();
+      });
       _explode(row, col, ore, target);
       return;
     }
-    setState(() => _placed[row][col] = ore);
-    HapticFeedback.lightImpact();
+    setState(() {
+      _placed[row][col] = ore;
+      _hasPlacedAny = true;
+      _mission = _mission.onCorrectPlacement(ore);
+    });
+    unawaited(GameAudio.play('snap'));
+    if (GameSettingsScope.of(context).hapticsEnabled) {
+      HapticFeedback.lightImpact();
+    }
     if (_remainingOreCounts.values.every((n) => n == 0)) _onPuzzleCompleted();
   }
 
   void _explode(int row, int col, OreType ore, OreType? target) {
-    HapticFeedback.heavyImpact();
+    unawaited(GameAudio.play('fail_explosion'));
+    if (GameSettingsScope.of(context).hapticsEnabled) {
+      HapticFeedback.heavyImpact();
+    }
     setState(() {
       _exploded = true;
       _showExplosionPopup = false;
@@ -231,6 +256,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   void _onPuzzleCompleted() {
+    unawaited(GameAudio.play('win_chimes'));
     widget.onPuzzleSolved?.call(_activePuzzle.id);
     setState(() {
       _puzzleCompleted = true;
@@ -279,7 +305,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         explosion: _explosion,
                         onPlatformCellTap: _onCellTap,
                       ),
-                      if (_puzzleCompleted)
+                      if (_puzzleCompleted &&
+                          !MediaQuery.disableAnimationsOf(context))
                         const Positioned.fill(child: ConfettiOverlay()),
                       if (_puzzleCompleted)
                         Positioned(
@@ -467,11 +494,18 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                 puzzles: puzzles,
                 remainingCounts: _remainingOreCounts,
                 selectedOre: _selectedOre,
-                onSelectOre: (ore) => setState(() => _selectedOre = ore),
+                onSelectOre: (ore) {
+                  unawaited(GameAudio.play('ore_select'));
+                  setState(() => _selectedOre = ore);
+                },
                 onSelectPuzzle: _selectPuzzle,
                 onHint: _useHint,
                 onQuickSolve: _quickSolve,
                 onResetCamera: () => _canvasKey.currentState?.resetCamera(),
+                mission: _mission,
+                cueText: _activePuzzle.id == 'heart' && !_hasPlacedAny
+                    ? 'Alt orta: yakut'
+                    : null,
               ),
             ],
           ),

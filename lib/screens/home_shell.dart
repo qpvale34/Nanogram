@@ -1,78 +1,136 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../services/game_audio.dart';
+import '../settings/game_settings.dart';
+import 'menu_screen.dart';
 import 'puzzle_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
-
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  final Set<String> _solvedIds = <String>{};
+  static const _collectionKey = 'completed_trophies';
+  final Set<String> _solvedIds = {};
+  bool _inPlay = false;
+  bool _started = false;
+  GameSettings _settings = const GameSettings();
 
-  void _onPuzzleSolved(String puzzleId) {
-    setState(() {
-      _solvedIds.add(puzzleId);
-    });
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCollection());
+  }
+
+  Future<void> _loadCollection() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = prefs.getStringList(_collectionKey) ?? [];
+      if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
+  Future<void> _saveCollection() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_collectionKey, _solvedIds.toList());
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
+  void _onPuzzleSolved(String id) {
+    if (_solvedIds.contains(id)) return;
+    setState(() => _solvedIds.add(id));
+    unawaited(_saveCollection());
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: <Widget>[
-            Icon(Icons.diamond_rounded, color: Color(0xFFD4AF37), size: 22),
-            SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Nanogram 3D',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.3,
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _settings = GameSettingsScope.of(context);
+    _syncAudio();
+  }
+
+  void _syncAudio() => unawaited(
+    GameAudio.configure(
+      effects: _settings.effectsVolume,
+      ambience: _settings.musicVolume,
+      playing: _inPlay,
+    ),
+  );
+
+  void _showGame(bool show) {
+    setState(() {
+      _inPlay = show;
+      _started |= show;
+    });
+    _syncAudio();
+  }
+
+  @override
+  void dispose() {
+    _inPlay = false;
+    _syncAudio();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_inPlay,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _inPlay) _showGame(false);
+    },
+    child: Scaffold(
+      appBar: _inPlay
+          ? AppBar(
+              title: const Text('Nanogram 3D'),
+              actions: [
+                Text('${_solvedIds.length}/${kBuiltInPuzzles.length} kupa'),
+                IconButton(
+                  key: const ValueKey('home_menu_button'),
+                  tooltip: 'Ana menü',
+                  icon: const Icon(Icons.home_rounded),
+                  onPressed: () => _showGame(false),
                 ),
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF171A24),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
-                ),
-                child: Text(
-                  'Stage 1 · ${_solvedIds.length}/${kBuiltInPuzzles.length} Kupa',
-                  style: const TextStyle(
-                    color: Color(0xFFD4AF37),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              ],
+            )
+          : null,
+      body: IndexedStack(
+        index: _inPlay ? 1 : 0,
+        children: [
+          TickerMode(
+            enabled: !_inPlay,
+            child: MenuScreen(
+              solvedIds: _solvedIds,
+              hasStartedPlay: _started,
+              onPlay: () => _showGame(true),
             ),
           ),
+          if (_started)
+            TickerMode(
+              enabled: _inPlay,
+              child: PuzzleScreen(
+                puzzles: kBuiltInPuzzles,
+                solvedIds: _solvedIds,
+                onPuzzleSolved: _onPuzzleSolved,
+              ),
+            ),
         ],
       ),
-      body: PuzzleScreen(
-        puzzles: kBuiltInPuzzles,
-        solvedIds: _solvedIds,
-        onPuzzleSolved: _onPuzzleSolved,
-      ),
-    );
-  }
+    ),
+  );
 }

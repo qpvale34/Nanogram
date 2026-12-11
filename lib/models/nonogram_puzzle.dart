@@ -385,55 +385,6 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     ],
   ),
   NonogramPuzzle(
-    id: 'crown',
-    title: 'Altın Taç',
-    subtitle: '5×5×1 · Kraliyet Heykeli',
-    gemLabel: 'Altın & Safir Kupa',
-    accentColor: Color(0xFFFD4F37),
-    glbAssetPath: 'assets/models/crown_trophy.glb',
-    pngAssetPath: 'assets/models/crown_trophy.png',
-    layers: <List<List<OreType?>>>[
-      // y = 0 (Alt Taban)
-      <List<OreType?>>[
-        <OreType?>[null, OreType.gold, OreType.gold, OreType.gold, null],
-      ],
-      // y = 1
-      <List<OreType?>>[
-        <OreType?>[
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-        ],
-      ],
-      // y = 2
-      <List<OreType?>>[
-        <OreType?>[
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-          OreType.gold,
-        ],
-      ],
-      // y = 3
-      <List<OreType?>>[
-        <OreType?>[OreType.gold, null, OreType.gold, null, OreType.gold],
-      ],
-      // y = 4 (Üst Zirve)
-      <List<OreType?>>[
-        <OreType?>[
-          OreType.sapphire,
-          null,
-          OreType.ruby,
-          null,
-          OreType.sapphire,
-        ],
-      ],
-    ],
-  ),
-  NonogramPuzzle(
     id: 'crystal',
     title: 'Zümrüt Elmas',
     subtitle: '5×5×1 · Zümrüt Kristal',
@@ -479,6 +430,55 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
       // y = 4 (Üst Zirve)
       <List<OreType?>>[
         <OreType?>[null, null, OreType.emerald, null, null],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'crown',
+    title: 'Altın Taç',
+    subtitle: '5×5×1 · Kraliyet Heykeli',
+    gemLabel: 'Altın & Safir Kupa',
+    accentColor: Color(0xFFFD4F37),
+    glbAssetPath: 'assets/models/crown_trophy.glb',
+    pngAssetPath: 'assets/models/crown_trophy.png',
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[null, OreType.gold, OreType.gold, OreType.gold, null],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[OreType.gold, null, OreType.gold, null, OreType.gold],
+      ],
+      // y = 4 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.sapphire,
+          null,
+          OreType.ruby,
+          null,
+          OreType.sapphire,
+        ],
       ],
     ],
   ),

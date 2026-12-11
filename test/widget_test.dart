@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:reklam_getirisi_uygulamasi/main.dart';
@@ -62,6 +63,8 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const Nanogram3DApp());
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('play_button')));
+    await tester.pump();
   }
 
   Future<void> tapCell(WidgetTester tester, int row, int col) async {
@@ -108,6 +111,14 @@ void main() {
     'Wrong ore animates, explodes, then offers retry after one second',
     (tester) async {
       await start(tester);
+      const channel = MethodChannel('com.reklamgetirisi/game_audio');
+      final cues = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'play') cues.add(call.arguments['cue'] as String);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       const targetRow = 0, targetCol = 2;
       VoxelCanvas3D board() => tester.widget(find.byType(VoxelCanvas3D));
       await tapCell(tester, 4, 1);
@@ -128,6 +139,13 @@ void main() {
       expect(find.text('PATLADI!'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.textContaining('Seçilen:'), findsOneWidget);
+      expect(cues, [
+        'placement_suspense',
+        'snap',
+        'ore_select',
+        'placement_suspense',
+        'fail_explosion',
+      ]);
       await tester.tap(find.text('Tekrar Dene'));
       await tester.pump();
       expect(board().placed[4][1], OreType.ruby);

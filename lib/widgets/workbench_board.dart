@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../models/trophy_mission.dart';
 import '../viewer/glb_3d_viewer.dart';
+import 'mission_strip.dart';
 
 enum _BenchAction { hint, resetCamera, quickSolve }
 
@@ -17,6 +19,8 @@ class ElectronicsWorkbench extends StatefulWidget {
     required this.onHint,
     required this.onResetCamera,
     required this.onQuickSolve,
+    this.mission,
+    this.cueText,
   });
 
   final NonogramPuzzle puzzle;
@@ -28,6 +32,8 @@ class ElectronicsWorkbench extends StatefulWidget {
   final VoidCallback onHint;
   final VoidCallback onResetCamera;
   final VoidCallback onQuickSolve;
+  final TrophyMission? mission;
+  final String? cueText;
 
   @override
   State<ElectronicsWorkbench> createState() => _ElectronicsWorkbenchState();
@@ -42,6 +48,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
     if (_previewOverlay != null || !mounted) return;
     _previewPointer = event.pointer;
     final assetPath = widget.puzzle.glbAssetPath;
+    final animate = !MediaQuery.disableAnimationsOf(context);
     _previewOverlay = OverlayEntry(
       builder: (context) => AbsorbPointer(
         child: Material(
@@ -53,7 +60,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
               child: Glb3DViewer(
                 key: ValueKey(assetPath),
                 assetPath: assetPath,
-                autoRotate: true,
+                autoRotate: animate,
                 initialZoom: 1.55,
               ),
             ),
@@ -205,27 +212,55 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                 ],
               ),
             ),
+            if (widget.mission != null) ...<Widget>[
+              const SizedBox(height: 6),
+              MissionStrip(
+                mission: widget.mission!,
+                accentColor: widget.puzzle.accentColor,
+                cueText: widget.cueText,
+              ),
+            ],
             const SizedBox(height: 6),
-            SizedBox(
-              height: 72,
-              child: Row(
-                children: [
-                  for (final ore in OreType.values)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: _MoldedOreTray(
-                          puzzleId: widget.puzzle.id,
-                          trayKey: ValueKey('ore_tray_${ore.name}'),
-                          ore: ore,
-                          label: ore.shortLabel,
-                          count: widget.remainingCounts[ore] ?? 0,
-                          selected: widget.selectedOre == ore,
-                          onTap: () => widget.onSelectOre(ore),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151923),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF282F40), width: 1),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x77000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 6,
+                  ),
+                  BoxShadow(
+                    color: Color(0x18FFFFFF),
+                    offset: Offset(0, -1),
+                    blurRadius: 2,
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                height: 68,
+                child: Row(
+                  children: [
+                    for (final ore in OreType.values)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: _MoldedOreTray(
+                            puzzleId: widget.puzzle.id,
+                            trayKey: ValueKey('ore_tray_${ore.name}'),
+                            ore: ore,
+                            label: ore.shortLabel,
+                            count: widget.remainingCounts[ore] ?? 0,
+                            selected: widget.selectedOre == ore,
+                            onTap: () => widget.onSelectOre(ore),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -264,26 +299,37 @@ class _MoldedOreTray extends StatelessWidget {
         duration: const Duration(milliseconds: 140),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0E457E) : const Color(0xFF145CA4),
-          borderRadius: BorderRadius.circular(8),
+          color: selected ? const Color(0xFF0E121B) : const Color(0xFF1E2433),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(
             color: selected
-                ? accent
-                : const Color(0xFF64B5F6).withValues(alpha: 0.45),
-            width: selected ? 1.8 : 1.0,
+                ? accent.withValues(alpha: 0.85)
+                : const Color(0xFF2E364A),
+            width: selected ? 1.6 : 1.0,
           ),
           boxShadow: selected
               ? <BoxShadow>[
                   BoxShadow(
-                    color: accent.withValues(alpha: 0.42),
+                    color: accent.withValues(alpha: 0.25),
                     blurRadius: 6,
+                    spreadRadius: 0.5,
+                  ),
+                  const BoxShadow(
+                    color: Color(0x99000000),
+                    offset: Offset(0, 1),
+                    blurRadius: 2,
                   ),
                 ]
               : const <BoxShadow>[
                   BoxShadow(
-                    color: Color(0x33072445),
-                    blurRadius: 2,
-                    offset: Offset(0, 1),
+                    color: Color(0x88000000),
+                    offset: Offset(2, 3),
+                    blurRadius: 4,
+                  ),
+                  BoxShadow(
+                    color: Color(0x1EFFFFFF),
+                    offset: Offset(-1, -1),
+                    blurRadius: 3,
                   ),
                 ],
         ),

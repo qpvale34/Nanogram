@@ -385,7 +385,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         final _CameraBasis cam = _buildCameraBasis(_viewportSize);
 
         Offset shake = Offset.zero;
-        if (widget.explosion != null) {
+        if (widget.explosion != null &&
+            !MediaQuery.disableAnimationsOf(context)) {
           final double t = widget.explosion!.progress;
           final double amp = (1.0 - t) * 10.0;
           shake = Offset(
@@ -622,6 +623,9 @@ class _VoxelWorldPainter extends CustomPainter {
       }
     }
 
+    final guideFirstBlock =
+        puzzle.id == 'heart' &&
+        placed.every((row) => row.every((ore) => ore == null));
     for (int y = 0; y < puzzle.height; y++) {
       final padY = _pedestalTop + y + 0.06;
       for (int c = 0; c < n; c++) {
@@ -682,6 +686,7 @@ class _VoxelWorldPainter extends CustomPainter {
               c2,
               <Offset>[b0.offset, b1.offset, b2.offset, b3.offset],
               <Offset>[t0.offset, t1.offset, t2.offset, t3.offset],
+              suggested: guideFirstBlock && y == 0 && c == n ~/ 2,
             ),
           ),
         );
@@ -789,9 +794,14 @@ class _VoxelWorldPainter extends CustomPainter {
     }
   }
 
-  void _drawHollowSlotCage(Canvas canvas, List<Offset> b, List<Offset> t) {
+  void _drawHollowSlotCage(
+    Canvas canvas,
+    List<Offset> b,
+    List<Offset> t, {
+    required bool suggested,
+  }) {
     final wire = Paint()
-      ..color = const Color(0x887F9AAD)
+      ..color = suggested ? const Color(0xFFFFC873) : const Color(0x887F9AAD)
       ..strokeWidth = 1;
     for (int i = 0; i < 4; i++) {
       canvas.drawLine(t[i], t[(i + 1) % 4], wire);
