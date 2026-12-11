@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../settings/game_settings.dart';
+import 'legal_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -43,8 +44,16 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               _VolumeSliderTile(
+                icon: Icons.library_music_rounded,
+                title: 'Menü Müziği',
+                value: settings.menuMusicVolume,
+                accent: accent,
+                onChanged: controller.setMenuMusicVolume,
+              ),
+              const Divider(height: 1, color: Color(0x14FFFFFF)),
+              _VolumeSliderTile(
                 icon: Icons.music_note_rounded,
-                title: 'Müzik / Ortam Sesi',
+                title: 'Oyun Müziği',
                 value: settings.musicVolume,
                 accent: accent,
                 onChanged: controller.setMusicVolume,
@@ -57,9 +66,24 @@ class SettingsScreen extends StatelessWidget {
             accent: accent,
             children: <Widget>[
               SwitchListTile.adaptive(
+                secondary: Icon(Icons.touch_app_rounded, color: accent),
+                title: const Text(
+                  'Menü Dokunsal Geri Bildirimi',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Menü ve düğme dokunuşlarında hafif titreşim',
+                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+                value: settings.menuHapticsEnabled,
+                activeThumbColor: accent,
+                onChanged: controller.setMenuHapticsEnabled,
+              ),
+              const Divider(height: 1, color: Color(0x14FFFFFF)),
+              SwitchListTile.adaptive(
                 secondary: Icon(Icons.vibration_rounded, color: accent),
                 title: const Text(
-                  'Dokunsal Geri Bildirim',
+                  'Oyun Dokunsal Geri Bildirimi',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
@@ -122,6 +146,35 @@ class SettingsScreen extends StatelessWidget {
                     );
                   }).toList(),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Bilgi ve Yasal',
+            accent: accent,
+            children: <Widget>[
+              ListTile(
+                leading: Icon(Icons.gavel_rounded, color: accent),
+                title: const Text(
+                  'Hakkında ve Yasal',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Gizlilik politikası, kullanım koşulları ve sürüm bilgileri',
+                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.white54,
+                ),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LegalScreen(),
+                    ),
+                  );
+                },
               ),
             ],
           ),

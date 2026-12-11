@@ -16,18 +16,24 @@ void main() {
           final block = await TrophyBlocks.forOre(ore, puzzleId: puzzle.id);
           expect(block.triangles, isNotEmpty);
           final face = mesh.triangles.firstWhere((face) {
-            final cell = mesh.stageCellForTriangle(face);
+            final cell = mesh.stageCellForTriangle(face, gridSize: puzzle.size);
             return cell >= 0 &&
                 puzzle.layers[cell ~/ puzzle.size].single[cell % puzzle.size] ==
                     ore;
           });
           final original = mesh.materials[face.materialIndex];
           expect(block.materials.single, same(original));
-          final cell = mesh.stageCellForTriangle(face);
+          final cell = mesh.stageCellForTriangle(face, gridSize: puzzle.size);
           final originalFaces = mesh.triangles.where(
-            (tri) => mesh.stageCellForTriangle(tri) == cell,
+            (tri) =>
+                mesh.stageCellForTriangle(tri, gridSize: puzzle.size) == cell,
           );
           expect(block.triangles.length, originalFaces.length);
+          expect(
+            originalFaces.length,
+            44,
+            reason: "${puzzle.id}: full beveled cube, not a detached face",
+          );
         }
       }
     },
@@ -48,7 +54,10 @@ void main() {
         ),
       );
       final canvas = find.byType(VoxelCanvas3D);
-      for (final row in [4, 0, 2, 1, 3]) {
+      for (final row in List.generate(
+        puzzle.height,
+        (i) => puzzle.height - 1 - i,
+      )) {
         for (int col = 0; col < puzzle.size; col++) {
           final ore = puzzle.layers[row].single[col];
           if (ore == null) continue;

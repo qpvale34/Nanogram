@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/nonogram_puzzle.dart';
-import '../settings/game_settings.dart';
+import '../services/game_feedback.dart';
 import '../viewer/glb_3d_viewer.dart';
 import 'legal_screen.dart';
 import 'settings_screen.dart';
@@ -12,20 +12,23 @@ class MenuScreen extends StatelessWidget {
     super.key,
     required this.solvedIds,
     required this.hasStartedPlay,
-    required this.onPlay,
+    required this.onContinue,
+    required this.onNewGame,
   });
 
   final Set<String> solvedIds;
   final bool hasStartedPlay;
-  final VoidCallback onPlay;
+  final VoidCallback onContinue;
+  final VoidCallback onNewGame;
 
-  Future<void> _shareGame() async {
+  Future<void> _shareApp(BuildContext context) async {
+    GameFeedback.button(context);
     final solvedCount = solvedIds.length;
     final totalCount = kBuiltInPuzzles.length;
     await SharePlus.instance.share(
       ShareParams(
         text:
-            'Nanogram 3D ile $solvedCount/$totalCount 3B kupa tamamladım! '
+            'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
             'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
         subject: 'Nanogram 3D',
       ),
@@ -34,289 +37,238 @@ class MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = GameSettingsScope.of(context);
-    final accent = settings.accent.color;
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: <Color>[
-                    accent.withValues(alpha: 0.20),
-                    const Color(0xFF141720),
-                  ],
-                ),
-                border: Border.all(color: accent.withValues(alpha: 0.35)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.view_in_ar_rounded,
-                          color: accent,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const Text(
-                              'Nanogram 3D',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '3B Kupa Atölyesi',
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: 154,
-                    width: double.infinity,
-                    child: TrophyThumbnail(
-                      assetPath: kBuiltInPuzzles
-                          .firstWhere(
-                            (p) => !solvedIds.contains(p.id),
-                            orElse: () => kBuiltInPuzzles.first,
-                          )
-                          .glbAssetPath,
+    const cyan = Color(0xFF53DFF6);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          center: Alignment(0, -0.5),
+          radius: 1.3,
+          colors: [Color(0xFF133C4E), Color(0xFF051421), Color(0xFF020C14)],
+        ),
+      ),
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.view_in_ar_outlined, size: 42, color: cyan),
+                const SizedBox(height: 12),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'NANOGRAM 3D',
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1,
+                      color: Color(0xFFE4FCFF),
+                      shadows: [Shadow(color: cyan, blurRadius: 16)],
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      key: const ValueKey('play_button'),
-                      onPressed: onPlay,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: const Color(0xFF0E1017),
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: Icon(
-                        hasStartedPlay
-                            ? Icons.play_arrow_rounded
-                            : Icons.rocket_launch_rounded,
-                      ),
-                      label: Text(
-                        hasStartedPlay ? 'Oyuna Devam Et' : 'Oyuna Başla',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _MenuActionButton(
-                    icon: Icons.settings_rounded,
-                    label: 'Ayarlar',
-                    accent: accent,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      );
-                    },
+                ),
+                SizedBox(
+                  height: (constraints.maxHeight * 0.39).clamp(210.0, 360.0),
+                  child: Glb3DViewer(
+                    assetPath: kBuiltInPuzzles.first.glbAssetPath,
+                    initialZoom: 1.55,
+                    materialStyle: MaterialStyle.glass,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _MenuActionButton(
-                    icon: Icons.share_rounded,
-                    label: 'Paylaş',
-                    accent: accent,
-                    onTap: _shareGame,
-                  ),
+                _NeonMenuButton(
+                  key: const ValueKey('play_button'),
+                  label: 'OYUNA DEVAM ET',
+                  icon: Icons.play_arrow_rounded,
+                  highlighted: true,
+                  neonColor: cyan,
+                  onTap: () {
+                    GameFeedback.button(context);
+                    onContinue();
+                  },
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _MenuActionButton(
-                    icon: Icons.gavel_rounded,
-                    label: 'Yasal',
-                    accent: accent,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LegalScreen(),
-                        ),
-                      );
-                    },
-                  ),
+                const SizedBox(height: 16),
+                _NeonMenuButton(
+                  key: const ValueKey('menu_new_game_button'),
+                  label: 'YENİ OYUN',
+                  icon: Icons.play_arrow_rounded,
+                  highlighted: true,
+                  neonColor: cyan,
+                  onTap: () {
+                    GameFeedback.button(context);
+                    onNewGame();
+                  },
                 ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                const Text(
-                  'Kupa Koleksiyonu',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  '${solvedIds.length}/${kBuiltInPuzzles.length}',
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ...kBuiltInPuzzles.map((puzzle) {
-              final solved = solvedIds.contains(puzzle.id);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF141720),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: solved
-                        ? accent.withValues(alpha: 0.45)
-                        : Colors.white.withValues(alpha: 0.08),
-                  ),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: solved
-                            ? accent.withValues(alpha: 0.16)
-                            : Colors.white.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: TrophyThumbnail(assetPath: puzzle.glbAssetPath),
-                    ),
-                    const SizedBox(width: 12),
+                const SizedBox(height: 36),
+                Row(
+                  children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            puzzle.title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
+                      child: _GlassIconAction(
+                        key: const ValueKey('menu_settings_button'),
+                        icon: Icons.settings_rounded,
+                        label: 'AYARLAR',
+                        neonColor: cyan,
+                        onTap: () {
+                          GameFeedback.button(context);
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const SettingsScreen(),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            puzzle.subtitle,
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
-                    Icon(
-                      solved
-                          ? Icons.check_circle_rounded
-                          : Icons.chevron_right_rounded,
-                      color: solved ? accent : Colors.white30,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _GlassIconAction(
+                        icon: Icons.share_rounded,
+                        label: 'PAYLAŞ',
+                        neonColor: cyan,
+                        onTap: () => _shareApp(context),
+                      ),
                     ),
                   ],
                 ),
-              );
-            }),
-          ],
+                const SizedBox(height: 14),
+                TextButton(
+                  onPressed: () {
+                    GameFeedback.button(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LegalScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Gizlilik ve kullanım sözleşmesi',
+                    style: TextStyle(color: Color(0xFF9DBAC7), fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _MenuActionButton extends StatelessWidget {
-  const _MenuActionButton({
+class _NeonMenuButton extends StatelessWidget {
+  const _NeonMenuButton({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.highlighted,
+    required this.neonColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool highlighted;
+  final Color neonColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          height: 56,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: highlighted
+                ? LinearGradient(
+                    colors: [const Color(0xFF08708E), const Color(0xFF123252)],
+                  )
+                : null,
+            color: highlighted
+                ? null
+                : const Color(0xFF0E1B3A).withValues(alpha: 0.78),
+            border: Border.all(
+              color: highlighted
+                  ? neonColor
+                  : neonColor.withValues(alpha: 0.45),
+              width: highlighted ? 1.8 : 1.2,
+            ),
+            boxShadow: highlighted
+                ? [
+                    BoxShadow(
+                      color: neonColor.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: Colors.white, size: 24),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassIconAction extends StatelessWidget {
+  const _GlassIconAction({
+    super.key,
     required this.icon,
     required this.label,
-    required this.accent,
+    required this.neonColor,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final Color accent;
+  final Color neonColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF141720),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: Column(
-          children: <Widget>[
-            Icon(icon, color: accent, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFF0E1B3A).withValues(alpha: 0.72),
+            border: Border.all(color: neonColor.withValues(alpha: 0.32)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: neonColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

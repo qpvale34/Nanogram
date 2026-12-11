@@ -20,7 +20,7 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       await tester.pumpWidget(const Nanogram3DApp());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ayarlar'));
+      await tester.tap(find.text('AYARLAR'));
       await tester.pumpAndSettle();
       final slider = tester.widget<Slider>(find.byType(Slider).first);
       slider.onChanged!(0.25);
@@ -31,6 +31,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(updates.last['effects'], 0.25);
       expect(updates.last['playing'], true);
+      expect(updates.last['track'], 'game');
       final canvas = find.byType(VoxelCanvas3D);
       final state = tester.state<VoxelCanvas3DState>(canvas);
       final point = state.getPlatformCellScreenCenter(0, 2)!;
@@ -39,10 +40,16 @@ void main() {
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
-      expect(updates.last['playing'], false);
+      expect(updates.last['playing'], true);
+      expect(updates.last['track'], 'menu');
       await tester.tap(find.byKey(const ValueKey('play_button')));
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
+      await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);
       final preferences = await SharedPreferences.getInstance();
       expect(preferences.getDouble('settings_effects_volume'), 0.25);
     },

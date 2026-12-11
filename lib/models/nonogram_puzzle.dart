@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 enum OreType { ruby, gold, emerald, sapphire, obsidian }
 
+enum MaterialStyle { wood, stone, metal, glass }
+
 extension OreTypeMeta on OreType {
   String get label {
     switch (this) {
@@ -156,6 +158,9 @@ class NonogramPuzzle {
     required this.glbAssetPath,
     required this.pngAssetPath,
     required this.layers,
+    this.stage = 1,
+    this.level = 1,
+    this.materialStyle = MaterialStyle.stone,
   });
 
   final String id;
@@ -166,6 +171,9 @@ class NonogramPuzzle {
   final String glbAssetPath;
   final String pngAssetPath;
   final List<List<List<OreType?>>> layers;
+  final int stage;
+  final int level;
+  final MaterialStyle materialStyle;
 
   int get height => layers.length;
   int get depth => layers.first.length;
@@ -349,6 +357,9 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     accentColor: Color(0xFFFF3A5C),
     glbAssetPath: 'assets/models/heart_trophy.glb',
     pngAssetPath: 'assets/models/heart_trophy.png',
+    stage: 1,
+    level: 1,
+    materialStyle: MaterialStyle.wood,
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
@@ -392,6 +403,9 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     accentColor: Color(0xFF17BF63),
     glbAssetPath: 'assets/models/crystal_trophy.glb',
     pngAssetPath: 'assets/models/crystal_trophy.png',
+    stage: 1,
+    level: 2,
+    materialStyle: MaterialStyle.stone,
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
@@ -441,6 +455,9 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
     accentColor: Color(0xFFFD4F37),
     glbAssetPath: 'assets/models/crown_trophy.glb',
     pngAssetPath: 'assets/models/crown_trophy.png',
+    stage: 1,
+    level: 3,
+    materialStyle: MaterialStyle.metal,
     layers: <List<List<OreType?>>>[
       // y = 0 (Alt Taban)
       <List<OreType?>>[
@@ -478,6 +495,698 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
           OreType.ruby,
           null,
           OreType.sapphire,
+        ],
+      ],
+    ],
+  ),
+  // Stage 2 (7x7)
+  NonogramPuzzle(
+    id: 'sailboat',
+    title: 'Yelkenli',
+    subtitle: '7×7×1 · Denizci Kupası',
+    gemLabel: 'Taş & Safir Yelkenli',
+    accentColor: Color(0xFF59E0B8),
+    glbAssetPath: 'assets/models/sailboat_trophy.glb',
+    pngAssetPath: 'assets/models/sailboat_trophy.png',
+    stage: 2,
+    level: 1,
+    materialStyle: MaterialStyle.stone,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.gold,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[null, null, null, OreType.obsidian, null, null, null],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          null,
+          null,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.obsidian,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 6 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.obsidian,
+          OreType.gold,
+          null,
+          null,
+        ],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'tree',
+    title: 'Zümrüt Ağaç',
+    subtitle: '7×7×1 · Orman Muhafızı',
+    gemLabel: 'Metal & Zümrüt Ağaç',
+    accentColor: Color(0xFF17BF63),
+    glbAssetPath: 'assets/models/tree_trophy.glb',
+    pngAssetPath: 'assets/models/tree_trophy.png',
+    stage: 2,
+    level: 2,
+    materialStyle: MaterialStyle.metal,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          null,
+          null,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[null, null, null, OreType.obsidian, null, null, null],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.obsidian,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.emerald,
+          OreType.emerald,
+          OreType.gold,
+          OreType.emerald,
+          OreType.gold,
+          OreType.emerald,
+          OreType.emerald,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          null,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.gold,
+          OreType.emerald,
+          OreType.emerald,
+          null,
+        ],
+      ],
+      // y = 6 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[null, null, null, OreType.emerald, null, null, null],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'house',
+    title: 'Kristal Ev',
+    subtitle: '7×7×1 · Cam Köşk',
+    gemLabel: 'Cam & Yakut Köşk',
+    accentColor: Color(0xFF82B2FF),
+    glbAssetPath: 'assets/models/house_trophy.glb',
+    pngAssetPath: 'assets/models/house_trophy.png',
+    stage: 2,
+    level: 3,
+    materialStyle: MaterialStyle.glass,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.sapphire,
+          OreType.gold,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.sapphire,
+          null,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          null,
+        ],
+      ],
+      // y = 6 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.ruby,
+          null,
+          OreType.obsidian,
+          null,
+        ],
+      ],
+    ],
+  ),
+  // Stage 3 (9x9)
+  NonogramPuzzle(
+    id: 'lighthouse',
+    title: 'Deniz Feneri',
+    subtitle: '9×9×1 · Metal Kule',
+    gemLabel: 'Metal & Altın Fener',
+    accentColor: Color(0xFFFCD34D),
+    glbAssetPath: 'assets/models/lighthouse_trophy.glb',
+    pngAssetPath: 'assets/models/lighthouse_trophy.png',
+    stage: 3,
+    level: 1,
+    materialStyle: MaterialStyle.metal,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          null,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          null,
+          null,
+        ],
+      ],
+      // y = 6
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.gold,
+          OreType.gold,
+          null,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          null,
+          OreType.gold,
+          OreType.gold,
+        ],
+      ],
+      // y = 7
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 8 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          null,
+          OreType.ruby,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'rocket',
+    title: 'Cam Roket',
+    subtitle: '9×9×1 · Uzay Kristali',
+    gemLabel: 'Cam & Safir Roket',
+    accentColor: Color(0xFF82B2FF),
+    glbAssetPath: 'assets/models/rocket_trophy.glb',
+    pngAssetPath: 'assets/models/rocket_trophy.png',
+    stage: 3,
+    level: 2,
+    materialStyle: MaterialStyle.glass,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.gold,
+          null,
+          OreType.ruby,
+          OreType.gold,
+          OreType.ruby,
+          null,
+          OreType.gold,
+          null,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.ruby,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.ruby,
+          null,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.ruby,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.ruby,
+          OreType.ruby,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.gold,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          null,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.gold,
+          OreType.gold,
+          OreType.gold,
+          OreType.sapphire,
+          null,
+          null,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.gold,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          null,
+        ],
+      ],
+      // y = 6
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 7
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 8 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          null,
+          OreType.ruby,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'butterfly',
+    title: 'Kristal Kelebek',
+    subtitle: '9×9×1 · Büyük Final',
+    gemLabel: 'Cam & Yakut Kelebek',
+    accentColor: Color(0xFFFF3A5C),
+    glbAssetPath: 'assets/models/butterfly_trophy.glb',
+    pngAssetPath: 'assets/models/butterfly_trophy.png',
+    stage: 3,
+    level: 3,
+    materialStyle: MaterialStyle.glass,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Alt Taban)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          OreType.obsidian,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+        ],
+      ],
+      // y = 1
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.sapphire,
+          null,
+          OreType.obsidian,
+          null,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.sapphire,
+        ],
+      ],
+      // y = 2
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          null,
+          OreType.obsidian,
+          null,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+        ],
+      ],
+      // y = 3
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 4
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          OreType.obsidian,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+        ],
+      ],
+      // y = 5
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.gold,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.obsidian,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.gold,
+          OreType.ruby,
+        ],
+      ],
+      // y = 6
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          null,
+          OreType.obsidian,
+          null,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+        ],
+      ],
+      // y = 7
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          null,
+          OreType.obsidian,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 8 (Üst Zirve)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.gold,
+          null,
+          OreType.gold,
+          null,
+          null,
+          null,
         ],
       ],
     ],

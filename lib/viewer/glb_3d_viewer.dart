@@ -1,12 +1,69 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/nonogram_puzzle.dart';
+
+/// Shared surface finish for previews, palette and placed blocks.
+void paintTrophySurface(
+  Canvas canvas,
+  Path path,
+  Color color,
+  MaterialStyle? style,
+) {
+  final rect = path.getBounds();
+  final paint = Paint()
+    ..isAntiAlias = false
+    ..color = color;
+  if (style == MaterialStyle.glass || style == MaterialStyle.metal) {
+    final glass = style == MaterialStyle.glass;
+    paint.shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(color, Colors.white, glass ? 0.38 : 0.45)!,
+        color,
+        Color.lerp(color, Colors.white, glass ? 0.16 : 0.17)!,
+        Color.lerp(color, Colors.black, 0.25)!,
+      ],
+      stops: const [0, 0.2, 0.58, 1],
+    ).createShader(rect);
+  }
+  canvas.drawPath(path, paint);
+  if (style == null || rect.shortestSide < 3) return;
+  if (style == MaterialStyle.glass || style == MaterialStyle.metal) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = style == MaterialStyle.glass ? 0.8 : 0.35
+        ..color = Colors.white.withValues(
+          alpha: style == MaterialStyle.glass ? 0.10 : 0.08,
+        ),
+    );
+    return;
+  }
+  canvas.save();
+  canvas.clipPath(path);
+  final grain = Paint()
+    ..color = Colors.black.withValues(alpha: 0.13)
+    ..strokeWidth = 0.65;
+  for (double y = rect.top + 2; y < rect.bottom; y += 4) {
+    if (style == MaterialStyle.wood) {
+      canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y + 1.5), grain);
+    } else {
+      canvas.drawCircle(
+        Offset(rect.left + ((y * 2.37) % rect.width), y),
+        0.65,
+        grain,
+      );
+    }
+  }
+  canvas.restore();
+}
 
 class GlbMaterial {
   const GlbMaterial({
@@ -31,7 +88,12 @@ class GlbMaterial {
     return eyeHeight < 0.54 ? 0 : 2;
   }
 
-  Color studioColor(double nx, double ny, double nz) {
+  Color studioColor(
+    double nx,
+    double ny,
+    double nz, {
+    MaterialStyle? materialStyle,
+  }) {
     // Light vectors (key + cool rim)
     const double lx = 0.45, ly = 0.78, lz = 0.43;
     const double rx = -0.6, ry = 0.4, rz = -0.7;
@@ -39,12 +101,29 @@ class GlbMaterial {
     final double keyDiff = math.max(0.0, nx * lx + ny * ly + nz * lz);
     final double rimDiff = math.max(0.0, nx * rx + ny * ry + nz * rz);
 
-    final double specPower = (1.0 - roughness).clamp(0.1, 0.95) * 28.0 + 4.0;
+    double effMetallic = metallic;
+    double effRoughness = roughness;
+    if (materialStyle == MaterialStyle.wood) {
+      effMetallic = (metallic * 0.25).clamp(0.0, 1.0);
+      effRoughness = math.max(roughness, 0.72);
+    } else if (materialStyle == MaterialStyle.stone) {
+      effMetallic = (metallic * 0.15).clamp(0.0, 1.0);
+      effRoughness = math.max(roughness, 0.84);
+    } else if (materialStyle == MaterialStyle.metal) {
+      effMetallic = math.max(metallic, 0.88);
+      effRoughness = math.min(roughness, 0.22);
+    } else if (materialStyle == MaterialStyle.glass) {
+      effMetallic = 0.18;
+      effRoughness = 0.08;
+    }
+
+    final double specPower = (1.0 - effRoughness).clamp(0.1, 0.95) * 28.0 + 4.0;
     // Halfway vector for key light + view (0, 0, 1)
     final double hx = lx, hy = ly, hz = lz + 1.0;
     final double hLen = math.sqrt(hx * hx + hy * hy + hz * hz);
     final double ndoth = math.max(0.0, (nx * hx + ny * hy + nz * hz) / hLen);
-    final double spec = math.pow(ndoth, specPower) * (0.35 + metallic * 0.55);
+    final double spec =
+        math.pow(ndoth, specPower) * (0.35 + effMetallic * 0.55);
 
     final double hemi = 0.24 + 0.14 * (ny * 0.5 + 0.5);
     final double intensity = (hemi + keyDiff * 0.72 + rimDiff * 0.22).clamp(
@@ -53,20 +132,37 @@ class GlbMaterial {
     );
 
     final Color base = baseColor;
-    final int r = ((base.r * 255.0) * intensity + spec * 255.0).round().clamp(
-      0,
-      255,
-    );
-    final int g = ((base.g * 255.0) * intensity + spec * 245.0).round().clamp(
-      0,
-      255,
-    );
-    final int b = ((base.b * 255.0) * intensity + spec * 225.0).round().clamp(
-      0,
-      255,
-    );
+    double rScale = base.r * 255.0;
+    double gScale = base.g * 255.0;
+    double bScale = base.b * 255.0;
+    int alpha = 255;
 
-    return Color.fromARGB(255, r, g, b);
+    if (materialStyle == MaterialStyle.wood) {
+      rScale = (rScale * 1.08 + 14.0).clamp(0.0, 255.0);
+      gScale = (gScale * 0.96 + 6.0).clamp(0.0, 255.0);
+      bScale = (bScale * 0.82).clamp(0.0, 255.0);
+    } else if (materialStyle == MaterialStyle.stone) {
+      final avg = (rScale + gScale + bScale) / 3.0;
+      rScale = rScale * 0.75 + avg * 0.25;
+      gScale = gScale * 0.75 + avg * 0.25;
+      bScale = (bScale * 0.75 + avg * 0.25 + 6.0).clamp(0.0, 255.0);
+    } else if (materialStyle == MaterialStyle.glass) {
+      // Fresnel-like edge glow & translucent facets
+      final double fresnel = math
+          .pow(1.0 - nz.abs().clamp(0.0, 1.0), 2.0)
+          .toDouble();
+      final double edgeGlow = fresnel * 95.0 + rimDiff * 40.0;
+      rScale = (rScale * 0.85 + edgeGlow * 0.75).clamp(0.0, 255.0);
+      gScale = (gScale * 0.92 + edgeGlow * 0.92).clamp(0.0, 255.0);
+      bScale = (bScale * 1.08 + edgeGlow * 1.15).clamp(0.0, 255.0);
+      alpha = (235 + fresnel * 15 + spec * 10).round().clamp(235, 255);
+    }
+
+    final int r = (rScale * intensity + spec * 255.0).round().clamp(0, 255);
+    final int g = (gScale * intensity + spec * 245.0).round().clamp(0, 255);
+    final int b = (bScale * intensity + spec * 225.0).round().clamp(0, 255);
+
+    return Color.fromARGB(alpha, r, g, b);
   }
 }
 
@@ -91,8 +187,10 @@ class GlbMeshData {
     required this.materials,
     this.normCenter = const <double>[0.0, 0.0, 0.0],
     this.normRadius = 1.0,
+    this.materialStyle,
   });
 
+  final MaterialStyle? materialStyle;
   final List<double> vertices; // x, y, z interleaved
   final List<GlbTriangle> triangles;
   final List<GlbMaterial> materials;
@@ -111,8 +209,17 @@ class GlbLoader {
 
   static Future<GlbMeshData> _readAsset(String assetPath) async {
     final ByteData data = await rootBundle.load(assetPath);
-    return parse(
+    final mesh = parse(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    final matches = kBuiltInPuzzles.where((p) => p.glbAssetPath == assetPath);
+    return GlbMeshData(
+      vertices: mesh.vertices,
+      triangles: mesh.triangles,
+      materials: mesh.materials,
+      normCenter: mesh.normCenter,
+      normRadius: mesh.normRadius,
+      materialStyle: matches.isEmpty ? null : matches.first.materialStyle,
     );
   }
 
@@ -410,7 +517,7 @@ class GlbLoader {
 
 // The shared Stage 1 Sculta molds use 0.20-unit blocks on a 0.22-unit pitch.
 extension TrophyGrid on GlbMeshData {
-  int stageCellForTriangle(GlbTriangle triangle) {
+  int stageCellForTriangle(GlbTriangle triangle, {int gridSize = 5}) {
     final material = materials[triangle.materialIndex].name;
     if (material == 'slate_matte' || material == 'gold_trim') {
       return -1;
@@ -423,19 +530,22 @@ extension TrophyGrid on GlbMeshData {
       return sum * normRadius / 3 + normCenter[axis];
     }
 
-    final col = (rawCenter(0) / 0.22).round() + 2;
-    final row = ((rawCenter(1) - 0.65) / 0.22).round();
-    return row * 5 + col;
+    const pitch = 0.22;
+    final half = gridSize ~/ 2;
+    const baseY = 0.65;
+    final col = (rawCenter(0) / pitch).round() + half;
+    final row = ((rawCenter(1) - baseY) / pitch).round();
+    return row * gridSize + col;
   }
 }
 
 /// Extract a single original beveled block for both the palette and the
 /// placement animation. The crown's centre ruby uses its own finish.
 class TrophyBlocks {
-  static final _blocks = <(OreType, bool), Future<GlbMeshData>>{};
+  static final _blocks = <(OreType, String?), Future<GlbMeshData>>{};
   static Future<GlbMeshData> forOre(OreType ore, {String? puzzleId}) {
     final crownRuby = ore == OreType.ruby && puzzleId == 'crown';
-    return _blocks.putIfAbsent((ore, crownRuby), () async {
+    return _blocks.putIfAbsent((ore, puzzleId), () async {
       final (model, material) = switch (ore) {
         OreType.ruby =>
           crownRuby ? ('crown', 'ruby_gem') : ('heart', 'ruby_gloss'),
@@ -444,13 +554,28 @@ class TrophyBlocks {
         OreType.emerald => ('crystal', 'emerald_gloss'),
         OreType.obsidian => ('heart', 'ruby_gloss'),
       };
-      final asset = 'assets/models/${model}_trophy.glb';
+      final puzzle = kBuiltInPuzzles.where((p) => p.id == puzzleId).firstOrNull;
+      final usePuzzle =
+          puzzle != null && puzzle.requiredOreCounts.containsKey(ore);
+      final asset = usePuzzle
+          ? puzzle.glbAssetPath
+          : 'assets/models/${model}_trophy.glb';
       final source = await GlbLoader.fromAsset(asset);
-      final faces = source.triangles.where(
-        (face) => source.materials[face.materialIndex].name == material,
-      );
-      final cell = source.stageCellForTriangle(faces.first);
-      final center = [(cell % 5 - 2) * 0.22, 0.65 + (cell ~/ 5) * 0.22, 0.0];
+      final gridSize = usePuzzle ? puzzle.size : 5;
+      final faces = source.triangles.where((face) {
+        if (!usePuzzle) {
+          return source.materials[face.materialIndex].name == material;
+        }
+        final cell = source.stageCellForTriangle(face, gridSize: gridSize);
+        return cell >= 0 &&
+            puzzle.layers[cell ~/ gridSize].single[cell % gridSize] == ore;
+      }).toList();
+      final cell = source.stageCellForTriangle(faces.first, gridSize: gridSize);
+      final center = [
+        (cell % gridSize - (gridSize - 1) / 2) * 0.22,
+        0.65 + (cell ~/ gridSize) * 0.22,
+        0.0,
+      ];
       final vertices = <double>[];
       final triangles = <GlbTriangle>[];
       final indices = <int, int>{};
@@ -465,7 +590,9 @@ class TrophyBlocks {
         return index;
       });
       for (final face in faces) {
-        if (source.stageCellForTriangle(face) != cell) continue;
+        if (source.stageCellForTriangle(face, gridSize: gridSize) != cell) {
+          continue;
+        }
         triangles.add(
           GlbTriangle(
             i0: vertex(face.i0),
@@ -475,7 +602,7 @@ class TrophyBlocks {
           ),
         );
       }
-      final finish = ore == OreType.obsidian
+      final finish = ore == OreType.obsidian && !usePuzzle
           ? GlbMaterial(
               baseColor: ore.baseColor,
               metallic: 0.25,
@@ -486,6 +613,10 @@ class TrophyBlocks {
         vertices: vertices,
         triangles: triangles,
         materials: [finish],
+        materialStyle: kBuiltInPuzzles
+            .where((p) => p.id == puzzleId)
+            .firstOrNull
+            ?.materialStyle,
       );
     });
   }
@@ -541,6 +672,7 @@ class Glb3DViewer extends StatefulWidget {
     super.key,
     required this.assetPath,
     this.autoRotate = false,
+    this.materialStyle,
     this.initialZoom = 1.0,
     this.showWireframe = false,
     this.onTelemetry,
@@ -548,6 +680,7 @@ class Glb3DViewer extends StatefulWidget {
 
   final String assetPath;
   final bool autoRotate;
+  final MaterialStyle? materialStyle;
   final double initialZoom;
   final bool showWireframe;
   final void Function(GlbMeshData mesh)? onTelemetry;
@@ -684,6 +817,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
       child: CustomPaint(
         painter: _GlbPainter(
           mesh: _mesh!,
+          materialStyle: widget.materialStyle,
           yaw: _yaw,
           pitch: _pitch,
           zoom: _zoom,
@@ -706,17 +840,20 @@ class _ProjectedTri {
     required this.depth,
     required this.paintOrder,
     required this.color,
+    required this.style,
   });
 
   final double x0, y0, x1, y1, x2, y2;
   final double depth;
   final int paintOrder;
   final Color color;
+  final MaterialStyle? style;
 }
 
 class _GlbPainter extends CustomPainter {
   _GlbPainter({
     this.shadow = true,
+    this.materialStyle,
     required this.mesh,
     required this.yaw,
     required this.pitch,
@@ -725,6 +862,7 @@ class _GlbPainter extends CustomPainter {
   });
 
   final bool shadow;
+  final MaterialStyle? materialStyle;
   final GlbMeshData mesh;
   final double yaw;
   final double pitch;
@@ -808,6 +946,11 @@ class _GlbPainter extends CustomPainter {
 
       projected.add(
         _ProjectedTri(
+          style:
+              mesh.materials[tri.materialIndex].name == 'slate_matte' ||
+                  mesh.materials[tri.materialIndex].name == 'gold_trim'
+              ? null
+              : (materialStyle ?? mesh.materialStyle),
           x0: cx + ax * scale * p0,
           y0: cy - ay * scale * p0,
           x1: cx + bx * scale * p1,
@@ -818,7 +961,16 @@ class _GlbPainter extends CustomPainter {
           paintOrder: mesh.materials[tri.materialIndex].trophyPaintOrder(
             eyeHeight,
           ),
-          color: mesh.materials[tri.materialIndex].studioColor(nx, ny, nz),
+          color: mesh.materials[tri.materialIndex].studioColor(
+            nx,
+            ny,
+            nz,
+            materialStyle:
+                mesh.materials[tri.materialIndex].name == 'slate_matte' ||
+                    mesh.materials[tri.materialIndex].name == 'gold_trim'
+                ? null
+                : (materialStyle ?? mesh.materialStyle),
+          ),
         ),
       );
     }
@@ -830,32 +982,14 @@ class _GlbPainter extends CustomPainter {
     });
 
     if (projected.isNotEmpty) {
-      final int triCount = projected.length;
-      final Float32List positions = Float32List(triCount * 6);
-      final Int32List colors = Int32List(triCount * 3);
-      for (int i = 0; i < triCount; i++) {
-        final _ProjectedTri tri = projected[i];
-        final int pIdx = i * 6;
-        positions[pIdx] = tri.x0;
-        positions[pIdx + 1] = tri.y0;
-        positions[pIdx + 2] = tri.x1;
-        positions[pIdx + 3] = tri.y1;
-        positions[pIdx + 4] = tri.x2;
-        positions[pIdx + 5] = tri.y2;
-
-        final int cIdx = i * 3;
-        final int argb = tri.color.toARGB32();
-        colors[cIdx] = argb;
-        colors[cIdx + 1] = argb;
-        colors[cIdx + 2] = argb;
+      for (final tri in projected) {
+        final path = Path()
+          ..moveTo(tri.x0, tri.y0)
+          ..lineTo(tri.x1, tri.y1)
+          ..lineTo(tri.x2, tri.y2)
+          ..close();
+        paintTrophySurface(canvas, path, tri.color, tri.style);
       }
-
-      final ui.Vertices vertices = ui.Vertices.raw(
-        ui.VertexMode.triangles,
-        positions,
-        colors: colors,
-      );
-      canvas.drawVertices(vertices, ui.BlendMode.dst, Paint());
 
       if (showWireframe) {
         final Paint wirePaint = Paint()
@@ -877,7 +1011,8 @@ class _GlbPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlbPainter oldDelegate) {
-    return oldDelegate.shadow != shadow ||
+    return oldDelegate.materialStyle != materialStyle ||
+        oldDelegate.shadow != shadow ||
         oldDelegate.yaw != yaw ||
         oldDelegate.pitch != pitch ||
         oldDelegate.zoom != zoom ||

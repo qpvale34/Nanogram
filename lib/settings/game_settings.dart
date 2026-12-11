@@ -17,28 +17,36 @@ enum GameAccent {
 class GameSettings {
   const GameSettings({
     this.effectsVolume = 0.8,
+    this.menuMusicVolume = 0.45,
     this.musicVolume = 0.5,
+    this.menuHapticsEnabled = true,
     this.hapticsEnabled = true,
     this.reducedMotion = false,
     this.accent = GameAccent.gold,
   });
 
   final double effectsVolume;
+  final double menuMusicVolume;
   final double musicVolume;
+  final bool menuHapticsEnabled;
   final bool hapticsEnabled;
   final bool reducedMotion;
   final GameAccent accent;
 
   GameSettings copyWith({
     double? effectsVolume,
+    double? menuMusicVolume,
     double? musicVolume,
+    bool? menuHapticsEnabled,
     bool? hapticsEnabled,
     bool? reducedMotion,
     GameAccent? accent,
   }) {
     return GameSettings(
       effectsVolume: effectsVolume ?? this.effectsVolume,
+      menuMusicVolume: menuMusicVolume ?? this.menuMusicVolume,
       musicVolume: musicVolume ?? this.musicVolume,
+      menuHapticsEnabled: menuHapticsEnabled ?? this.menuHapticsEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       reducedMotion: reducedMotion ?? this.reducedMotion,
       accent: accent ?? this.accent,
@@ -50,7 +58,9 @@ class GameSettings {
     if (identical(this, other)) return true;
     return other is GameSettings &&
         other.effectsVolume == effectsVolume &&
+        other.menuMusicVolume == menuMusicVolume &&
         other.musicVolume == musicVolume &&
+        other.menuHapticsEnabled == menuHapticsEnabled &&
         other.hapticsEnabled == hapticsEnabled &&
         other.reducedMotion == reducedMotion &&
         other.accent == accent;
@@ -59,7 +69,9 @@ class GameSettings {
   @override
   int get hashCode => Object.hash(
     effectsVolume,
+    menuMusicVolume,
     musicVolume,
+    menuHapticsEnabled,
     hapticsEnabled,
     reducedMotion,
     accent,
@@ -70,7 +82,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   GameSettingsController([super.value = const GameSettings()]);
 
   static const _kEffectsVolumeKey = 'settings_effects_volume';
+  static const _kMenuMusicVolumeKey = 'settings_menu_music_volume';
   static const _kMusicVolumeKey = 'settings_music_volume';
+  static const _kMenuHapticsKey = 'settings_menu_haptics_enabled';
   static const _kHapticsKey = 'settings_haptics_enabled';
   static const _kReducedMotionKey = 'settings_reduced_motion';
   static const _kAccentKey = 'settings_accent';
@@ -79,7 +93,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final effects = prefs.getDouble(_kEffectsVolumeKey);
+      final menuMusic = prefs.getDouble(_kMenuMusicVolumeKey);
       final music = prefs.getDouble(_kMusicVolumeKey);
+      final menuHaptics = prefs.getBool(_kMenuHapticsKey);
       final haptics = prefs.getBool(_kHapticsKey);
       final reducedMotion = prefs.getBool(_kReducedMotionKey);
       final accentName = prefs.getString(_kAccentKey);
@@ -90,7 +106,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
 
       value = value.copyWith(
         effectsVolume: effects?.clamp(0.0, 1.0),
+        menuMusicVolume: menuMusic?.clamp(0.0, 1.0),
         musicVolume: music?.clamp(0.0, 1.0),
+        menuHapticsEnabled: menuHaptics,
         hapticsEnabled: haptics,
         reducedMotion: reducedMotion,
         accent: accent,
@@ -104,7 +122,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_kEffectsVolumeKey, value.effectsVolume);
+      await prefs.setDouble(_kMenuMusicVolumeKey, value.menuMusicVolume);
       await prefs.setDouble(_kMusicVolumeKey, value.musicVolume);
+      await prefs.setBool(_kMenuHapticsKey, value.menuHapticsEnabled);
       await prefs.setBool(_kHapticsKey, value.hapticsEnabled);
       await prefs.setBool(_kReducedMotionKey, value.reducedMotion);
       await prefs.setString(_kAccentKey, value.accent.name);
@@ -120,10 +140,23 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
     _save();
   }
 
+  void setMenuMusicVolume(double volume) {
+    final clamped = volume.clamp(0.0, 1.0);
+    if (clamped == value.menuMusicVolume) return;
+    value = value.copyWith(menuMusicVolume: clamped);
+    _save();
+  }
+
   void setMusicVolume(double volume) {
     final clamped = volume.clamp(0.0, 1.0);
     if (clamped == value.musicVolume) return;
     value = value.copyWith(musicVolume: clamped);
+    _save();
+  }
+
+  void setMenuHapticsEnabled(bool enabled) {
+    if (enabled == value.menuHapticsEnabled) return;
+    value = value.copyWith(menuHapticsEnabled: enabled);
     _save();
   }
 

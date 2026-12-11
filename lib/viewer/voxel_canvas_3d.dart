@@ -218,7 +218,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         worldVerts[i + 1] = _pedestalTop + (rawY - 0.54) / 0.22;
         worldVerts[i + 2] = rawZ / 0.22;
       }
-      final triCells = mesh.triangles.map(mesh.stageCellForTriangle).toList();
+      final triCells = mesh.triangles
+          .map(
+            (face) =>
+                mesh.stageCellForTriangle(face, gridSize: widget.puzzle.size),
+          )
+          .toList();
       setState(() {
         _glbMesh = mesh;
         _glbTriCells = triCells;
@@ -272,7 +277,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   _CameraBasis _buildCameraBasis(Size size) {
     const double r = 19.0;
-    const double focusY = 1.7;
+    final double focusY = _pedestalTop + widget.puzzle.height * 0.42;
     final double cosP = math.cos(_pitch);
     final double sinP = math.sin(_pitch);
     final double sinY = math.sin(_yaw);
@@ -304,8 +309,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       _pedestalTop + widget.puzzle.height,
     ]) {
       final bool base = y < _pedestalTop;
-      final double halfWidth = base ? 4.1 : 2.5;
-      final double halfDepth = base ? 4.1 : 0.5;
+      final double halfWidth = base
+          ? widget.puzzle.size * 0.82
+          : widget.puzzle.size / 2;
+      final double halfDepth = base ? widget.puzzle.size * 0.82 : 0.5;
       for (final double x in [-halfWidth, halfWidth]) {
         for (final double z in [-halfDepth, halfDepth]) {
           final delta = _Vec3(x, y, z) - camPos;
@@ -573,8 +580,20 @@ class _VoxelWorldPainter extends CustomPainter {
               normal.dot(camera.right),
               normal.dot(camera.up),
               -normal.dot(camera.forward),
+              materialStyle:
+                  mat.name == "slate_matte" || mat.name == "gold_trim"
+                  ? null
+                  : puzzle.materialStyle,
             )
-            .withValues(alpha: alpha);
+            .withValues(
+              alpha:
+                  alpha *
+                  (puzzle.materialStyle == MaterialStyle.glass &&
+                          mat.name != "slate_matte" &&
+                          mat.name != "gold_trim"
+                      ? 0.86
+                      : 1),
+            );
         final Path path = Path()
           ..moveTo(p0.offset.dx, p0.offset.dy)
           ..lineTo(p1.offset.dx, p1.offset.dy)
@@ -588,12 +607,13 @@ class _VoxelWorldPainter extends CustomPainter {
             ),
             depth: (center - camera.camPos).dot(camera.forward),
             draw: (Canvas c2) {
-              c2.drawPath(
+              paintTrophySurface(
+                c2,
                 path,
-                Paint()
-                  ..isAntiAlias = false
-                  ..color = shaded
-                  ..style = PaintingStyle.fill,
+                shaded,
+                mat.name == 'slate_matte' || mat.name == 'gold_trim'
+                    ? null
+                    : puzzle.materialStyle,
               );
             },
           ),

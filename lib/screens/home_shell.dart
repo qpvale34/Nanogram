@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../services/game_audio.dart';
+import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
@@ -16,16 +17,19 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static const _collectionKey = 'completed_trophies';
   final Set<String> _solvedIds = {};
   bool _inPlay = false;
   bool _started = false;
+  int _runNumber = 0;
+  bool _appPaused = false;
   GameSettings _settings = const GameSettings();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadCollection());
   }
 
@@ -68,10 +72,24 @@ class _HomeShellState extends State<HomeShell> {
   void _syncAudio() => unawaited(
     GameAudio.configure(
       effects: _settings.effectsVolume,
-      ambience: _settings.musicVolume,
-      playing: _inPlay,
+      ambience: _inPlay ? _settings.musicVolume : _settings.menuMusicVolume,
+      playing: !_appPaused,
+      track: _inPlay ? 'game' : 'menu',
     ),
   );
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final paused =
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden;
+    if (_appPaused != paused) {
+      _appPaused = paused;
+      _syncAudio();
+    }
+  }
 
   void _showGame(bool show) {
     setState(() {
@@ -81,10 +99,20 @@ class _HomeShellState extends State<HomeShell> {
     _syncAudio();
   }
 
+  void _startNewGame() {
+    setState(() {
+      _runNumber++;
+      _inPlay = true;
+      _started = true;
+    });
+    _syncAudio();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _inPlay = false;
-    _syncAudio();
+    unawaited(GameAudio.configure(effects: 0, ambience: 0, playing: false));
     super.dispose();
   }
 
@@ -104,7 +132,10 @@ class _HomeShellState extends State<HomeShell> {
                   key: const ValueKey('home_menu_button'),
                   tooltip: 'Ana menü',
                   icon: const Icon(Icons.home_rounded),
-                  onPressed: () => _showGame(false),
+                  onPressed: () {
+                    GameFeedback.button(context);
+                    _showGame(false);
+                  },
                 ),
               ],
             )
@@ -117,13 +148,16 @@ class _HomeShellState extends State<HomeShell> {
             child: MenuScreen(
               solvedIds: _solvedIds,
               hasStartedPlay: _started,
-              onPlay: () => _showGame(true),
+              onContinue: () => _showGame(true),
+              onNewGame: _startNewGame,
             ),
           ),
           if (_started)
             TickerMode(
               enabled: _inPlay,
               child: PuzzleScreen(
+                key: ValueKey(_runNumber),
+                initialPuzzleIndex: _runNumber > 0 ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,
                 onPuzzleSolved: _onPuzzleSolved,

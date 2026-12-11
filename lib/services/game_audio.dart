@@ -21,12 +21,14 @@ class GameAudio {
     required double effects,
     required double ambience,
     required bool playing,
+    String track = 'game',
   }) async {
     try {
       await _channel.invokeMethod<void>('configure', {
         'effects': effects.clamp(0.0, 1.0),
         'ambience': ambience.clamp(0.0, 1.0),
         'playing': playing,
+        'track': track,
       });
     } on MissingPluginException {
       // Safe no-op when platform plugin is unavailable (e.g. tests, non-Android).

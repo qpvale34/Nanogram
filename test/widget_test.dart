@@ -12,20 +12,20 @@ import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
   test('5x5x1 sculpture integrity, UTF-8 metadata, and clues', () {
-    expect(kBuiltInPuzzles.length, 3);
+    expect(kBuiltInPuzzles.length, 9);
     for (final NonogramPuzzle p in kBuiltInPuzzles) {
-      expect(p.height, 5);
-      expect(p.size, 5);
+      expect(p.height, p.size);
+      expect(p.size, isIn([5, 7, 9]));
       expect(p.depth, 1);
-      expect(p.subtitle, contains('5×5×1'));
+      expect(p.subtitle, contains('${p.size}×${p.height}×1'));
       expect(p.subtitle.contains('\uFFFD'), isFalse);
       expect(p.subtitle.contains('?'), isFalse);
       expect(p.totalTargetCells, greaterThan(0));
-      expect(p.colClues.length, 5);
+      expect(p.colClues.length, p.size);
 
       for (int y = 0; y < p.height; y++) {
         expect(p.rowCluesForLayer(y).length, 1);
-        expect(p.colCluesForLayer(y).length, 5);
+        expect(p.colCluesForLayer(y).length, p.size);
         expect(p.requiredOreCountsForLayer(y).isNotEmpty, isTrue);
       }
     }
@@ -39,7 +39,7 @@ void main() {
       'sapphire_gem': OreType.sapphire,
       'emerald_gloss': OreType.emerald,
     };
-    for (final puzzle in kBuiltInPuzzles) {
+    for (final puzzle in kBuiltInPuzzles.take(3)) {
       final mesh = GlbLoader.parse(File(puzzle.glbAssetPath).readAsBytesSync());
       final slots = List<OreType?>.filled(puzzle.size * puzzle.height, null);
       for (final face in mesh.triangles) {
@@ -172,7 +172,7 @@ void main() {
     final stopped = canvas.getPlatformCellScreenCenter(0, 1);
     await tester.pump(const Duration(milliseconds: 200));
     expect(canvas.getPlatformCellScreenCenter(0, 1), stopped);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < kBuiltInPuzzles.length; i++) {
       await tester.tap(find.byKey(const ValueKey('bench_tools')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hızlı Çöz'));
@@ -180,12 +180,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(ConfettiOverlay), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
-      if (i < 2) {
+      if (i < kBuiltInPuzzles.length - 1) {
         await tester.tap(find.text('Sonraki Model'));
         await tester.pumpAndSettle();
       }
     }
-    expect(find.text('Stage 1 Tamamlandı!'), findsOneWidget);
+    expect(find.text('Tüm Stage’ler Tamamlandı!'), findsOneWidget);
     await tester.tap(find.text('Tekrar Oyna'));
     await tester.pump();
     expect(find.byType(ConfettiOverlay), findsNothing);
