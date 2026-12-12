@@ -1,3 +1,4 @@
+import 'challenge_screen.dart';
 import 'player_screen.dart';
 
 import 'dart:async';
@@ -77,6 +78,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
+  ChallengeMode? _challenge;
+  Future<void> _playChallenge(ChallengeMode mode) async {
+    final player = await askPlayerName(context, previous: _name);
+    if (!mounted || player == null) return;
+    _challenge = mode;
+    _syncAudio();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChallengeScreen(player: player, mode: mode),
+        ),
+      );
+    } finally {
+      _challenge = null;
+      if (mounted) _syncAudio();
+    }
+  }
+
   int _stage = 1;
   double _speed = 1;
   void _onTempo(int stage, double speed) {
@@ -88,9 +107,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _syncAudio() => unawaited(
     GameAudio.configure(
       effects: _settings.effectsVolume,
-      ambience: _inPlay ? _settings.musicVolume : _settings.menuMusicVolume,
+      ambience: _inPlay || _challenge != null
+          ? _settings.musicVolume
+          : _settings.menuMusicVolume,
       playing: !_appPaused,
-      track: _inPlay ? (_stage == 1 ? 'game' : 'game$_stage') : 'menu',
+      track: _challenge == ChallengeMode.sprint
+          ? 'game4'
+          : _challenge == ChallengeMode.memory
+          ? 'game2'
+          : _inPlay
+          ? (_stage == 1 ? 'game' : 'game$_stage')
+          : 'menu',
       speed: _inPlay ? _speed : 1,
     ),
   );
@@ -196,6 +223,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               hasStartedPlay: _started,
               onContinue: () => _enter(false),
               onNewGame: () => _enter(true),
+              onChallenge: _playChallenge,
             ),
           ),
           if (_started)

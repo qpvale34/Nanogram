@@ -1,3 +1,5 @@
+import '../widgets/gold_cup.dart';
+
 import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,6 +57,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   int _puzzleIndex = 0;
   Timer? _clock;
+  final _elapsed = ValueNotifier<int>(0);
   int _seconds = 0,
       _errors = 0,
       _correct = 0,
@@ -73,7 +76,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (!widget.active || _puzzleCompleted) return;
     _tempo();
     _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() => _seconds += 1);
+      _elapsed.value = ++_seconds;
       if (_seconds <= 120) _tempo();
     });
   }
@@ -129,13 +132,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
     _placementController =
         AnimationController(
-            vsync: this,
-            duration: const Duration(milliseconds: 340),
-          )
-          ..addListener(() => setState(() {}))
-          ..addStatusListener((status) {
-            if (status == AnimationStatus.completed) _resolvePlacement();
-          });
+          vsync: this,
+          duration: const Duration(milliseconds: 340),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) _resolvePlacement();
+        });
     _explosionController =
         AnimationController(
           vsync: this,
@@ -176,12 +177,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _puzzleCompleted = false;
     _seconds = _correct = _errors = _score = _best = _hints = 0;
     _demo = false;
+    _elapsed.value = 0;
     _runClock();
     _explosion = null;
   }
 
   @override
   void dispose() {
+    _elapsed.dispose();
     _clock?.cancel();
     _explosionPopupTimer?.cancel();
     _placementController.dispose();
@@ -378,16 +381,21 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
                     children: <Widget>[
-                      VoxelCanvas3D(
-                        key: _canvasKey,
-                        puzzle: _activePuzzle,
-                        placed: _placed,
-                        pendingCell: _pendingCell,
-                        pendingOre: _pendingOre,
-                        placementProgress: _placementController.value,
-                        completed: _puzzleCompleted,
-                        explosion: _explosion,
-                        onPlatformCellTap: _onCellTap,
+                      RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: _placementController,
+                          builder: (context, child) => VoxelCanvas3D(
+                            key: _canvasKey,
+                            puzzle: _activePuzzle,
+                            placed: _placed,
+                            pendingCell: _pendingCell,
+                            pendingOre: _pendingOre,
+                            placementProgress: _placementController.value,
+                            completed: _puzzleCompleted,
+                            explosion: _explosion,
+                            onPlatformCellTap: _onCellTap,
+                          ),
+                        ),
                       ),
                       Positioned(
                         left: 10,
@@ -395,13 +403,32 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         child: IgnorePointer(
                           child: Chip(
                             avatar: const Icon(Icons.timer_outlined, size: 16),
-                            label: Text(
-                              _time,
-                              key: const ValueKey('elapsed_time'),
+                            label: ValueListenableBuilder<int>(
+                              valueListenable: _elapsed,
+                              builder: (context, value, child) => Text(
+                                _time,
+                                key: const ValueKey('elapsed_time'),
+                              ),
                             ),
                           ),
                         ),
                       ),
+                      if (_puzzleCompleted &&
+                          widget.puzzle == null &&
+                          nextModel == null &&
+                          widget._puzzles.length == kBuiltInPuzzles.length)
+                        const Positioned.fill(
+                          bottom: 126,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: FractionallySizedBox(
+                                widthFactor: 0.7,
+                                heightFactor: 0.85,
+                                child: GoldCup(),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_puzzleCompleted &&
                           !MediaQuery.disableAnimationsOf(context))
                         const Positioned.fill(child: ConfettiOverlay()),

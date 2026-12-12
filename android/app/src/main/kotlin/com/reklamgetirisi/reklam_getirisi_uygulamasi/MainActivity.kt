@@ -1,12 +1,22 @@
 package com.reklamgetirisi.reklam_getirisi_uygulamasi
 
 import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.SoundPool
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -16,8 +26,13 @@ class MainActivity : FlutterActivity() {
     private var soundPool: SoundPool? = null
     private val soundIds = mutableMapOf<String, Int>()
     private val loadedSoundIds = mutableSetOf<Int>()
-    private var ambiencePlayer: MediaPlayer? = null
+    private var ambienceTrack: AudioTrack? = null
+    private var ambienceSampleRate: Int = 44100
     private var currentTrack: String? = null
+    private var loadingTrack: String? = null
+    private val trackGeneration = AtomicInteger(0)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val decodeExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var effectsVolume: Float = 1.0f
     private var ambienceVolume: Float = 0.5f
@@ -109,51 +124,279 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun releaseAmbiencePlayer() {
+        trackGeneration.incrementAndGet()
+        loadingTrack = null
+        ambienceTrack?.let { track ->
+            try {
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING ||
+                    track.playState == AudioTrack.PLAYSTATE_PAUSED
+                ) {
+                    track.stop()
+                }
+            } catch (_: Exception) {
+            }
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
+        }
+        ambienceTrack = null
+    }
+
+    private fun applyAmbienceSpeed(track: AudioTrack) {
         try {
-            ambiencePlayer?.release()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val params = track.playbackParams
+                if (params.speed != ambienceSpeed || params.pitch != 1.0f) {
+                    track.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
+                }
+            } else {
+                track.setPlaybackRate((ambienceSampleRate * ambienceSpeed).toInt())
+            }
         } catch (_: Exception) {
-        } finally {
-            ambiencePlayer = null
         }
     }
 
-    private fun applyAmbienceSpeed(player: MediaPlayer) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && player.isPlaying) {
-            try {
-                val params = player.playbackParams
-                if (params.speed != ambienceSpeed || params.pitch != 1.0f) {
-                    player.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
+    private fun applyAmbienceVolume(track: AudioTrack) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                track.setVolume(ambienceVolume)
+            } else {
+                @Suppress("DEPRECATION")
+                track.setStereoVolume(ambienceVolume, ambienceVolume)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private data class DecodedPcm(
+        val pcm: ByteArray,
+        val sampleRate: Int,
+        val channelCount: Int
+    )
+
+    private fun decodeRawToPcm(resId: Int): DecodedPcm? {
+        val extractor = MediaExtractor()
+        var codec: MediaCodec? = null
+        return try {
+            resources.openRawResourceFd(resId).use { afd ->
+                extractor.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            var audioTrackIndex = -1
+            var format: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(i)
+                val mime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("audio/")) {
+                    audioTrackIndex = i
+                    format = candidate
+                    break
                 }
+            }
+            if (audioTrackIndex < 0 || format == null) return null
+
+            extractor.selectTrack(audioTrackIndex)
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+
+            codec = MediaCodec.createDecoderByType(mime)
+            codec.configure(format, null, null, 0)
+            codec.start()
+
+            val outStream = ByteArrayOutputStream()
+            val bufferInfo = MediaCodec.BufferInfo()
+            var inputDone = false
+            var outputDone = false
+
+            while (!outputDone) {
+                if (!inputDone) {
+                    val inputIdx = codec.dequeueInputBuffer(10_000)
+                    if (inputIdx >= 0) {
+                        val inputBuffer = codec.getInputBuffer(inputIdx)
+                        if (inputBuffer != null) {
+                            val sampleSize = extractor.readSampleData(inputBuffer, 0)
+                            if (sampleSize < 0) {
+                                codec.queueInputBuffer(
+                                    inputIdx,
+                                    0,
+                                    0,
+                                    0L,
+                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                                )
+                                inputDone = true
+                            } else {
+                                codec.queueInputBuffer(
+                                    inputIdx,
+                                    0,
+                                    sampleSize,
+                                    extractor.sampleTime,
+                                    0
+                                )
+                                extractor.advance()
+                            }
+                        }
+                    }
+                }
+
+                val outputIdx = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                when {
+                    outputIdx >= 0 -> {
+                        val outputBuffer = codec.getOutputBuffer(outputIdx)
+                        if (outputBuffer != null && bufferInfo.size > 0) {
+                            val chunk = ByteArray(bufferInfo.size)
+                            outputBuffer.position(bufferInfo.offset)
+                            outputBuffer.get(chunk)
+                            outStream.write(chunk)
+                        }
+                        codec.releaseOutputBuffer(outputIdx, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
+                        }
+                    }
+                    outputIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val outFormat = codec.outputFormat
+                        if (outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        }
+                        if (outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            channelCount = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        }
+                    }
+                }
+            }
+
+            DecodedPcm(outStream.toByteArray(), sampleRate, channelCount)
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                codec?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                codec?.release()
+            } catch (_: Exception) {
+            }
+            try {
+                extractor.release()
             } catch (_: Exception) {
             }
         }
     }
 
-    private fun updateAmbienceState() {
-        if (resumed && isPlayingDesired && ambienceVolume > 0f) {
-            val resId = when (currentTrack) {
-                "menu" -> R.raw.menu_music
-                "game2" -> R.raw.ambience_stage2
-                "game3" -> R.raw.ambience_stage3
-                "game4" -> R.raw.ambience_stage4
-                "game5" -> R.raw.ambience_stage5
-                else -> R.raw.ambience
+    private fun buildStaticLoopTrack(decoded: DecodedPcm): AudioTrack? {
+        val channelMask = if (decoded.channelCount == 1) {
+            AudioFormat.CHANNEL_OUT_MONO
+        } else {
+            AudioFormat.CHANNEL_OUT_STEREO
+        }
+        val bytesPerFrame = decoded.channelCount * 2
+        if (bytesPerFrame <= 0) return null
+        val frameCount = decoded.pcm.size / bytesPerFrame
+        if (frameCount <= 0) return null
+
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(decoded.sampleRate)
+            .setChannelMask(channelMask)
+            .build()
+
+        val track = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(decoded.pcm.size)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            AudioTrack(
+                attrs,
+                format,
+                decoded.pcm.size,
+                AudioTrack.MODE_STATIC,
+                android.media.AudioManager.AUDIO_SESSION_ID_GENERATE
+            )
+        }
+
+        if (track.state == AudioTrack.STATE_UNINITIALIZED) {
+            track.release()
+            return null
+        }
+
+        val written = track.write(decoded.pcm, 0, decoded.pcm.size)
+        if (written != decoded.pcm.size || track.state != AudioTrack.STATE_INITIALIZED) {
+            track.release()
+            return null
+        }
+
+        val loopStatus = track.setLoopPoints(0, frameCount, -1)
+        if (loopStatus != AudioTrack.SUCCESS) {
+            track.release()
+            return null
+        }
+        return track
+    }
+
+    private fun startAmbienceDecode(trackName: String, resId: Int) {
+        if (loadingTrack == trackName) return
+        loadingTrack = trackName
+        val gen = trackGeneration.incrementAndGet()
+        decodeExecutor.execute {
+            if (gen != trackGeneration.get()) return@execute
+            val decoded = decodeRawToPcm(resId)
+            val audioTrack = decoded?.let { pcm ->
+                runCatching { buildStaticLoopTrack(pcm) }.getOrNull()
             }
-            val player = ambiencePlayer ?: MediaPlayer.create(this, resId)?.apply {
-                isLooping = true
-                ambiencePlayer = this
-            }
-            player?.setVolume(ambienceVolume, ambienceVolume)
-            if (player != null) {
-                if (!player.isPlaying) {
-                    player.start()
+            mainHandler.post {
+                if (gen != trackGeneration.get() || isDestroyed || isFinishing) {
+                    audioTrack?.release()
+                    return@post
                 }
-                applyAmbienceSpeed(player)
+                loadingTrack = null
+                if (decoded == null || audioTrack == null) return@post
+
+                ambienceSampleRate = decoded.sampleRate
+                ambienceTrack = audioTrack
+                applyAmbienceVolume(audioTrack)
+                if (resumed && isPlayingDesired && ambienceVolume > 0f) {
+                    audioTrack.play()
+                    applyAmbienceSpeed(audioTrack)
+                }
+            }
+        }
+    }
+
+    private fun updateAmbienceState() {
+        val trackName = currentTrack ?: "game"
+        if (resumed && isPlayingDesired && ambienceVolume > 0f) {
+            val existing = ambienceTrack
+            if (existing != null) {
+                applyAmbienceVolume(existing)
+                if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    existing.play()
+                }
+                applyAmbienceSpeed(existing)
+            } else {
+                val resId = when (trackName) {
+                    "menu" -> R.raw.menu_music
+                    "game2" -> R.raw.ambience_stage2
+                    "game3" -> R.raw.ambience_stage3
+                    "game4" -> R.raw.ambience_stage4
+                    "game5" -> R.raw.ambience_stage5
+                    else -> R.raw.ambience
+                }
+                startAmbienceDecode(trackName, resId)
             }
         } else {
-            ambiencePlayer?.let { player ->
-                if (player.isPlaying) {
-                    player.pause()
+            ambienceTrack?.let { track ->
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.pause()
                 }
             }
         }
@@ -175,6 +418,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         releaseAmbiencePlayer()
+        decodeExecutor.shutdownNow()
         soundPool?.release()
         soundPool = null
         soundIds.clear()

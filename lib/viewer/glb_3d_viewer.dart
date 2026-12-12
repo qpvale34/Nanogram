@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -137,6 +138,31 @@ class GlbMaterial {
     double bScale = base.b * 255.0;
     int alpha = 255;
 
+    final bool isPedestal = name == 'slate_matte' || name == 'gold_trim';
+    final double maxC = math.max(base.r, math.max(base.g, base.b));
+    final double minC = math.min(base.r, math.min(base.g, base.b));
+    final bool isPearlWhite =
+        minC > 0.78 && (maxC - minC) < 0.12 && name != 'gold_trim';
+
+    if (!isPedestal && !isPearlWhite && materialStyle != MaterialStyle.glass) {
+      // Richer, deeper, more saturated ore colors
+      final double avg = (rScale + gScale + bScale) / 3.0;
+      const double satBoost = 1.38;
+      const double darkScale = 0.76;
+      rScale = ((avg + (rScale - avg) * satBoost) * darkScale).clamp(
+        0.0,
+        255.0,
+      );
+      gScale = ((avg + (gScale - avg) * satBoost) * darkScale).clamp(
+        0.0,
+        255.0,
+      );
+      bScale = ((avg + (bScale - avg) * satBoost) * darkScale).clamp(
+        0.0,
+        255.0,
+      );
+    }
+
     if (materialStyle == MaterialStyle.wood) {
       rScale = (rScale * 1.08 + 14.0).clamp(0.0, 255.0);
       gScale = (gScale * 0.96 + 6.0).clamp(0.0, 255.0);
@@ -158,9 +184,22 @@ class GlbMaterial {
       alpha = (235 + fresnel * 15 + spec * 10).round().clamp(235, 255);
     }
 
-    final int r = (rScale * intensity + spec * 255.0).round().clamp(0, 255);
-    final int g = (gScale * intensity + spec * 245.0).round().clamp(0, 255);
-    final int b = (bScale * intensity + spec * 225.0).round().clamp(0, 255);
+    final double specMix = (!isPedestal && !isPearlWhite) ? 0.55 : 1.0;
+    final int r =
+        (rScale * intensity +
+                spec * (255.0 * specMix + rScale * (1.0 - specMix)))
+            .round()
+            .clamp(0, 255);
+    final int g =
+        (gScale * intensity +
+                spec * (245.0 * specMix + gScale * (1.0 - specMix)))
+            .round()
+            .clamp(0, 255);
+    final int b =
+        (bScale * intensity +
+                spec * (225.0 * specMix + bScale * (1.0 - specMix)))
+            .round()
+            .clamp(0, 255);
 
     return Color.fromARGB(alpha, r, g, b);
   }
@@ -997,14 +1036,41 @@ class _GlbPainter extends CustomPainter {
     });
 
     if (projected.isNotEmpty) {
-      for (final tri in projected) {
-        final path = Path()
-          ..moveTo(tri.x0, tri.y0)
-          ..lineTo(tri.x1, tri.y1)
-          ..lineTo(tri.x2, tri.y2)
-          ..close();
-        paintTrophySurface(canvas, path, tri.color, tri.style);
+      final Paint batchPaint = Paint()..isAntiAlias = false;
+      final List<Offset> batchPositions = <Offset>[];
+      final List<Color> batchColors = <Color>[];
+
+      void flushBatch() {
+        if (batchPositions.isEmpty) return;
+        final ui.Vertices vertices = ui.Vertices(
+          ui.VertexMode.triangles,
+          batchPositions,
+          colors: batchColors,
+        );
+        canvas.drawVertices(vertices, ui.BlendMode.dst, batchPaint);
+        batchPositions.clear();
+        batchColors.clear();
       }
+
+      for (final tri in projected) {
+        if (tri.style == null || tri.style == MaterialStyle.metal) {
+          batchPositions.add(Offset(tri.x0, tri.y0));
+          batchPositions.add(Offset(tri.x1, tri.y1));
+          batchPositions.add(Offset(tri.x2, tri.y2));
+          batchColors.add(tri.color);
+          batchColors.add(tri.color);
+          batchColors.add(tri.color);
+        } else {
+          flushBatch();
+          final path = Path()
+            ..moveTo(tri.x0, tri.y0)
+            ..lineTo(tri.x1, tri.y1)
+            ..lineTo(tri.x2, tri.y2)
+            ..close();
+          paintTrophySurface(canvas, path, tri.color, tri.style);
+        }
+      }
+      flushBatch();
 
       if (showWireframe) {
         final Paint wirePaint = Paint()

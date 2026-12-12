@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../viewer/voxel_canvas_3d.dart';
 
 enum _BenchAction { hint, resetCamera, quickSolve }
 
@@ -41,6 +42,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
   void _showPreview(PointerDownEvent event) {
     if (_previewOverlay != null || !mounted) return;
     _previewPointer = event.pointer;
+    VoxelCanvas3D.previewHoldNotifier.value = true;
     final assetPath = widget.puzzle.glbAssetPath;
     _previewOverlay = OverlayEntry(
       builder: (context) => Material(
@@ -70,6 +72,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
     _previewPointer = null;
     _previewOverlay?.remove();
     _previewOverlay = null;
+    VoxelCanvas3D.previewHoldNotifier.value = false;
   }
 
   @override

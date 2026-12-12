@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/widgets/gold_cup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dart:io';
@@ -204,6 +205,7 @@ void main() {
       }
     }
     expect(find.text('Tüm Stage’ler Tamamlandı!'), findsOneWidget);
+    expect(find.byType(GoldCup), findsOneWidget);
     await tester.tap(find.text('Tekrar Oyna'));
     await tester.pump();
     expect(find.byType(ConfettiOverlay), findsNothing);

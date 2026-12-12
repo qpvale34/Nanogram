@@ -2,6 +2,7 @@
 
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -138,6 +139,11 @@ class VoxelCanvas3D extends StatefulWidget {
   final bool completed;
   final VoxelExplosionState? explosion;
   final void Function(int row, int col) onPlatformCellTap;
+
+  /// Pauses hidden board rendering while the preview overlay is held.
+  static final ValueNotifier<bool> previewHoldNotifier = ValueNotifier<bool>(
+    false,
+  );
 
   @override
   State<VoxelCanvas3D> createState() => VoxelCanvas3DState();
@@ -409,82 +415,151 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
           );
         }
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onScaleStart: (ScaleStartDetails details) {
-                _baseZoom = _zoom;
-              },
-              onScaleUpdate: (ScaleUpdateDetails details) {
-                setState(() {
-                  if (details.pointerCount >= 2) {
-                    if (details.scale != 1.0) {
-                      _zoom = (_baseZoom * details.scale).clamp(
-                        _minZoom,
-                        _maxZoom,
-                      );
-                    }
-                    final maxPanX = _viewportSize.width * 0.45;
-                    final maxPanY = _viewportSize.height * 0.45;
-                    _pan = Offset(
-                      (_pan.dx + details.focalPointDelta.dx).clamp(
-                        -maxPanX,
-                        maxPanX,
-                      ),
-                      (_pan.dy + details.focalPointDelta.dy).clamp(
-                        -maxPanY,
-                        maxPanY,
-                      ),
-                    );
-                  } else {
-                    _yaw += details.focalPointDelta.dx * 0.01;
-                    _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
-                        .clamp(0.12, 1.18);
-                  }
-                });
-              },
-
-              onTapUp: _handleTapUp,
-              child: Transform.translate(
-                offset: shake,
+        return ValueListenableBuilder<bool>(
+          valueListenable: VoxelCanvas3D.previewHoldNotifier,
+          builder: (BuildContext context, bool isHeld, Widget? child) {
+            if (isHeld) {
+              return const ColoredBox(color: Color(0xFF10131C));
+            }
+            return child!;
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(
                 child: CustomPaint(
                   size: _viewportSize,
-                  painter: _VoxelWorldPainter(
-                    puzzle: widget.puzzle,
-                    placed: widget.placed,
-                    pendingCell: widget.pendingCell,
-                    pendingOre: widget.pendingOre,
-                    placementProgress: widget.placementProgress,
-                    placementStyle: GameSettingsScope.of(context)
-                        .placementStyle,
-                    reducedMotion: GameSettingsScope.of(context).reducedMotion,
-                    completed: widget.completed,
-                    explosion: widget.explosion,
-                    pendingBlock: _blocks[widget.pendingOre],
-                    camera: cam,
-                    glbMesh: _glbMesh,
-                    glbTriCells: _glbTriCells,
-                    glbWorldVerts: _glbWorldVerts,
+                  painter: _VoxelBackdropPainter(camera: cam),
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onScaleStart: (ScaleStartDetails details) {
+                  _baseZoom = _zoom;
+                },
+                onScaleUpdate: (ScaleUpdateDetails details) {
+                  setState(() {
+                    if (details.pointerCount >= 2) {
+                      if (details.scale != 1.0) {
+                        _zoom = (_baseZoom * details.scale).clamp(
+                          _minZoom,
+                          _maxZoom,
+                        );
+                      }
+                      final maxPanX = _viewportSize.width * 0.45;
+                      final maxPanY = _viewportSize.height * 0.45;
+                      _pan = Offset(
+                        (_pan.dx + details.focalPointDelta.dx).clamp(
+                          -maxPanX,
+                          maxPanX,
+                        ),
+                        (_pan.dy + details.focalPointDelta.dy).clamp(
+                          -maxPanY,
+                          maxPanY,
+                        ),
+                      );
+                    } else {
+                      _yaw += details.focalPointDelta.dx * 0.01;
+                      _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
+                          .clamp(0.12, 1.18);
+                    }
+                  });
+                },
+
+                onTapUp: _handleTapUp,
+                child: Transform.translate(
+                  offset: shake,
+                  child: CustomPaint(
+                    size: _viewportSize,
+                    painter: _VoxelWorldPainter(
+                      puzzle: widget.puzzle,
+                      placed: widget.placed,
+                      pendingCell: widget.pendingCell,
+                      pendingOre: widget.pendingOre,
+                      placementProgress: widget.placementProgress,
+                      placementStyle: GameSettingsScope.of(context)
+                          .placementStyle,
+                      reducedMotion: GameSettingsScope.of(context)
+                          .reducedMotion,
+                      completed: widget.completed,
+                      explosion: widget.explosion,
+                      pendingBlock: _blocks[widget.pendingOre],
+                      camera: cam,
+                      glbMesh: _glbMesh,
+                      glbTriCells: _glbTriCells,
+                      glbWorldVerts: _glbWorldVerts,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 6,
-              right: 6,
-              child: IconButton.filledTonal(
-                key: const ValueKey('rotation_toggle'),
-                tooltip: _rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
-                onPressed: _toggleRotation,
-                icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: IconButton.filledTonal(
+                  key: const ValueKey('rotation_toggle'),
+                  tooltip: _rotating
+                      ? 'Döndürmeyi durdur'
+                      : 'Döndürmeyi başlat',
+                  onPressed: _toggleRotation,
+                  icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
+  }
+}
+
+class _VoxelBackdropPainter extends CustomPainter {
+  const _VoxelBackdropPainter({required this.camera});
+
+  final _CameraBasis camera;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect fullRect = Offset.zero & size;
+
+    // 1. Dark Studio Radial Backdrop
+    final Paint bgPaint = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(0, -0.15),
+        radius: 0.95,
+        colors: <Color>[Color(0xFF23283A), Color(0xFF10131C)],
+      ).createShader(fullRect);
+    canvas.drawRect(fullRect, bgPaint);
+
+    // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
+    final _ProjectedPoint? shadowCenter = camera.project(
+      const _Vec3(0, -2.02, 0),
+    );
+    if (shadowCenter != null) {
+      final double rx = (camera.focal * 3.15 / shadowCenter.depth).clamp(
+        48.0,
+        size.width * 0.72,
+      );
+      final double ry = rx * 0.26;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: shadowCenter.offset + const Offset(0, 10),
+          width: rx * 2,
+          height: ry * 2,
+        ),
+        Paint()
+          ..color = const Color(0xAA05070C)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoxelBackdropPainter oldDelegate) {
+    return oldDelegate.camera.camPos.x != camera.camPos.x ||
+        oldDelegate.camera.camPos.y != camera.camPos.y ||
+        oldDelegate.camera.camPos.z != camera.camPos.z ||
+        oldDelegate.camera.focal != camera.focal ||
+        oldDelegate.camera.center != camera.center;
   }
 }
 
@@ -528,37 +603,6 @@ class _VoxelWorldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect fullRect = Offset.zero & size;
-
-    // 1. Dark Studio Radial Backdrop
-    final Paint bgPaint = Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(0, -0.15),
-        radius: 0.95,
-        colors: <Color>[Color(0xFF23283A), Color(0xFF10131C)],
-      ).createShader(fullRect);
-    canvas.drawRect(fullRect, bgPaint);
-
-    // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
-    final _ProjectedPoint? shadowCenter = camera.project(
-      const _Vec3(0, -2.02, 0),
-    );
-    if (shadowCenter != null) {
-      final double rx = (camera.focal * 3.15 / shadowCenter.depth).clamp(
-        48.0,
-        size.width * 0.72,
-      );
-      final double ry = rx * 0.26;
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: shadowCenter.offset + const Offset(0, 10),
-          width: rx * 2,
-          height: ry * 2,
-        ),
-        Paint()
-          ..color = const Color(0xAA05070C)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-      );
-    }
 
     final int n = puzzle.size;
     final int d = puzzle.depth;
@@ -650,28 +694,22 @@ class _VoxelWorldPainter extends CustomPainter {
                       ? 0.86
                       : 1),
             );
-        final Path path = Path()
-          ..moveTo(p0.offset.dx, p0.offset.dy)
-          ..lineTo(p1.offset.dx, p1.offset.dy)
-          ..lineTo(p2.offset.dx, p2.offset.dy)
-          ..close();
-
         ops.add(
           _DrawOp(
             paintOrder: mat.trophyPaintOrder(
               (camera.camPos.y - _pedestalTop) * 0.22 + 0.54,
             ),
             depth: (center - camera.camPos).dot(camera.forward),
-            draw: (Canvas c2) {
-              paintTrophySurface(
-                c2,
-                path,
-                shaded,
-                mat.name == 'slate_matte' || mat.name == 'gold_trim'
-                    ? null
-                    : puzzle.materialStyle,
-              );
-            },
+            x0: p0.offset.dx,
+            y0: p0.offset.dy,
+            x1: p1.offset.dx,
+            y1: p1.offset.dy,
+            x2: p2.offset.dx,
+            y2: p2.offset.dy,
+            color: shaded,
+            style: mat.name == 'slate_matte' || mat.name == 'gold_trim'
+                ? null
+                : puzzle.materialStyle,
           ),
         );
       }
@@ -835,9 +873,46 @@ class _VoxelWorldPainter extends CustomPainter {
       final order = a.paintOrder.compareTo(b.paintOrder);
       return order == 0 ? b.depth.compareTo(a.depth) : order;
     });
-    for (final _DrawOp op in ops) {
-      op.draw(canvas);
+    final Paint batchPaint = Paint()..isAntiAlias = false;
+    final List<Offset> batchPositions = <Offset>[];
+    final List<Color> batchColors = <Color>[];
+
+    void flushBatch() {
+      if (batchPositions.isEmpty) return;
+      final ui.Vertices vertices = ui.Vertices(
+        ui.VertexMode.triangles,
+        batchPositions,
+        colors: batchColors,
+      );
+      canvas.drawVertices(vertices, ui.BlendMode.dst, batchPaint);
+      batchPositions.clear();
+      batchColors.clear();
     }
+
+    for (final _DrawOp op in ops) {
+      if (op.draw == null &&
+          (op.style == null || op.style == MaterialStyle.metal)) {
+        batchPositions.add(Offset(op.x0, op.y0));
+        batchPositions.add(Offset(op.x1, op.y1));
+        batchPositions.add(Offset(op.x2, op.y2));
+        batchColors.add(op.color);
+        batchColors.add(op.color);
+        batchColors.add(op.color);
+      } else {
+        flushBatch();
+        if (op.draw != null) {
+          op.draw!(canvas);
+        } else {
+          final Path path = Path()
+            ..moveTo(op.x0, op.y0)
+            ..lineTo(op.x1, op.y1)
+            ..lineTo(op.x2, op.y2)
+            ..close();
+          paintTrophySurface(canvas, path, op.color, op.style);
+        }
+      }
+    }
+    flushBatch();
 
     // 7. Shockwave & Crimson Vignette on explosion
     if (explosion != null) {
@@ -1114,9 +1189,28 @@ class _RenderQuad {
 }
 
 class _DrawOp {
-  const _DrawOp({required this.depth, required this.draw, this.paintOrder = 2});
+  const _DrawOp({
+    required this.depth,
+    this.draw,
+    this.paintOrder = 2,
+    this.x0 = 0,
+    this.y0 = 0,
+    this.x1 = 0,
+    this.y1 = 0,
+    this.x2 = 0,
+    this.y2 = 0,
+    this.color = const Color(0x00000000),
+    this.style,
+  });
   final int paintOrder;
-
   final double depth;
-  final void Function(Canvas canvas) draw;
+  final void Function(Canvas canvas)? draw;
+  final double x0;
+  final double y0;
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final Color color;
+  final MaterialStyle? style;
 }

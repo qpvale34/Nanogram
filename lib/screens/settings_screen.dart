@@ -270,7 +270,6 @@ class _ColorsSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = GameSettingsScope.of(context);
     final controller = GameSettingsScope.controllerOf(context);
-    final accent = settings.accent.color;
 
     return Scaffold(
       appBar: AppBar(
@@ -280,48 +279,29 @@ class _ColorsSettingsPage extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: <Widget>[
-          _SectionCard(
-            title: 'Vurgu Rengi',
-            accent: accent,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: GameAccent.values.map((option) {
-                    final selected = option == settings.accent;
-                    return ChoiceChip(
-                      label: Text(option.label),
-                      selected: selected,
-                      avatar: CircleAvatar(
-                        backgroundColor: option.color,
-                        radius: 8,
-                      ),
-                      selectedColor: option.color.withValues(alpha: 0.22),
-                      side: BorderSide(
-                        color: selected
-                            ? option.color
-                            : Colors.white.withValues(alpha: 0.12),
-                      ),
-                      labelStyle: TextStyle(
-                        color: selected ? option.color : Colors.white70,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                      onSelected: (_) {
-                        GameFeedback.button(context);
-                        controller.setAccent(option);
-                      },
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
-          ),
+          for (int i = 0; i < GameAccent.values.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            Builder(
+              builder: (context) {
+                final option = GameAccent.values[i];
+                final selected = option == settings.accent;
+                return NeonMenuButton(
+                  label: option.label,
+                  icon: selected
+                      ? Icons.check_circle_rounded
+                      : Icons.palette_rounded,
+                  highlighted: selected,
+                  neonColor: option.color,
+                  onTap: () {
+                    GameFeedback.button(context);
+                    controller.setAccent(option);
+                  },
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -515,42 +495,67 @@ class _VolumeSliderTile extends StatelessWidget {
 
 class _PlacementPage extends StatelessWidget {
   const _PlacementPage();
+
+  static const List<String> _labels = <String>[
+    'Yukarıdan düşme',
+    'Yerinde büyüme',
+    'Spiral dönüş',
+  ];
+
+  static const List<IconData> _icons = <IconData>[
+    Icons.vertical_align_bottom,
+    Icons.zoom_out_map,
+    Icons.cyclone,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final settings = GameSettingsScope.of(context);
+    final accent = settings.accent.color;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Blok Animasyonu')),
+      appBar: AppBar(
+        title: const Text(
+          'Blok Animasyonu',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
       body: ListView(
-        children: [
-          for (final style in PlacementStyle.values)
-            ListTile(
-              title: Text(
-                [
-                  'Yukarıdan düşme',
-                  'Yerinde büyüme',
-                  'Spiral dönüş',
-                ][style.index],
-              ),
-              leading: Icon(
-                [
-                  Icons.vertical_align_bottom,
-                  Icons.zoom_out_map,
-                  Icons.cyclone,
-                ][style.index],
-              ),
-              trailing: settings.placementStyle == style
-                  ? Icon(Icons.check_circle, color: settings.accent.color)
-                  : null,
-              onTap: () {
-                GameFeedback.button(context);
-                GameSettingsScope.controllerOf(context)
-                    .setPlacementStyle(style);
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: <Widget>[
+          for (int i = 0; i < PlacementStyle.values.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            Builder(
+              builder: (context) {
+                final style = PlacementStyle.values[i];
+                final selected = settings.placementStyle == style;
+                return NeonMenuButton(
+                  label: _labels[style.index],
+                  icon: selected
+                      ? Icons.check_circle_rounded
+                      : _icons[style.index],
+                  highlighted: selected,
+                  neonColor: accent,
+                  onTap: () {
+                    GameFeedback.button(context);
+                    GameSettingsScope.controllerOf(context)
+                        .setPlacementStyle(style);
+                  },
+                );
               },
             ),
-          if (settings.reducedMotion)
-            const ListTile(
-              title: Text('Hareket azaltma açıkken animasyonlar sınırlıdır.'),
+          ],
+          if (settings.reducedMotion) ...[
+            const SizedBox(height: 16),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                'Hareket azaltma açıkken animasyonlar sınırlıdır.',
+                style: TextStyle(color: Colors.white60, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
             ),
+          ],
         ],
       ),
     );
