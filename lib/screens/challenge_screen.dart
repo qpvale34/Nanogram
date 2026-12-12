@@ -576,8 +576,10 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: _accentColor.withValues(alpha: 0.45)),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 'Tur $_memoryRound • Dizi: ${_memorySequence.length}',
