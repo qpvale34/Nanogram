@@ -82,8 +82,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       final key = 'best_score_$id';
       final previous = prefs.getInt(key) ?? 0;
       final best = score > previous ? score : previous;
-      if (mounted && _activePuzzle.id == id && _puzzleCompleted)
+      if (mounted && _activePuzzle.id == id && _puzzleCompleted) {
         setState(() => _best = best);
+      }
       if (best > previous) await prefs.setInt(key, best);
     } on MissingPluginException {
       return;
