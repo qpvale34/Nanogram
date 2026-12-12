@@ -13,6 +13,8 @@ enum GameAccent {
   final Color color;
 }
 
+enum PlacementStyle { drop, grow, spiral }
+
 @immutable
 class GameSettings {
   const GameSettings({
@@ -22,6 +24,7 @@ class GameSettings {
     this.menuHapticsEnabled = true,
     this.hapticsEnabled = true,
     this.reducedMotion = false,
+    this.placementStyle = PlacementStyle.drop,
     this.accent = GameAccent.gold,
   });
 
@@ -31,6 +34,7 @@ class GameSettings {
   final bool menuHapticsEnabled;
   final bool hapticsEnabled;
   final bool reducedMotion;
+  final PlacementStyle placementStyle;
   final GameAccent accent;
 
   GameSettings copyWith({
@@ -40,6 +44,7 @@ class GameSettings {
     bool? menuHapticsEnabled,
     bool? hapticsEnabled,
     bool? reducedMotion,
+    PlacementStyle? placementStyle,
     GameAccent? accent,
   }) {
     return GameSettings(
@@ -49,6 +54,7 @@ class GameSettings {
       menuHapticsEnabled: menuHapticsEnabled ?? this.menuHapticsEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       reducedMotion: reducedMotion ?? this.reducedMotion,
+      placementStyle: placementStyle ?? this.placementStyle,
       accent: accent ?? this.accent,
     );
   }
@@ -63,6 +69,7 @@ class GameSettings {
         other.menuHapticsEnabled == menuHapticsEnabled &&
         other.hapticsEnabled == hapticsEnabled &&
         other.reducedMotion == reducedMotion &&
+        other.placementStyle == placementStyle &&
         other.accent == accent;
   }
 
@@ -74,6 +81,7 @@ class GameSettings {
     menuHapticsEnabled,
     hapticsEnabled,
     reducedMotion,
+    placementStyle,
     accent,
   );
 }
@@ -111,6 +119,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
         menuHapticsEnabled: menuHaptics,
         hapticsEnabled: haptics,
         reducedMotion: reducedMotion,
+        placementStyle: PlacementStyle.values
+            .where((s) => s.name == prefs.getString('placement_style'))
+            .firstOrNull,
         accent: accent,
       );
     } catch (_) {
@@ -127,6 +138,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       await prefs.setBool(_kMenuHapticsKey, value.menuHapticsEnabled);
       await prefs.setBool(_kHapticsKey, value.hapticsEnabled);
       await prefs.setBool(_kReducedMotionKey, value.reducedMotion);
+      await prefs.setString('placement_style', value.placementStyle.name);
       await prefs.setString(_kAccentKey, value.accent.name);
     } catch (_) {
       // Ignore storage errors in restricted/test environments.
@@ -163,6 +175,11 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   void setHapticsEnabled(bool enabled) {
     if (enabled == value.hapticsEnabled) return;
     value = value.copyWith(hapticsEnabled: enabled);
+    _save();
+  }
+
+  void setPlacementStyle(PlacementStyle style) {
+    value = value.copyWith(placementStyle: style);
     _save();
   }
 

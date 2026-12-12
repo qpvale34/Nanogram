@@ -136,6 +136,7 @@ class MainActivity : FlutterActivity() {
                 "game2" -> R.raw.ambience_stage2
                 "game3" -> R.raw.ambience_stage3
                 "game4" -> R.raw.ambience_stage4
+                "game5" -> R.raw.ambience_stage5
                 else -> R.raw.ambience
             }
             val player = ambiencePlayer ?: MediaPlayer.create(this, resId)?.apply {

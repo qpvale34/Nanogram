@@ -69,23 +69,23 @@ extension OreTypeMeta on OreType {
   Color get baseColor {
     switch (this) {
       case OreType.ruby:
-        return const Color(0xFFE11D48);
+        return const Color(0xFFEF4444);
       case OreType.gold:
-        return const Color(0xFFF59E0B);
+        return const Color(0xFFFACC15);
       case OreType.emerald:
-        return const Color(0xFF10B981);
+        return const Color(0xFF84CC16);
       case OreType.sapphire:
-        return const Color(0xFF326ACE);
+        return const Color(0xFF2563EB);
       case OreType.obsidian:
-        return const Color(0xFF4C1D95);
+        return const Color(0xFF18181B);
       case OreType.amethyst:
-        return const Color(0xFFA855F7);
+        return const Color(0xFF8B5CF6);
       case OreType.amber:
         return const Color(0xFFF97316);
       case OreType.turquoise:
         return const Color(0xFF06B6D4);
       case OreType.pearl:
-        return const Color(0xFFE2E8F0);
+        return const Color(0xFFF8FAFC);
       case OreType.rose:
         return const Color(0xFFEC4899);
     }
@@ -94,23 +94,23 @@ extension OreTypeMeta on OreType {
   Color get topColor {
     switch (this) {
       case OreType.ruby:
-        return const Color(0xFFFB7185);
+        return const Color(0xFFF87171);
       case OreType.gold:
-        return const Color(0xFFFCD34D);
+        return const Color(0xFFFEF08A);
       case OreType.emerald:
-        return const Color(0xFF34D399);
+        return const Color(0xFFBEF264);
       case OreType.sapphire:
-        return const Color(0xFF82B2FF);
+        return const Color(0xFF60A5FA);
       case OreType.obsidian:
-        return const Color(0xFF7C3AED);
+        return const Color(0xFF3F3F46);
       case OreType.amethyst:
-        return const Color(0xFFC084FC);
+        return const Color(0xFFA78BFA);
       case OreType.amber:
         return const Color(0xFFFB923C);
       case OreType.turquoise:
-        return const Color(0xFF22D3EE);
+        return const Color(0xFF67E8F9);
       case OreType.pearl:
-        return const Color(0xFFF8FAFC);
+        return const Color(0xFFFFFFFF);
       case OreType.rose:
         return const Color(0xFFF472B6);
     }
@@ -119,23 +119,23 @@ extension OreTypeMeta on OreType {
   Color get sideColor {
     switch (this) {
       case OreType.ruby:
-        return const Color(0xFF9F1239);
+        return const Color(0xFFB91C1C);
       case OreType.gold:
-        return const Color(0xFFB45309);
+        return const Color(0xFFCA8A04);
       case OreType.emerald:
-        return const Color(0xFF047857);
+        return const Color(0xFF4D7C0F);
       case OreType.sapphire:
-        return const Color(0xFF234CA2);
+        return const Color(0xFF1D4ED8);
       case OreType.obsidian:
-        return const Color(0xFF2E1065);
+        return const Color(0xFF09090B);
       case OreType.amethyst:
-        return const Color(0xFF7E22CE);
+        return const Color(0xFF6D28D9);
       case OreType.amber:
         return const Color(0xFFC2410C);
       case OreType.turquoise:
         return const Color(0xFF0E7490);
       case OreType.pearl:
-        return const Color(0xFF94A3B8);
+        return const Color(0xFFCBD5E1);
       case OreType.rose:
         return const Color(0xFFBE185D);
     }
@@ -144,15 +144,15 @@ extension OreTypeMeta on OreType {
   Color get darkColor {
     switch (this) {
       case OreType.ruby:
-        return const Color(0xFF4C0519);
+        return const Color(0xFF7F1D1D);
       case OreType.gold:
-        return const Color(0xFF78350F);
+        return const Color(0xFF713F12);
       case OreType.emerald:
-        return const Color(0xFF064E3B);
+        return const Color(0xFF365314);
       case OreType.sapphire:
-        return const Color(0xFF172D61);
+        return const Color(0xFF1E3A8A);
       case OreType.obsidian:
-        return const Color(0xFF1A0B3B);
+        return const Color(0xFF000000);
       case OreType.amethyst:
         return const Color(0xFF4C1D95);
       case OreType.amber:
@@ -1859,6 +1859,752 @@ const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
           null,
           null,
           null,
+        ],
+      ],
+    ],
+  ),
+
+  // ── STAGE 5: 13×13×1 (10 Cevher) ───────────────────────────────────────────
+  NonogramPuzzle(
+    id: 'dragon',
+    title: 'Ejderha',
+    subtitle: '13×13×1 • 10 Cevher • Metal',
+    gemLabel: 'Ejderha',
+    accentColor: Color(0xFF84CC16),
+    glbAssetPath: 'assets/models/dragon_trophy.glb',
+    pngAssetPath: 'assets/images/trophy_preview.png',
+    stage: 5,
+    level: 1,
+    materialStyle: MaterialStyle.metal,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Pençeler & Kuyruk Ucu)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.gold,
+          null,
+          OreType.obsidian,
+          OreType.gold,
+          null,
+          null,
+          OreType.obsidian,
+          OreType.gold,
+          null,
+          null,
+          OreType.ruby,
+          OreType.amber,
+        ],
+      ],
+      // y = 1 (Bacaklar & Kuyruk)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.turquoise,
+          null,
+          null,
+          OreType.emerald,
+          OreType.turquoise,
+          null,
+          null,
+          OreType.emerald,
+          OreType.emerald,
+          null,
+        ],
+      ],
+      // y = 2 (Alt Gövde)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.emerald,
+          OreType.gold,
+          OreType.amber,
+          OreType.amber,
+          OreType.gold,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.turquoise,
+          null,
+          null,
+        ],
+      ],
+      // y = 3 (Gövde)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.gold,
+          OreType.amber,
+          OreType.gold,
+          OreType.emerald,
+          OreType.sapphire,
+          OreType.turquoise,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 4 (Göğüs & Sırt)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.gold,
+          OreType.emerald,
+          OreType.sapphire,
+          OreType.amethyst,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 5 (Boyun & Kanat Tabanı)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.turquoise,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.ruby,
+          OreType.amber,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 6 (Ateş & Kanat)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.amber,
+          OreType.gold,
+          OreType.emerald,
+          OreType.turquoise,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.ruby,
+          OreType.amber,
+          OreType.gold,
+          OreType.ruby,
+          null,
+          null,
+        ],
+      ],
+      // y = 7 (Kafa Alt & Kanat)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.amber,
+          OreType.gold,
+          OreType.pearl,
+          OreType.emerald,
+          OreType.emerald,
+          null,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.ruby,
+          OreType.amber,
+          OreType.gold,
+          OreType.ruby,
+          null,
+        ],
+      ],
+      // y = 8 (Kafa & Kanat Ortası)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.obsidian,
+          OreType.emerald,
+          null,
+          OreType.sapphire,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.ruby,
+          OreType.amber,
+          OreType.gold,
+          null,
+        ],
+      ],
+      // y = 9 (Göz & Kanat Üstü)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.emerald,
+          OreType.pearl,
+          OreType.emerald,
+          OreType.turquoise,
+          null,
+          OreType.sapphire,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.ruby,
+          null,
+          null,
+        ],
+      ],
+      // y = 10 (Boynuzlar & Kanat Ucu)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.gold,
+          OreType.obsidian,
+          OreType.gold,
+          null,
+          null,
+          null,
+          OreType.sapphire,
+          OreType.amethyst,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 11 (Boynuz Ucu)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.amber,
+          OreType.gold,
+          OreType.pearl,
+          null,
+          null,
+          null,
+          OreType.obsidian,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 12 (Tepe)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          null,
+          OreType.pearl,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'locomotive',
+    title: 'Lokomotif',
+    subtitle: '13×13×1 • 10 Cevher • Metal',
+    gemLabel: 'Lokomotif',
+    accentColor: Color(0xFFEF4444),
+    glbAssetPath: 'assets/models/locomotive_trophy.glb',
+    pngAssetPath: 'assets/images/trophy_preview.png',
+    stage: 5,
+    level: 2,
+    materialStyle: MaterialStyle.metal,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Raylar)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 1 (Tekerlekler)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.obsidian,
+          null,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.obsidian,
+          null,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.obsidian,
+          null,
+        ],
+      ],
+      // y = 2 (Şasi & Tekerlek Üstü)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.ruby,
+          OreType.gold,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.ruby,
+          OreType.gold,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.ruby,
+          OreType.gold,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.amber,
+        ],
+      ],
+      // y = 3 (Alt Gövde & Mahmuz)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.amber,
+          OreType.ruby,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.emerald,
+          OreType.ruby,
+        ],
+      ],
+      // y = 4 (Kazan & Kabin)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.gold,
+          OreType.ruby,
+          OreType.turquoise,
+          OreType.sapphire,
+          OreType.turquoise,
+          OreType.sapphire,
+          OreType.turquoise,
+          OreType.emerald,
+          OreType.gold,
+          OreType.gold,
+          OreType.emerald,
+          OreType.ruby,
+        ],
+      ],
+      // y = 5 (Kazan Ortası & Kabin)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.pearl,
+          OreType.ruby,
+          OreType.sapphire,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.emerald,
+          null,
+        ],
+      ],
+      // y = 6 (Kazan Üstü & Pencere)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.ruby,
+          OreType.emerald,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.emerald,
+          null,
+        ],
+      ],
+      // y = 7 (Baca Tabanı & Kabin Çatısı)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.obsidian,
+          OreType.obsidian,
+          null,
+          OreType.gold,
+          OreType.amber,
+          null,
+          OreType.rose,
+          OreType.rose,
+          OreType.rose,
+          OreType.rose,
+          OreType.rose,
+        ],
+      ],
+      // y = 8 (Baca)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.obsidian,
+          OreType.amber,
+          null,
+          null,
+          null,
+          null,
+          null,
+          OreType.amethyst,
+          OreType.amethyst,
+          null,
+          null,
+        ],
+      ],
+      // y = 9 (Baca Ağzı)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.gold,
+          OreType.obsidian,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 10 (Duman Alt)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.turquoise,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 11 (Duman Orta)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.turquoise,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+      // y = 12 (Duman Üst)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          null,
+          null,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.pearl,
+          null,
+          null,
+          null,
+          null,
+          null,
+        ],
+      ],
+    ],
+  ),
+  NonogramPuzzle(
+    id: 'owl',
+    title: 'Baykuş',
+    subtitle: '13×13×1 • 10 Cevher • Metal',
+    gemLabel: 'Baykuş',
+    accentColor: Color(0xFF8B5CF6),
+    glbAssetPath: 'assets/models/owl_trophy.glb',
+    pngAssetPath: 'assets/images/trophy_preview.png',
+    stage: 5,
+    level: 3,
+    materialStyle: MaterialStyle.metal,
+    layers: <List<List<OreType?>>>[
+      // y = 0 (Pençeler & Dal)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.amber,
+          OreType.amber,
+          OreType.gold,
+          OreType.gold,
+          OreType.amber,
+          OreType.amber,
+          OreType.amber,
+          OreType.amber,
+          OreType.amber,
+          OreType.gold,
+          OreType.gold,
+          OreType.amber,
+          OreType.amber,
+        ],
+      ],
+      // y = 1 (Kuyruk & Alt Gövde)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          null,
+          OreType.obsidian,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.turquoise,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.sapphire,
+          OreType.amethyst,
+          OreType.obsidian,
+          null,
+          null,
+        ],
+      ],
+      // y = 2 (Alt Gövde & Kanat Uçları)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.pearl,
+          OreType.gold,
+          OreType.rose,
+          OreType.gold,
+          OreType.pearl,
+          OreType.emerald,
+          OreType.sapphire,
+          OreType.obsidian,
+          null,
+        ],
+      ],
+      // y = 3 (Gövde & Kanatlar)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.turquoise,
+          OreType.pearl,
+          OreType.amber,
+          OreType.ruby,
+          OreType.amber,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.sapphire,
+          OreType.amethyst,
+          null,
+        ],
+      ],
+      // y = 4 (Orta Gövde)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.amethyst,
+          OreType.emerald,
+          OreType.turquoise,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.gold,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.emerald,
+          OreType.amethyst,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 5 (Göğüs & Kanatlar)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.ruby,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.rose,
+          OreType.pearl,
+          OreType.amber,
+          OreType.pearl,
+          OreType.rose,
+          OreType.emerald,
+          OreType.sapphire,
+          OreType.ruby,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 6 (Üst Göğüs)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.ruby,
+          OreType.amethyst,
+          OreType.turquoise,
+          OreType.gold,
+          OreType.pearl,
+          OreType.ruby,
+          OreType.pearl,
+          OreType.gold,
+          OreType.turquoise,
+          OreType.amethyst,
+          OreType.ruby,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 7 (Gaga Altı & Yanaklar)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.amethyst,
+          OreType.rose,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.amber,
+          OreType.gold,
+          OreType.amber,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.rose,
+          OreType.amethyst,
+          null,
+        ],
+      ],
+      // y = 8 (Gözler & Gaga)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.gold,
+          OreType.pearl,
+          OreType.pearl,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.obsidian,
+          null,
+        ],
+      ],
+      // y = 9 (Göz Çevresi)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.obsidian,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.pearl,
+          OreType.amethyst,
+          OreType.amber,
+          OreType.amethyst,
+          OreType.pearl,
+          OreType.turquoise,
+          OreType.pearl,
+          OreType.obsidian,
+          null,
+        ],
+      ],
+      // y = 10 (Kaşlar)
+      <List<OreType?>>[
+        <OreType?>[
+          null,
+          OreType.ruby,
+          OreType.amber,
+          OreType.gold,
+          OreType.emerald,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.emerald,
+          OreType.gold,
+          OreType.amber,
+          OreType.ruby,
+          null,
+        ],
+      ],
+      // y = 11 (Kulak Tutamları)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.obsidian,
+          OreType.ruby,
+          OreType.rose,
+          null,
+          OreType.amethyst,
+          OreType.sapphire,
+          OreType.obsidian,
+          OreType.sapphire,
+          OreType.amethyst,
+          null,
+          OreType.rose,
+          OreType.ruby,
+          OreType.obsidian,
+        ],
+      ],
+      // y = 12 (Kulak Uçları)
+      <List<OreType?>>[
+        <OreType?>[
+          OreType.gold,
+          OreType.obsidian,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          OreType.obsidian,
+          OreType.gold,
         ],
       ],
     ],

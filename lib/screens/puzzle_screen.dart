@@ -21,10 +21,12 @@ class PuzzleScreen extends StatefulWidget {
     this.puzzles,
     this.solvedIds,
     this.onPuzzleSolved,
+    this.playerName = 'OYU',
     this.active = true,
     this.onTempo,
   });
 
+  final String playerName;
   final bool active;
   final void Function(int stage, double speed)? onTempo;
   final NonogramPuzzle? puzzle;
@@ -77,9 +79,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   Future<void> _record(String id, int score) async {
+    final key = 'record:${widget.playerName}:$id';
     try {
       final prefs = await SharedPreferences.getInstance();
-      final key = 'best_score_$id';
+
       final previous = prefs.getInt(key) ?? 0;
       final best = score > previous ? score : previous;
       if (mounted && _activePuzzle.id == id && _puzzleCompleted) {

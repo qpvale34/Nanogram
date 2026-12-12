@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -12,10 +14,10 @@ import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
   test('5x5x1 sculpture integrity, UTF-8 metadata, and clues', () {
-    expect(kBuiltInPuzzles.length, 12);
+    expect(kBuiltInPuzzles.length, 15);
     for (final NonogramPuzzle p in kBuiltInPuzzles) {
       expect(p.height, p.size);
-      expect(p.size, isIn([5, 7, 9, 11]));
+      expect(p.size, isIn([5, 7, 9, 11, 13]));
       expect(p.depth, 1);
       expect(p.subtitle, contains('${p.size}×${p.height}×1'));
       expect(p.subtitle.contains('\uFFFD'), isFalse);
@@ -59,11 +61,20 @@ void main() {
   });
 
   Future<void> start(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const Nanogram3DApp());
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('play_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final letter in ['A', 'D', 'A']) {
+      await tester.tap(find.byKey(ValueKey('letter_$letter')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const ValueKey('player_submit')));
+    await tester.pumpAndSettle();
     await tester.pump();
   }
 
@@ -80,7 +91,7 @@ void main() {
     'Long press previews the selected trophy and preserves progress',
     (tester) async {
       await start(tester);
-      expect(find.text('Nanogram 3D'), findsOneWidget);
+      expect(find.text('Nanogram 3D · ADA'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Onayla'), findsNothing);
       expect(find.byKey(const ValueKey('wb_slot_0')), findsNothing);
@@ -100,6 +111,13 @@ void main() {
         final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
         expect(viewer.assetPath, puzzle.glbAssetPath);
         expect(viewer.autoRotate, isTrue);
+        final second = await tester.startGesture(const Offset(180, 300));
+        await tester.pump();
+        await second.moveBy(const Offset(45, 20));
+        await tester.pump();
+        await second.up();
+        await tester.pump();
+        expect(find.byType(Glb3DViewer), findsOneWidget);
         await gesture.up();
         await tester.pumpAndSettle();
         expect(find.byType(Glb3DViewer), findsNothing);

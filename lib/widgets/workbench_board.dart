@@ -43,19 +43,17 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
     _previewPointer = event.pointer;
     final assetPath = widget.puzzle.glbAssetPath;
     _previewOverlay = OverlayEntry(
-      builder: (context) => AbsorbPointer(
-        child: Material(
-          color: Colors.black54,
-          child: Center(
-            child: SizedBox(
-              width: MediaQuery.sizeOf(context).shortestSide,
-              height: MediaQuery.sizeOf(context).shortestSide,
-              child: Glb3DViewer(
-                key: ValueKey(assetPath),
-                assetPath: assetPath,
-                autoRotate: true,
-                initialZoom: 1.55,
-              ),
+      builder: (context) => Material(
+        color: Colors.black54,
+        child: Center(
+          child: SizedBox(
+            width: MediaQuery.sizeOf(context).shortestSide,
+            height: MediaQuery.sizeOf(context).shortestSide,
+            child: Glb3DViewer(
+              key: ValueKey(assetPath),
+              assetPath: assetPath,
+              autoRotate: true,
+              initialZoom: 1.55,
             ),
           ),
         ),

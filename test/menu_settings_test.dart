@@ -35,6 +35,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('play_button')));
       await tester.pumpAndSettle();
+      for (final letter in ['A', 'D', 'A']) {
+        await tester.tap(find.byKey(ValueKey('letter_$letter')));
+        await tester.pump();
+      }
+      await tester.tap(find.byKey(const ValueKey('player_submit')));
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
       expect(updates.last['effects'], 0.25);
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'game');
@@ -61,6 +68,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('player_submit')));
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);
       final preferences = await SharedPreferences.getInstance();

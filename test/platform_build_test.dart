@@ -46,7 +46,7 @@ void main() {
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 760));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final key = 'best_score_${puzzle.id}';
+      final key = 'record:OYU:${puzzle.id}';
       SharedPreferences.setMockInitialValues(
         puzzle.id == 'heart' ? {key: 9999} : {},
       );

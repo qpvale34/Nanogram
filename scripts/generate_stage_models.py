@@ -27,6 +27,9 @@ TARGET_IDS = [
     "robot",
     "castle",
     "phoenix",
+    "owl",
+    "locomotive",
+    "dragon",
 ]
 
 ORE_TO_MAT_NAME = {
@@ -107,19 +110,39 @@ def load_reference_materials() -> dict[str, PBRMaterial]:
         )
 
     return {
-        "ruby_gloss": clone_mat(heart_s.geometry["heart"].visual.material, "ruby_gloss"),
-        "crown_gold": clone_mat(crown_s.geometry["crown_body"].visual.material, "crown_gold"),
-        "emerald_gloss": clone_mat(crystal_s.geometry["crystal"].visual.material, "emerald_gloss"),
-        "sapphire_gem": clone_mat(crown_s.geometry["crown_gems_side"].visual.material, "sapphire_gem"),
+        "ruby_gloss": PBRMaterial(
+            name="ruby_gloss",
+            baseColorFactor=np.array([0xEF, 0x44, 0x44, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "crown_gold": PBRMaterial(
+            name="crown_gold",
+            baseColorFactor=np.array([0xFA, 0xCC, 0x15, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "emerald_gloss": PBRMaterial(
+            name="emerald_gloss",
+            baseColorFactor=np.array([0x84, 0xCC, 0x16, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "sapphire_gem": PBRMaterial(
+            name="sapphire_gem",
+            baseColorFactor=np.array([0x25, 0x63, 0xEB, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
         "obsidian": PBRMaterial(
             name="obsidian",
-            baseColorFactor=np.array([0x4C, 0x1D, 0x95, 0xFF], dtype=np.uint8),
+            baseColorFactor=np.array([0x18, 0x18, 0x1B, 0xFF], dtype=np.uint8),
             metallicFactor=0.92,
             roughnessFactor=0.22,
         ),
         "amethyst_metal": PBRMaterial(
             name="amethyst_metal",
-            baseColorFactor=np.array([0xA8, 0x55, 0xF7, 0xFF], dtype=np.uint8),
+            baseColorFactor=np.array([0x8B, 0x5C, 0xF6, 0xFF], dtype=np.uint8),
             metallicFactor=0.92,
             roughnessFactor=0.22,
         ),
@@ -137,7 +160,7 @@ def load_reference_materials() -> dict[str, PBRMaterial]:
         ),
         "pearl_metal": PBRMaterial(
             name="pearl_metal",
-            baseColorFactor=np.array([0xE2, 0xE8, 0xF0, 0xFF], dtype=np.uint8),
+            baseColorFactor=np.array([0xF8, 0xFA, 0xFC, 0xFF], dtype=np.uint8),
             metallicFactor=0.92,
             roughnessFactor=0.22,
         ),

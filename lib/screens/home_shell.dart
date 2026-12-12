@@ -1,3 +1,5 @@
+import 'player_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -18,7 +20,9 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
-  static const _collectionKey = 'completed_trophies';
+  String _name = '';
+  bool _fresh = false;
+  String get _collectionKey => 'completed_trophies:$_name';
   final Set<String> _solvedIds = {};
   bool _inPlay = false;
   bool _started = false;
@@ -36,6 +40,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Future<void> _loadCollection() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _started) return;
+      _name = prefs.getString('last_player') ?? '';
       final ids = prefs.getStringList(_collectionKey) ?? [];
       if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
     } on MissingPluginException {
@@ -46,9 +52,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Future<void> _saveCollection() async {
+    final key = _collectionKey;
+    final ids = _solvedIds.toList();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_collectionKey, _solvedIds.toList());
+      await prefs.setStringList(key, ids);
     } on MissingPluginException {
       return;
     } on PlatformException {
@@ -108,13 +116,42 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
-  void _startNewGame() {
+  Future<void> _enter(bool fresh) async {
+    if (_started && !fresh) {
+      _showGame(true);
+      return;
+    }
+    final name = await askPlayerName(context, previous: _name);
+    if (name == null || !mounted) return;
+    final ids = <String>{};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'completed_trophies:$name';
+      ids.addAll(prefs.getStringList(key) ?? []);
+      if (!prefs.containsKey('last_player')) {
+        ids.addAll(prefs.getStringList('completed_trophies') ?? []);
+        await prefs.setStringList(key, ids.toList());
+        for (final puzzle in kBuiltInPuzzles) {
+          final old = prefs.getInt('best_score_${puzzle.id}') ?? 0;
+          if (old > 0) await prefs.setInt('record:$name:${puzzle.id}', old);
+        }
+      }
+      await prefs.setString('last_player', name);
+    } on MissingPluginException {
+      ids.addAll(_name == name ? _solvedIds : <String>{});
+    } on PlatformException {
+      if (name == _name) ids.addAll(_solvedIds);
+    }
+    if (!mounted) return;
     setState(() {
+      _name = name;
+      _fresh = fresh;
       _runNumber++;
-      _inPlay = true;
-      _started = true;
+      _solvedIds
+        ..clear()
+        ..addAll(ids);
+      _inPlay = _started = true;
     });
-    _syncAudio();
   }
 
   @override
@@ -134,7 +171,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     child: Scaffold(
       appBar: _inPlay
           ? AppBar(
-              title: const Text('Nanogram 3D'),
+              title: FittedBox(child: Text('Nanogram 3D · $_name')),
               actions: [
                 Text('${_solvedIds.length}/${kBuiltInPuzzles.length} kupa'),
                 IconButton(
@@ -157,8 +194,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: MenuScreen(
               solvedIds: _solvedIds,
               hasStartedPlay: _started,
-              onContinue: () => _showGame(true),
-              onNewGame: _startNewGame,
+              onContinue: () => _enter(false),
+              onNewGame: () => _enter(true),
             ),
           ),
           if (_started)
@@ -168,7 +205,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 key: ValueKey(_runNumber),
                 active: _inPlay && !_appPaused,
                 onTempo: _onTempo,
-                initialPuzzleIndex: _runNumber > 0 ? 0 : null,
+                playerName: _name,
+                initialPuzzleIndex: _fresh ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,
                 onPuzzleSolved: _onPuzzleSolved,

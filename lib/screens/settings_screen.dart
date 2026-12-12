@@ -1,3 +1,5 @@
+import 'player_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -76,6 +78,22 @@ class SettingsScreen extends StatelessWidget {
             neonColor: accent,
             onTap: () =>
                 _openSubpage(context, const _InteractionSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'En Yüksek 10 Puan',
+            icon: Icons.leaderboard_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const LeaderboardScreen()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'Blok Animasyonu',
+            icon: Icons.animation,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _PlacementPage()),
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
@@ -489,6 +507,50 @@ class _VolumeSliderTile extends StatelessWidget {
             inactiveColor: Colors.white12,
             onChanged: onChanged,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlacementPage extends StatelessWidget {
+  const _PlacementPage();
+  @override
+  Widget build(BuildContext context) {
+    final settings = GameSettingsScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Blok Animasyonu')),
+      body: ListView(
+        children: [
+          for (final style in PlacementStyle.values)
+            ListTile(
+              title: Text(
+                [
+                  'Yukarıdan düşme',
+                  'Yerinde büyüme',
+                  'Spiral dönüş',
+                ][style.index],
+              ),
+              leading: Icon(
+                [
+                  Icons.vertical_align_bottom,
+                  Icons.zoom_out_map,
+                  Icons.cyclone,
+                ][style.index],
+              ),
+              trailing: settings.placementStyle == style
+                  ? Icon(Icons.check_circle, color: settings.accent.color)
+                  : null,
+              onTap: () {
+                GameFeedback.button(context);
+                GameSettingsScope.controllerOf(context)
+                    .setPlacementStyle(style);
+              },
+            ),
+          if (settings.reducedMotion)
+            const ListTile(
+              title: Text('Hareket azaltma açıkken animasyonlar sınırlıdır.'),
+            ),
         ],
       ),
     );

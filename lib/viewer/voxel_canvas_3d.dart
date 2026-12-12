@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../settings/game_settings.dart';
 import 'glb_3d_viewer.dart';
 
 class DebrisParticle {
@@ -147,12 +148,15 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   static const double _pedestalTop = 0.44;
   static const double _heroYaw = 0.18;
   static const double _heroPitch = 0.25;
-  static const double _heroZoom = 1.0;
+  static const double _minZoom = 0.72;
+  static const double _maxZoom = 1.65;
+  static const double _heroZoom = _maxZoom;
 
   double _yaw = _heroYaw;
   double _pitch = _heroPitch;
   double _zoom = _heroZoom;
   double _baseZoom = _heroZoom;
+  Offset _pan = Offset.zero;
 
   bool _rotating = false;
   Map<OreType, GlbMeshData> _blocks = {};
@@ -184,6 +188,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       _yaw = _heroYaw;
       _pitch = _heroPitch;
       _zoom = _heroZoom;
+      _pan = Offset.zero;
       _loadGlbMesh();
     }
   }
@@ -263,6 +268,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       _yaw = _heroYaw;
       _pitch = _heroPitch;
       _zoom = _heroZoom;
+      _pan = Offset.zero;
     });
   }
 
@@ -334,7 +340,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       right: right,
       up: up,
       focal: focal * _zoom,
-      center: Offset(width * 0.5, height * 0.5),
+      center: Offset(width * 0.5 + _pan.dx, height * 0.5 + _pan.dy),
     );
   }
 
@@ -413,8 +419,25 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
               },
               onScaleUpdate: (ScaleUpdateDetails details) {
                 setState(() {
-                  if (details.pointerCount >= 2 && details.scale != 1.0) {
-                    _zoom = (_baseZoom * details.scale).clamp(0.72, 1.65);
+                  if (details.pointerCount >= 2) {
+                    if (details.scale != 1.0) {
+                      _zoom = (_baseZoom * details.scale).clamp(
+                        _minZoom,
+                        _maxZoom,
+                      );
+                    }
+                    final maxPanX = _viewportSize.width * 0.45;
+                    final maxPanY = _viewportSize.height * 0.45;
+                    _pan = Offset(
+                      (_pan.dx + details.focalPointDelta.dx).clamp(
+                        -maxPanX,
+                        maxPanX,
+                      ),
+                      (_pan.dy + details.focalPointDelta.dy).clamp(
+                        -maxPanY,
+                        maxPanY,
+                      ),
+                    );
                   } else {
                     _yaw += details.focalPointDelta.dx * 0.01;
                     _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
@@ -434,6 +457,9 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                     pendingCell: widget.pendingCell,
                     pendingOre: widget.pendingOre,
                     placementProgress: widget.placementProgress,
+                    placementStyle: GameSettingsScope.of(context)
+                        .placementStyle,
+                    reducedMotion: GameSettingsScope.of(context).reducedMotion,
                     completed: widget.completed,
                     explosion: widget.explosion,
                     pendingBlock: _blocks[widget.pendingOre],
@@ -469,6 +495,8 @@ class _VoxelWorldPainter extends CustomPainter {
     required this.pendingCell,
     required this.pendingOre,
     required this.placementProgress,
+    required this.placementStyle,
+    required this.reducedMotion,
     required this.completed,
     required this.explosion,
     this.pendingBlock,
@@ -483,6 +511,8 @@ class _VoxelWorldPainter extends CustomPainter {
   final (int, int)? pendingCell;
   final OreType? pendingOre;
   final double placementProgress;
+  final PlacementStyle placementStyle;
+  final bool reducedMotion;
   final bool completed;
   final VoxelExplosionState? explosion;
   final GlbMeshData? pendingBlock;
@@ -534,8 +564,32 @@ class _VoxelWorldPainter extends CustomPainter {
     final int d = puzzle.depth;
     final double halfSpan = (n - 1) / 2.0;
     final double halfDepthSpan = (d - 1) / 2.0;
-    // 5. Collect depth-sorted atomic draw ops for GLB triangles, cubes, empty active pads, and debris
-    final drop = 0.65 * (1 - Curves.easeOutCubic.transform(placementProgress));
+    final double t = reducedMotion
+        ? 1.0
+        : Curves.easeOutCubic.transform(placementProgress);
+    final double dropY;
+    final double scaleFactor;
+    final double spiralX;
+    final double spiralZ;
+    switch (placementStyle) {
+      case PlacementStyle.drop:
+        dropY = 0.65 * (1 - t);
+        scaleFactor = 1.0;
+        spiralX = 0.0;
+        spiralZ = 0.0;
+      case PlacementStyle.grow:
+        dropY = 0.0;
+        scaleFactor = t;
+        spiralX = 0.0;
+        spiralZ = 0.0;
+      case PlacementStyle.spiral:
+        final angle = (1 - t) * math.pi * 2.0;
+        final radius = 0.45 * (1 - t);
+        spiralX = math.cos(angle) * radius;
+        spiralZ = math.sin(angle) * radius;
+        dropY = 0.45 * (1 - t);
+        scaleFactor = 0.25 + 0.75 * t;
+    }
     final List<_DrawOp> ops = <_DrawOp>[];
     final bool hasGlb =
         glbMesh != null && glbTriCells != null && glbWorldVerts != null;
@@ -551,15 +605,16 @@ class _VoxelWorldPainter extends CustomPainter {
         double dx,
         double dropOffset,
         double scale,
-        double alpha,
-      ) {
+        double alpha, {
+        double dz = 0.0,
+      }) {
         final int i0 = tri.i0 * 3;
         final int i1 = tri.i1 * 3;
         final int i2 = tri.i2 * 3;
         _Vec3 vertex(int i) => _Vec3(
           vertices[i] * scale + dx,
           vertices[i + 1] * scale + dropOffset,
-          vertices[i + 2] * scale,
+          vertices[i + 2] * scale + dz,
         );
         final v0 = vertex(i0);
         final v1 = vertex(i1);
@@ -629,16 +684,17 @@ class _VoxelWorldPainter extends CustomPainter {
       }
       final pending = pendingCell;
       final block = pendingBlock;
-      if (pending != null && block != null) {
+      if (pending != null && block != null && scaleFactor > 0) {
         for (final face in block.triangles) {
           drawFace(
             face,
             block.materials[face.materialIndex],
             block.vertices,
-            pending.$2 - halfSpan,
-            _pedestalTop + pending.$1 + 0.5 + drop,
-            0.1 * math.sqrt(3) / 0.22,
+            pending.$2 - halfSpan + spiralX,
+            _pedestalTop + pending.$1 + 0.5 + dropY,
+            (0.1 * math.sqrt(3) / 0.22) * scaleFactor,
             1,
+            dz: spiralZ,
           );
         }
       }
@@ -654,14 +710,15 @@ class _VoxelWorldPainter extends CustomPainter {
         final ore = pending ? pendingOre : placed[y][c];
         if (ore != null) {
           if (!hasGlb || (pending && pendingBlock == null)) {
+            if (pending && scaleFactor <= 0) continue;
             final center = _Vec3(
-              c - halfSpan,
-              _pedestalTop + y + 0.5 + (pending ? drop : 0),
-              0,
+              c - halfSpan + (pending ? spiralX : 0),
+              _pedestalTop + y + 0.5 + (pending ? dropY : 0),
+              pending ? spiralZ : 0,
             );
             final quads = _computeVoxelQuads(
               center: center,
-              halfSize: 0.46,
+              halfSize: 0.46 * (pending ? scaleFactor : 1.0),
               ore: ore,
               alpha: 1,
               shimmerGold: false,

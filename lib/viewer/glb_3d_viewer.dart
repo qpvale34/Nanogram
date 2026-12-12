@@ -806,33 +806,39 @@ class Glb3DViewerState extends State<Glb3DViewer>
       );
     }
 
-    return GestureDetector(
-      onScaleStart: (ScaleStartDetails details) {
-        _baseZoom = _zoom;
-      },
-      onScaleUpdate: (ScaleUpdateDetails details) {
-        setState(() {
-          if (details.pointerCount == 1) {
-            _yaw += details.focalPointDelta.dx * 0.012;
-            _pitch = (_pitch + details.focalPointDelta.dy * 0.012).clamp(
-              -1.25,
-              1.25,
-            );
-          } else {
-            _zoom = (_baseZoom * details.scale).clamp(0.65, 2.2);
+    return Listener(
+      onPointerDown: (_) => _ticker.stop(),
+      child: GestureDetector(
+        onScaleStart: (ScaleStartDetails details) {
+          if (_ticker.isAnimating) {
+            _ticker.stop();
           }
-        });
-      },
-      child: CustomPaint(
-        painter: _GlbPainter(
-          mesh: _mesh!,
-          materialStyle: widget.materialStyle,
-          yaw: _yaw,
-          pitch: _pitch,
-          zoom: _zoom,
-          showWireframe: widget.showWireframe,
+          _baseZoom = _zoom;
+        },
+        onScaleUpdate: (ScaleUpdateDetails details) {
+          setState(() {
+            if (details.pointerCount == 1) {
+              _yaw += details.focalPointDelta.dx * 0.012;
+              _pitch = (_pitch + details.focalPointDelta.dy * 0.012).clamp(
+                -1.25,
+                1.25,
+              );
+            } else {
+              _zoom = (_baseZoom * details.scale).clamp(0.65, 2.2);
+            }
+          });
+        },
+        child: CustomPaint(
+          painter: _GlbPainter(
+            mesh: _mesh!,
+            materialStyle: widget.materialStyle,
+            yaw: _yaw,
+            pitch: _pitch,
+            zoom: _zoom,
+            showWireframe: widget.showWireframe,
+          ),
+          size: Size.infinite,
         ),
-        size: Size.infinite,
       ),
     );
   }
