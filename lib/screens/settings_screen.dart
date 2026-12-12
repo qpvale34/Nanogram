@@ -1,10 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../models/nonogram_puzzle.dart';
+import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
+import '../widgets/neon_menu_button.dart';
 import 'legal_screen.dart';
 
+const String _kRepoIssuesUrl = 'https://github.com/qpvale34/Nanogram/issues';
+
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.solvedCount = 0});
+
+  final int solvedCount;
+
+  Future<void> _shareApp(BuildContext context) async {
+    GameFeedback.button(context);
+    final totalCount = kBuiltInPuzzles.length;
+    await SharePlus.instance.share(
+      ShareParams(
+        text:
+            'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
+            'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
+        subject: 'Nanogram 3D',
+      ),
+    );
+  }
+
+  void _openSubpage(BuildContext context, Widget page) {
+    GameFeedback.button(context);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,13 +47,81 @@ class SettingsScreen extends StatelessWidget {
         ),
         actions: <Widget>[
           TextButton(
-            onPressed: controller.resetDefaults,
+            onPressed: () {
+              GameFeedback.button(context);
+              controller.resetDefaults();
+            },
             child: Text(
               'Sıfırla',
               style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
           ),
         ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: <Widget>[
+          NeonMenuButton(
+            label: 'Ses ve Ortam',
+            icon: Icons.volume_up_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _AudioSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'Etkileşim ve Erişilebilirlik',
+            icon: Icons.touch_app_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () =>
+                _openSubpage(context, const _InteractionSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'Renkler',
+            icon: Icons.palette_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _ColorsSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'Hakkında Yasal ve Destek',
+            icon: Icons.gavel_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _AboutLegalSupportPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: 'Paylaş',
+            icon: Icons.share_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _shareApp(context),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudioSettingsPage extends StatelessWidget {
+  const _AudioSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = GameSettingsScope.of(context);
+    final controller = GameSettingsScope.controllerOf(context);
+    final accent = settings.accent.color;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Ses ve Ortam',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -60,7 +155,31 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+        ],
+      ),
+    );
+  }
+}
+
+class _InteractionSettingsPage extends StatelessWidget {
+  const _InteractionSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = GameSettingsScope.of(context);
+    final controller = GameSettingsScope.controllerOf(context);
+    final accent = settings.accent.color;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Etkileşim ve Erişilebilirlik',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: <Widget>[
           _SectionCard(
             title: 'Etkileşim ve Erişilebilirlik',
             accent: accent,
@@ -77,7 +196,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 value: settings.menuHapticsEnabled,
                 activeThumbColor: accent,
-                onChanged: controller.setMenuHapticsEnabled,
+                onChanged: (value) {
+                  GameFeedback.button(context);
+                  controller.setMenuHapticsEnabled(value);
+                },
               ),
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               SwitchListTile.adaptive(
@@ -92,7 +214,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 value: settings.hapticsEnabled,
                 activeThumbColor: accent,
-                onChanged: controller.setHapticsEnabled,
+                onChanged: (value) {
+                  GameFeedback.button(context);
+                  controller.setHapticsEnabled(value);
+                },
               ),
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               SwitchListTile.adaptive(
@@ -107,11 +232,38 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 value: settings.reducedMotion,
                 activeThumbColor: accent,
-                onChanged: controller.setReducedMotion,
+                onChanged: (value) {
+                  GameFeedback.button(context);
+                  controller.setReducedMotion(value);
+                },
               ),
             ],
           ),
-          const SizedBox(height: 14),
+        ],
+      ),
+    );
+  }
+}
+
+class _ColorsSettingsPage extends StatelessWidget {
+  const _ColorsSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = GameSettingsScope.of(context);
+    final controller = GameSettingsScope.controllerOf(context);
+    final accent = settings.accent.color;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Renkler',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: <Widget>[
           _SectionCard(
             title: 'Vurgu Rengi',
             accent: accent,
@@ -142,14 +294,50 @@ class SettingsScreen extends StatelessWidget {
                             ? FontWeight.w700
                             : FontWeight.w500,
                       ),
-                      onSelected: (_) => controller.setAccent(option),
+                      onSelected: (_) {
+                        GameFeedback.button(context);
+                        controller.setAccent(option);
+                      },
                     );
                   }).toList(),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+        ],
+      ),
+    );
+  }
+}
+
+class _AboutLegalSupportPage extends StatelessWidget {
+  const _AboutLegalSupportPage();
+
+  Future<void> _copySupportUrl(BuildContext context) async {
+    GameFeedback.button(context);
+    await Clipboard.setData(const ClipboardData(text: _kRepoIssuesUrl));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Destek bağlantısı panoya kopyalandı: $_kRepoIssuesUrl'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = GameSettingsScope.of(context).accent.color;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Hakkında Yasal ve Destek',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: <Widget>[
           _SectionCard(
             title: 'Bilgi ve Yasal',
             accent: accent,
@@ -169,12 +357,37 @@ class SettingsScreen extends StatelessWidget {
                   color: Colors.white54,
                 ),
                 onTap: () {
+                  GameFeedback.button(context);
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const LegalScreen(),
                     ),
                   );
                 },
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _SectionCard(
+            title: 'Destek ve Hata Bildirimi',
+            accent: accent,
+            children: <Widget>[
+              ListTile(
+                leading: Icon(Icons.bug_report_rounded, color: accent),
+                title: const Text(
+                  'GitHub Issues ile Destek',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  _kRepoIssuesUrl,
+                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Bağlantıyı Kopyala',
+                  icon: Icon(Icons.copy_rounded, color: accent),
+                  onPressed: () => _copySupportUrl(context),
+                ),
+                onTap: () => _copySupportUrl(context),
               ),
             ],
           ),

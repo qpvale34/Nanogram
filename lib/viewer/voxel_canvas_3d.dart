@@ -197,11 +197,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     _glbWorldVerts = null;
     try {
       final puzzleId = widget.puzzle.id;
+      final ores = widget.puzzle.stage <= 3
+          ? OreType.values.take(5)
+          : OreType.values;
       final mesh = await GlbLoader.fromAsset(assetPath);
       final blocks = await Future.wait(
-        OreType.values.map(
-          (ore) => TrophyBlocks.forOre(ore, puzzleId: puzzleId),
-        ),
+        ores.map((ore) => TrophyBlocks.forOre(ore, puzzleId: puzzleId)),
       );
       if (!mounted || _loadedAssetPath != assetPath) return;
       final double cx = mesh.normCenter[0];
@@ -228,7 +229,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         _glbMesh = mesh;
         _glbTriCells = triCells;
         _glbWorldVerts = worldVerts;
-        _blocks = Map.fromIterables(OreType.values, blocks);
+        _blocks = Map.fromIterables(ores, blocks);
       });
     } catch (_) {
       // Fallback to procedural voxels if GLB fails to load.

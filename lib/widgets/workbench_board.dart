@@ -206,28 +206,66 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
               ),
             ),
             const SizedBox(height: 6),
-            SizedBox(
-              height: 92,
-              child: Row(
+            if (widget.puzzle.stage < 4)
+              SizedBox(
+                height: 92,
+                child: Row(
+                  children: [
+                    for (final ore in OreType.values.take(5))
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: _MoldedOreTray(
+                            puzzleId: widget.puzzle.id,
+                            trayKey: ValueKey('ore_tray_${ore.name}'),
+                            ore: ore,
+                            label: ore.shortLabel,
+                            count: widget.remainingCounts[ore] ?? 0,
+                            selected: widget.selectedOre == ore,
+                            onTap: () => widget.onSelectOre(ore),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final ore in OreType.values)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: _MoldedOreTray(
-                          puzzleId: widget.puzzle.id,
-                          trayKey: ValueKey('ore_tray_${ore.name}'),
-                          ore: ore,
-                          label: ore.shortLabel,
-                          count: widget.remainingCounts[ore] ?? 0,
-                          selected: widget.selectedOre == ore,
-                          onTap: () => widget.onSelectOre(ore),
+                  for (final rowOres in [
+                    OreType.values.take(5),
+                    OreType.values.skip(5),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: SizedBox(
+                        height: 74,
+                        child: Row(
+                          children: [
+                            for (final ore in rowOres)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  child: _MoldedOreTray(
+                                    puzzleId: widget.puzzle.id,
+                                    trayKey: ValueKey('ore_tray_${ore.name}'),
+                                    ore: ore,
+                                    label: ore.shortLabel,
+                                    count: widget.remainingCounts[ore] ?? 0,
+                                    selected: widget.selectedOre == ore,
+                                    onTap: () => widget.onSelectOre(ore),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
                 ],
               ),
-            ),
           ],
         ),
       ),

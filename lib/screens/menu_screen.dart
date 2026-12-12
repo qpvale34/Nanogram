@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../services/game_feedback.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../widgets/neon_menu_button.dart';
 import 'legal_screen.dart';
 import 'settings_screen.dart';
 
@@ -20,20 +20,6 @@ class MenuScreen extends StatelessWidget {
   final bool hasStartedPlay;
   final VoidCallback onContinue;
   final VoidCallback onNewGame;
-
-  Future<void> _shareApp(BuildContext context) async {
-    GameFeedback.button(context);
-    final solvedCount = solvedIds.length;
-    final totalCount = kBuiltInPuzzles.length;
-    await SharePlus.instance.share(
-      ShareParams(
-        text:
-            'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
-            'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
-        subject: 'Nanogram 3D',
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,10 +59,10 @@ class MenuScreen extends StatelessWidget {
                   child: Glb3DViewer(
                     assetPath: kBuiltInPuzzles.first.glbAssetPath,
                     initialZoom: 1.55,
-                    materialStyle: MaterialStyle.glass,
+                    materialStyle: MaterialStyle.metal,
                   ),
                 ),
-                _NeonMenuButton(
+                NeonMenuButton(
                   key: const ValueKey('play_button'),
                   label: 'OYUNA DEVAM ET',
                   icon: Icons.play_arrow_rounded,
@@ -88,7 +74,7 @@ class MenuScreen extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 16),
-                _NeonMenuButton(
+                NeonMenuButton(
                   key: const ValueKey('menu_new_game_button'),
                   label: 'YENİ OYUN',
                   icon: Icons.play_arrow_rounded,
@@ -99,35 +85,22 @@ class MenuScreen extends StatelessWidget {
                     onNewGame();
                   },
                 ),
-                const SizedBox(height: 36),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _GlassIconAction(
-                        key: const ValueKey('menu_settings_button'),
-                        icon: Icons.settings_rounded,
-                        label: 'AYARLAR',
-                        neonColor: cyan,
-                        onTap: () {
-                          GameFeedback.button(context);
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const SettingsScreen(),
-                            ),
-                          );
-                        },
+                const SizedBox(height: 16),
+                NeonMenuButton(
+                  key: const ValueKey('menu_settings_button'),
+                  label: 'AYARLAR',
+                  icon: Icons.settings_rounded,
+                  highlighted: true,
+                  neonColor: cyan,
+                  onTap: () {
+                    GameFeedback.button(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            SettingsScreen(solvedCount: solvedIds.length),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _GlassIconAction(
-                        icon: Icons.share_rounded,
-                        label: 'PAYLAŞ',
-                        neonColor: cyan,
-                        onTap: () => _shareApp(context),
-                      ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 14),
                 TextButton(
@@ -146,128 +119,6 @@ class MenuScreen extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NeonMenuButton extends StatelessWidget {
-  const _NeonMenuButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.highlighted,
-    required this.neonColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool highlighted;
-  final Color neonColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Ink(
-          height: 56,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: highlighted
-                ? LinearGradient(
-                    colors: [const Color(0xFF08708E), const Color(0xFF123252)],
-                  )
-                : null,
-            color: highlighted
-                ? null
-                : const Color(0xFF0E1B3A).withValues(alpha: 0.78),
-            border: Border.all(
-              color: highlighted
-                  ? neonColor
-                  : neonColor.withValues(alpha: 0.45),
-              width: highlighted ? 1.8 : 1.2,
-            ),
-            boxShadow: highlighted
-                ? [
-                    BoxShadow(
-                      color: neonColor.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: Colors.white, size: 24),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GlassIconAction extends StatelessWidget {
-  const _GlassIconAction({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.neonColor,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color neonColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: const Color(0xFF0E1B3A).withValues(alpha: 0.72),
-            border: Border.all(color: neonColor.withValues(alpha: 0.32)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: neonColor),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ],
           ),
         ),
       ),

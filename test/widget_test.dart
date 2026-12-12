@@ -12,10 +12,10 @@ import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
   test('5x5x1 sculpture integrity, UTF-8 metadata, and clues', () {
-    expect(kBuiltInPuzzles.length, 9);
+    expect(kBuiltInPuzzles.length, 12);
     for (final NonogramPuzzle p in kBuiltInPuzzles) {
       expect(p.height, p.size);
-      expect(p.size, isIn([5, 7, 9]));
+      expect(p.size, isIn([5, 7, 9, 11]));
       expect(p.depth, 1);
       expect(p.subtitle, contains('${p.size}×${p.height}×1'));
       expect(p.subtitle.contains('\uFFFD'), isFalse);

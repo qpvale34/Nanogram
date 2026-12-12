@@ -3,6 +3,7 @@ package com.reklamgetirisi.reklam_getirisi_uygulamasi
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
 
     private var effectsVolume: Float = 1.0f
     private var ambienceVolume: Float = 0.5f
+    private var ambienceSpeed: Float = 1.0f
     private var resumed = false
     private var isPlayingDesired: Boolean = false
 
@@ -42,7 +44,8 @@ class MainActivity : FlutterActivity() {
                         val ambience = call.argument<Double>("ambience")?.toFloat() ?: ambienceVolume
                         val playing = call.argument<Boolean>("playing") ?: isPlayingDesired
                         val track = call.argument<String>("track") ?: (currentTrack ?: "game")
-                        configureAudio(effects, ambience, playing, track)
+                        val speed = call.argument<Double>("speed")?.toFloat() ?: ambienceSpeed
+                        configureAudio(effects, ambience, playing, track, speed)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -87,9 +90,16 @@ class MainActivity : FlutterActivity() {
         soundPool?.play(id, effectsVolume, effectsVolume, 1, 0, 1.0f)
     }
 
-    private fun configureAudio(effects: Float, ambience: Float, playing: Boolean, track: String) {
+    private fun configureAudio(
+        effects: Float,
+        ambience: Float,
+        playing: Boolean,
+        track: String,
+        speed: Float
+    ) {
         effectsVolume = effects.coerceIn(0f, 1f)
         ambienceVolume = ambience.coerceIn(0f, 1f)
+        ambienceSpeed = speed.coerceIn(1.0f, 1.12f)
         isPlayingDesired = playing
         if (track != currentTrack) {
             releaseAmbiencePlayer()
@@ -107,16 +117,37 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun applyAmbienceSpeed(player: MediaPlayer) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && player.isPlaying) {
+            try {
+                val params = player.playbackParams
+                if (params.speed != ambienceSpeed || params.pitch != 1.0f) {
+                    player.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun updateAmbienceState() {
         if (resumed && isPlayingDesired && ambienceVolume > 0f) {
-            val resId = if (currentTrack == "menu") R.raw.menu_music else R.raw.ambience
+            val resId = when (currentTrack) {
+                "menu" -> R.raw.menu_music
+                "game2" -> R.raw.ambience_stage2
+                "game3" -> R.raw.ambience_stage3
+                "game4" -> R.raw.ambience_stage4
+                else -> R.raw.ambience
+            }
             val player = ambiencePlayer ?: MediaPlayer.create(this, resId)?.apply {
                 isLooping = true
                 ambiencePlayer = this
             }
             player?.setVolume(ambienceVolume, ambienceVolume)
-            if (player != null && !player.isPlaying) {
-                player.start()
+            if (player != null) {
+                if (!player.isPlaying) {
+                    player.start()
+                }
+                applyAmbienceSpeed(player)
             }
         } else {
             ambiencePlayer?.let { player ->

@@ -69,12 +69,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
+  int _stage = 1;
+  double _speed = 1;
+  void _onTempo(int stage, double speed) {
+    _stage = stage;
+    _speed = speed;
+    _syncAudio();
+  }
+
   void _syncAudio() => unawaited(
     GameAudio.configure(
       effects: _settings.effectsVolume,
       ambience: _inPlay ? _settings.musicVolume : _settings.menuMusicVolume,
       playing: !_appPaused,
-      track: _inPlay ? 'game' : 'menu',
+      track: _inPlay ? (_stage == 1 ? 'game' : 'game$_stage') : 'menu',
+      speed: _inPlay ? _speed : 1,
     ),
   );
 
@@ -86,7 +95,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden;
     if (_appPaused != paused) {
-      _appPaused = paused;
+      setState(() => _appPaused = paused);
       _syncAudio();
     }
   }
@@ -157,6 +166,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               enabled: _inPlay,
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
+                active: _inPlay && !_appPaused,
+                onTempo: _onTempo,
                 initialPuzzleIndex: _runNumber > 0 ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,

@@ -17,7 +17,17 @@ HEART_GLB = MODELS_DIR / "heart_trophy.glb"
 CROWN_GLB = MODELS_DIR / "crown_trophy.glb"
 CRYSTAL_GLB = MODELS_DIR / "crystal_trophy.glb"
 
-TARGET_IDS = ["sailboat", "tree", "house", "lighthouse", "rocket", "butterfly"]
+TARGET_IDS = [
+    "sailboat",
+    "tree",
+    "house",
+    "lighthouse",
+    "rocket",
+    "butterfly",
+    "robot",
+    "castle",
+    "phoenix",
+]
 
 ORE_TO_MAT_NAME = {
     "ruby": "ruby_gloss",
@@ -25,6 +35,11 @@ ORE_TO_MAT_NAME = {
     "emerald": "emerald_gloss",
     "sapphire": "sapphire_gem",
     "obsidian": "obsidian",
+    "amethyst": "amethyst_metal",
+    "amber": "amber_metal",
+    "turquoise": "turquoise_metal",
+    "pearl": "pearl_metal",
+    "rose": "rose_metal",
 }
 
 
@@ -99,7 +114,37 @@ def load_reference_materials() -> dict[str, PBRMaterial]:
         "obsidian": PBRMaterial(
             name="obsidian",
             baseColorFactor=np.array([0x4C, 0x1D, 0x95, 0xFF], dtype=np.uint8),
-            metallicFactor=0.25,
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "amethyst_metal": PBRMaterial(
+            name="amethyst_metal",
+            baseColorFactor=np.array([0xA8, 0x55, 0xF7, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "amber_metal": PBRMaterial(
+            name="amber_metal",
+            baseColorFactor=np.array([0xF9, 0x73, 0x16, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "turquoise_metal": PBRMaterial(
+            name="turquoise_metal",
+            baseColorFactor=np.array([0x06, 0xB6, 0xD4, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "pearl_metal": PBRMaterial(
+            name="pearl_metal",
+            baseColorFactor=np.array([0xE2, 0xE8, 0xF0, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
+            roughnessFactor=0.22,
+        ),
+        "rose_metal": PBRMaterial(
+            name="rose_metal",
+            baseColorFactor=np.array([0xEC, 0x48, 0x99, 0xFF], dtype=np.uint8),
+            metallicFactor=0.92,
             roughnessFactor=0.22,
         ),
         "slate_matte": clone_mat(heart_s.geometry["pedestal"].visual.material, "slate_matte"),

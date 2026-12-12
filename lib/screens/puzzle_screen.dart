@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -19,8 +21,12 @@ class PuzzleScreen extends StatefulWidget {
     this.puzzles,
     this.solvedIds,
     this.onPuzzleSolved,
+    this.active = true,
+    this.onTempo,
   });
 
+  final bool active;
+  final void Function(int stage, double speed)? onTempo;
   final NonogramPuzzle? puzzle;
   final int? initialPuzzleIndex;
   final List<NonogramPuzzle>? puzzles;
@@ -46,6 +52,46 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       GlobalKey<VoxelCanvas3DState>();
 
   int _puzzleIndex = 0;
+  Timer? _clock;
+  int _seconds = 0,
+      _errors = 0,
+      _correct = 0,
+      _score = 0,
+      _best = 0,
+      _hints = 0;
+  bool _demo = false;
+  String get _time =>
+      "${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}";
+  void _tempo() => widget.onTempo?.call(
+    _activePuzzle.stage,
+    1 + _seconds.clamp(0, 120) / 1000,
+  );
+  void _runClock() {
+    _clock?.cancel();
+    if (!widget.active || _puzzleCompleted) return;
+    _tempo();
+    _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _seconds += 1);
+      if (_seconds <= 120) _tempo();
+    });
+  }
+
+  Future<void> _record(String id, int score) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'best_score_$id';
+      final previous = prefs.getInt(key) ?? 0;
+      final best = score > previous ? score : previous;
+      if (mounted && _activePuzzle.id == id && _puzzleCompleted)
+        setState(() => _best = best);
+      if (best > previous) await prefs.setInt(key, best);
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
   late OreType _selectedOre;
   late List<List<OreType?>> _placed;
   (int, int)? _pendingCell;
@@ -105,6 +151,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void didUpdateWidget(covariant PuzzleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) _runClock();
     if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
       setState(_initPuzzleState);
     }
@@ -123,11 +170,15 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _exploded = false;
     _showExplosionPopup = false;
     _puzzleCompleted = false;
+    _seconds = _correct = _errors = _score = _best = _hints = 0;
+    _demo = false;
+    _runClock();
     _explosion = null;
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     _explosionPopupTimer?.cancel();
     _placementController.dispose();
     _explosionController.dispose();
@@ -177,10 +228,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _pendingCell = null;
     _pendingOre = null;
     if (target != ore) {
+      _errors++;
       _explode(row, col, ore, target);
       return;
     }
     setState(() {
+      _correct++;
       _placed[row][col] = ore;
     });
     unawaited(GameAudio.play('snap'));
@@ -232,6 +285,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         final ore = _activePuzzle.layers[y].single[c];
         if (ore != null && _placed[y][c] == null) {
           _selectedOre = ore;
+          _hints++;
           _onCellTap(y, c);
           return;
         }
@@ -241,6 +295,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _quickSolve() {
     if (_exploded || _puzzleCompleted || _pendingCell != null) return;
+    _demo = true;
     _placed = [for (final slice in _activePuzzle.layers) List.of(slice.single)];
     _onPuzzleCompleted();
   }
@@ -256,6 +311,15 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   void _onPuzzleCompleted() {
+    _clock?.cancel();
+    _score = _demo
+        ? 0
+        : (_correct * 100 - _errors * 50 - _seconds * 2 - _hints * 100).clamp(
+            0,
+            999999,
+          );
+    _best = _score;
+    unawaited(_record(_activePuzzle.id, _score));
     unawaited(GameAudio.play('win_chimes'));
     widget.onPuzzleSolved?.call(_activePuzzle.id);
     setState(() {
@@ -321,6 +385,19 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         explosion: _explosion,
                         onPlatformCellTap: _onCellTap,
                       ),
+                      Positioned(
+                        left: 10,
+                        top: 10,
+                        child: IgnorePointer(
+                          child: Chip(
+                            avatar: const Icon(Icons.timer_outlined, size: 16),
+                            label: Text(
+                              _time,
+                              key: const ValueKey('elapsed_time'),
+                            ),
+                          ),
+                        ),
+                      ),
                       if (_puzzleCompleted &&
                           !MediaQuery.disableAnimationsOf(context))
                         const Positioned.fill(child: ConfettiOverlay()),
@@ -369,6 +446,20 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                   ],
                                 ),
                                 const SizedBox(height: 6),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Senin skorun: $_score   •   En yüksek skor: $_best',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '$_time  ·  $_correct doğru  ·  $_errors hata${_demo ? "  ·  Hızlı çözüm" : ""}',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                                 Wrap(
                                   spacing: 6,
                                   runSpacing: 6,

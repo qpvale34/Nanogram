@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
@@ -45,6 +46,10 @@ void main() {
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 760));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      final key = 'best_score_${puzzle.id}';
+      SharedPreferences.setMockInitialValues(
+        puzzle.id == 'heart' ? {key: 9999} : {},
+      );
       final solved = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -76,6 +81,20 @@ void main() {
         }
       }
       expect(solved, [puzzle.id]);
+      await tester.pump();
+      final prefs = await SharedPreferences.getInstance();
+      if (puzzle.id == 'heart') {
+        expect(prefs.getInt(key), 9999);
+        expect(find.textContaining('En yüksek skor: 9999'), findsOneWidget);
+      } else {
+        expect(prefs.getInt(key), greaterThan(0));
+      }
+      expect(find.textContaining('Senin skorun:'), findsOneWidget);
+      expect(find.textContaining('En yüksek skor:'), findsOneWidget);
+      expect(
+        find.textContaining('${puzzle.totalTargetCells} doğru'),
+        findsOneWidget,
+      );
       expect(find.text('Tekrar Oyna'), findsOneWidget);
     });
   }

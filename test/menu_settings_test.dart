@@ -22,8 +22,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('AYARLAR'));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.textContaining(RegExp('Ses ve Ortam', caseSensitive: false)).first,
+      );
+      await tester.pumpAndSettle();
       final slider = tester.widget<Slider>(find.byType(Slider).first);
       slider.onChanged!(0.25);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -32,6 +38,11 @@ void main() {
       expect(updates.last['effects'], 0.25);
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'game');
+      await tester.pump(const Duration(seconds: 125));
+      expect(updates.last['speed'], closeTo(1.12, 0.0001));
+      final clock = find.byKey(const ValueKey('elapsed_time'));
+      final before = tester.widget<Text>(clock).data;
+      expect(before, startsWith('02:'));
       final canvas = find.byType(VoxelCanvas3D);
       final state = tester.state<VoxelCanvas3DState>(canvas);
       final point = state.getPlatformCellScreenCenter(0, 2)!;
@@ -40,6 +51,8 @@ void main() {
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 30));
+      expect(updates.last['speed'], 1.0);
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'menu');
       await tester.tap(find.byKey(const ValueKey('play_button')));

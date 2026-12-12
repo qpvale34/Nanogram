@@ -552,7 +552,12 @@ class TrophyBlocks {
         OreType.gold => ('crown', 'crown_gold'),
         OreType.sapphire => ('crown', 'sapphire_gem'),
         OreType.emerald => ('crystal', 'emerald_gloss'),
-        OreType.obsidian => ('heart', 'ruby_gloss'),
+        OreType.obsidian ||
+        OreType.amethyst ||
+        OreType.amber ||
+        OreType.turquoise ||
+        OreType.pearl ||
+        OreType.rose => ('heart', 'ruby_gloss'),
       };
       final puzzle = kBuiltInPuzzles.where((p) => p.id == puzzleId).firstOrNull;
       final usePuzzle =
@@ -602,21 +607,25 @@ class TrophyBlocks {
           ),
         );
       }
-      final finish = ore == OreType.obsidian && !usePuzzle
+      final finish =
+          !usePuzzle &&
+              (ore == OreType.obsidian ||
+                  ore == OreType.amethyst ||
+                  ore == OreType.amber ||
+                  ore == OreType.turquoise ||
+                  ore == OreType.pearl ||
+                  ore == OreType.rose)
           ? GlbMaterial(
               baseColor: ore.baseColor,
-              metallic: 0.25,
-              roughness: 0.2,
+              metallic: 0.92,
+              roughness: 0.22,
             )
           : source.materials[faces.first.materialIndex];
       return GlbMeshData(
         vertices: vertices,
         triangles: triangles,
         materials: [finish],
-        materialStyle: kBuiltInPuzzles
-            .where((p) => p.id == puzzleId)
-            .firstOrNull
-            ?.materialStyle,
+        materialStyle: MaterialStyle.metal,
       );
     });
   }
