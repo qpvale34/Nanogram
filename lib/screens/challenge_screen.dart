@@ -55,7 +55,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   int _memoryInputIndex = 0;
   bool _isShowingSequence = false;
   int? _highlightedMemoryIndex;
-  int _sequenceToken = 0;
+  Timer? _sequenceTimer;
 
   String get _prefsKey => 'challenge:${widget.mode.name}:${widget.player}';
 
@@ -82,7 +82,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sprintTimer?.cancel();
-    _sequenceToken++;
+    _sequenceTimer?.cancel();
     super.dispose();
   }
 
@@ -136,7 +136,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
 
   void _startGame() {
     _sprintTimer?.cancel();
-    _sequenceToken++;
+    _sequenceTimer?.cancel();
     setState(() {
       _phase = _GamePhase.playing;
       _score = 0;
@@ -174,47 +174,42 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     });
   }
 
-  Future<void> _startMemoryRound() async {
-    final token = ++_sequenceToken;
-    final seqLen = _memoryRound + 1;
-    final seq = List<int>.generate(
-      seqLen,
-      (_) => _random.nextInt(_memoryGrid.length),
-    );
+  void _startMemoryRound({bool replay = false}) {
+    _sequenceTimer?.cancel();
     setState(() {
-      _memorySequence = seq;
+      if (!replay) {
+        _memorySequence = List.generate(
+          _memoryRound + 1,
+          (_) => _random.nextInt(_memoryGrid.length),
+        );
+      }
       _memoryInputIndex = 0;
       _isShowingSequence = true;
       _highlightedMemoryIndex = null;
     });
-
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    for (final idx in seq) {
-      if (!mounted || token != _sequenceToken || _phase != _GamePhase.playing) {
+    var cursor = 0;
+    void showNext() {
+      if (!mounted || _phase != _GamePhase.playing) return;
+      if (cursor == _memorySequence.length) {
+        setState(() => _isShowingSequence = false);
         return;
       }
-      setState(() => _highlightedMemoryIndex = idx);
-      await GameAudio.play('snap');
-      await Future<void>.delayed(const Duration(milliseconds: 460));
-      if (!mounted || token != _sequenceToken || _phase != _GamePhase.playing) {
-        return;
-      }
-      setState(() => _highlightedMemoryIndex = null);
-      await Future<void>.delayed(const Duration(milliseconds: 180));
+      setState(() => _highlightedMemoryIndex = _memorySequence[cursor++]);
+      unawaited(GameAudio.play('snap'));
+      _sequenceTimer = Timer(const Duration(milliseconds: 460), () {
+        if (!mounted || _phase != _GamePhase.playing) return;
+        setState(() => _highlightedMemoryIndex = null);
+        _sequenceTimer = Timer(const Duration(milliseconds: 180), showNext);
+      });
     }
 
-    if (!mounted || token != _sequenceToken || _phase != _GamePhase.playing) {
-      return;
-    }
-    setState(() {
-      _isShowingSequence = false;
-    });
+    _sequenceTimer = Timer(const Duration(milliseconds: 350), showNext);
   }
 
   void _togglePause() {
     if (_phase == _GamePhase.playing) {
       _sprintTimer?.cancel();
-      _sequenceToken++;
+      _sequenceTimer?.cancel();
       setState(() {
         _phase = _GamePhase.paused;
         _highlightedMemoryIndex = null;
@@ -226,14 +221,14 @@ class _ChallengeScreenState extends State<ChallengeScreen>
       if (widget.mode == ChallengeMode.sprint) {
         _startSprintTimer();
       } else if (_isShowingSequence) {
-        _startMemoryRound();
+        _startMemoryRound(replay: true);
       }
     }
   }
 
   void _finishGame() {
     _sprintTimer?.cancel();
-    _sequenceToken++;
+    _sequenceTimer?.cancel();
     setState(() {
       _phase = _GamePhase.finished;
       _isShowingSequence = false;

@@ -52,5 +52,10 @@ void main() {
 
     expect(find.text('3/3'), findsOneWidget);
     expect(find.text('İzle...'), findsOneWidget);
+
+    for (int i = 0; i < 35; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Sıra Sende!'), findsOneWidget);
   });
 }
