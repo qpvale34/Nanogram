@@ -44,6 +44,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted || _started) return;
       _name = prefs.getString('last_player') ?? '';
       _freeName = prefs.getString('free_player');
+      _resumeHex = prefs.getBool('resume_hex') ?? false;
       final ids = prefs.getStringList(_collectionKey) ?? [];
       if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
     } on MissingPluginException {
@@ -80,16 +81,33 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   bool _inFree = false;
+  int _hexStage = 1;
+  double _hexSpeed = 1;
+  void _hexTempo(int stage, double speed) {
+    if (!mounted || !_inFree) return;
+    _hexStage = stage;
+    _hexSpeed = speed;
+    _syncAudio();
+  }
+
   String? _freeName;
-  Future<void> _playFree() async {
-    final player = await askPlayerName(context, previous: _freeName ?? _name);
+  bool _resumeHex = false;
+  Future<void> _playFree({bool resume = false}) async {
+    final player = (resume && _freeName != null)
+        ? _freeName
+        : await askPlayerName(context, previous: _freeName ?? _name);
     if (!mounted || player == null) return;
     _freeName = player;
+    _resumeHex = true;
+    _hexStage = 1;
+    _hexSpeed = 1;
     _inFree = true;
     _syncAudio();
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => FreeScreen(player: player)),
+        MaterialPageRoute<void>(
+          builder: (_) => FreeScreen(player: player, onTempo: _hexTempo),
+        ),
       );
     } finally {
       _inFree = false;
@@ -113,11 +131,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           : _settings.menuMusicVolume,
       playing: !_appPaused,
       track: _inFree
-          ? 'game2'
+          ? 'game${_hexStage + 1}'
           : _inPlay
           ? (_stage == 1 ? 'game' : 'game$_stage')
           : 'menu',
-      speed: _inPlay ? _speed : 1,
+      speed: _inFree
+          ? _hexSpeed
+          : _inPlay
+          ? _speed
+          : 1,
     ),
   );
 
@@ -163,6 +185,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
       }
       await prefs.setString('last_player', name);
+      await prefs.setBool('resume_hex', false);
     } on MissingPluginException {
       ids.addAll(_name == name ? _solvedIds : <String>{});
     } on PlatformException {
@@ -170,6 +193,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() {
+      _resumeHex = false;
       _name = name;
       _fresh = fresh;
       _runNumber++;
@@ -220,7 +244,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: MenuScreen(
               solvedIds: _solvedIds,
               hasStartedPlay: _started,
-              onContinue: () => _enter(false),
+              onContinue: () =>
+                  _resumeHex ? _playFree(resume: true) : _enter(false),
               onNewGame: () => _enter(true),
               onFreeMode: _playFree,
             ),

@@ -89,4 +89,44 @@ void main() {
       expect(loaded['bp'], {(0, 0, 0), (1, 0, 0)});
     },
   );
+
+  test('Legacy wins unlock stages without a fabricated score', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('free_v1_ADA_bp_old', '[[0,0,0]]');
+    final model = makeBlueprint('old', [(0, 0, 0)]);
+    final store = FreeStore('ADA');
+    final old = (await store.loadRuns([model]))['old']!;
+    expect(old.won, isTrue);
+    expect(old.best, isNull);
+    await store.delete(model);
+    expect((await store.loadRuns([model]))['old']!.won, isTrue);
+    expect(prefs.containsKey('hex_record:ADA:old'), isFalse);
+  });
+
+  test(
+    'Timed state, errors, personal best and clear remain player-specific',
+    () async {
+      final model = makeBlueprint('house', [(0, 0, 0), (1, 0, 0)]);
+      final store = FreeStore('ADA');
+      await store.save(model, {(0, 0, 0)}, seconds: 9, errors: 1);
+      final attempt = (await store.loadRuns([model]))['house']!;
+      expect(attempt.score, 32);
+      expect(attempt.won, isFalse);
+      await store.save(model, model.cells.keys.toSet(), seconds: 11, errors: 1);
+      await store.save(
+        model,
+        model.cells.keys.toSet(),
+        seconds: 900,
+        errors: 3,
+      );
+      final last = (await store.loadRuns([model]))['house']!;
+      expect(last.score, 0);
+      expect(last.best, 128);
+      final other = FreeStore('ECE');
+      await other.save(model, model.cells.keys.toSet(), seconds: 2);
+      await store.clear([model]);
+      expect((await store.loadRuns([model]))['house']!.won, isFalse);
+      expect((await other.loadRuns([model]))['house']!.best, 196);
+    },
+  );
 }

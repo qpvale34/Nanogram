@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
+import 'package:reklam_getirisi_uygulamasi/screens/menu_screen.dart';
+import 'package:reklam_getirisi_uygulamasi/screens/player_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 
 void main() {
@@ -76,4 +78,60 @@ void main() {
       expect(preferences.getDouble('settings_effects_volume'), 0.25);
     },
   );
+
+  testWidgets('Menu labels show Nanogram 3D and Hekzagram 3D with keys', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MenuScreen(
+          solvedIds: const {},
+          hasStartedPlay: false,
+          onContinue: () {},
+          onNewGame: () {},
+          onFreeMode: () {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('menu_new_game_button')),
+        matching: find.text('Nanogram 3D'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('free_mode_button')),
+        matching: find.text('Hekzagram 3D'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('LeaderboardScreen shows independent per-mode top 10 boards', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'record:ALI:p1': 950,
+      'hex_record:VELI:house': 820,
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ALI'), findsOneWidget);
+    expect(find.text('950'), findsOneWidget);
+    expect(find.text('VELI'), findsNothing);
+
+    await tester.tap(find.text('Hekzagram 3D'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('VELI'), findsOneWidget);
+    expect(find.text('Beşik Çatılı Ev'), findsOneWidget);
+    expect(find.text('820'), findsOneWidget);
+    expect(find.text('ALI'), findsNothing);
+  });
 }

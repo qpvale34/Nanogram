@@ -11,6 +11,8 @@ import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
+import '../models/game_score.dart';
+import 'hex_cup.dart';
 import 'blueprints.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
@@ -21,22 +23,108 @@ const _ice = Color(0xff68e7ff);
 const _deep = Color(0xff071424);
 
 class FreeScreen extends StatefulWidget {
-  const FreeScreen({super.key, required this.player});
+  const FreeScreen({super.key, required this.player, this.onTempo});
+  final void Function(int, double)? onTempo;
   final String player;
   @override
   State<FreeScreen> createState() => _FreeScreenState();
 }
 
-class _FreeScreenState extends State<FreeScreen> {
+class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   late final _store = FreeStore(widget.player);
   final _camera = GlobalKey<FreeViewState>();
   final _scroll = ScrollController();
   final _random = math.Random();
   final _history = <Cell>[];
-  final _progress = <String, Set<Cell>>{};
+  final _runs = <String, HexRun>{};
+  HexRun get run => _runs[model.id]!;
+  int get _index => blueprints.indexOf(model);
+  int get _stage => _index ~/ 3 + 1;
+  bool get _wonAll => blueprints.every((b) => _runs[b.id]!.won);
+  bool _unlocked(Blueprint b) {
+    final past = _runs[b.id]!;
+    return past.won ||
+        past.placed.isNotEmpty ||
+        blueprints
+            .take(blueprints.indexOf(b) ~/ 3 * 3)
+            .every((p) => _runs[p.id]!.won);
+  }
+
+  Blueprint? get _next {
+    for (int step = 1; step < blueprints.length; step++) {
+      final b = blueprints[(_index + step) % blueprints.length];
+      if (!_runs[b.id]!.won && _unlocked(b)) return b;
+    }
+    return null;
+  }
+
+  final _elapsed = ValueNotifier<int>(0);
+  Timer? _clock;
+  bool _paused = false, _modal = false, _showCup = false;
+  void _startClock() {
+    _clock?.cancel();
+    _clock = null;
+    if (_current == null || _paused || _modal) return;
+    _elapsed.value = run.seconds;
+    widget.onTempo?.call(_stage, complete ? 1 : musicTempo(run.seconds));
+    if (complete || _showCup) return;
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      _elapsed.value = ++run.seconds;
+      if (run.seconds <= 120) {
+        widget.onTempo?.call(_stage, musicTempo(run.seconds));
+      }
+      if (run.seconds % 15 == 0) _track(_save());
+    });
+  }
+
+  Future<void> _save() =>
+      _store.save(model, placed, seconds: run.seconds, errors: run.errors);
+
+  void _stopClock() {
+    if (_clock == null) return;
+    _clock!.cancel();
+    _clock = null;
+    if (!complete) {
+      unawaited(
+        _save().catchError((Object _) {
+          if (mounted) setState(() => _saveFailed = true);
+        }),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _paused = state != AppLifecycleState.resumed;
+    if (_paused) {
+      _stopClock();
+    } else {
+      _startClock();
+    }
+  }
+
+  void _toggleCup() {
+    if (!complete && !_showCup) {
+      _stopClock();
+    }
+    setState(() => _showCup = !_showCup);
+    _startClock();
+  }
+
+  Future<void> _pauseFor(Future<void> Function() show) async {
+    _modal = true;
+    _stopClock();
+    try {
+      await show();
+    } finally {
+      _modal = false;
+      if (mounted) _startClock();
+    }
+  }
+
   Blueprint? _current;
   Blueprint get model => _current!;
-  Set<Cell> get placed => _progress[model.id] ?? const {};
+  Set<Cell> get placed => run.placed;
   bool get complete => placed.length == model.cells.length;
   bool _celebrate = false,
       _loadFailed = false,
@@ -50,27 +138,30 @@ class _FreeScreenState extends State<FreeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopClock();
+    _elapsed.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
-      final progress = await _store.load(blueprints);
-      await (await SharedPreferences.getInstance()).setString(
-        'free_player',
-        widget.player,
-      );
+      final progress = await _store.loadRuns(blueprints);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('free_player', widget.player);
+      await prefs.setBool('resume_hex', true);
       final last = await _store.lastModel();
       if (!mounted) return;
-      _progress.addAll(progress);
+      _runs.addAll(progress);
       final saved = blueprints.where((m) => m.id == last).firstOrNull;
-      _open(saved ?? blueprints.first);
+      _open(saved != null && _unlocked(saved) ? saved : blueprints.first);
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -107,6 +198,10 @@ class _FreeScreenState extends State<FreeScreen> {
   }
 
   void _open(Blueprint next) {
+    if (!_unlocked(next)) return;
+    _stopClock();
+    _showCup = false;
+
     setState(() {
       _current = next;
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -119,14 +214,15 @@ class _FreeScreenState extends State<FreeScreen> {
     });
     _camera.currentState?.orient();
     _track(_store.select(next));
+    _startClock();
   }
 
   void _shuffle() {
     GameFeedback.button(context);
-    final choices = blueprints.where((b) => b != model).toList();
-    final unfinished = choices
-        .where((b) => _progress[b.id]?.length != b.cells.length)
+    final choices = blueprints
+        .where((b) => b != model && _unlocked(b))
         .toList();
+    final unfinished = choices.where((b) => !_runs[b.id]!.won).toList();
     final pool = unfinished.isEmpty ? choices : unfinished;
     _open(pool[_random.nextInt(pool.length)]);
   }
@@ -145,32 +241,42 @@ class _FreeScreenState extends State<FreeScreen> {
       _camera.currentState?.reject(cell);
       GameFeedback.block(context);
       GameAudio.play('fail_explosion');
-      setState(() => _message = 'Blok uymadı. Örneğe basılı tut.');
+      setState(() {
+        run.errors++;
+        _message = 'Blok uymadı. Örneğe basılı tut.';
+      });
+      _track(_save());
       return;
     }
     GameFeedback.block(context);
     setState(() {
       _history.add(cell);
-      _progress[model.id] = {...placed, cell};
+      run.placed = {...placed, cell};
       _message = null;
       _updateTools();
       _celebrate = complete;
+      if (complete) {
+        final earned = !_wonAll;
+        run.best = math.max(run.score, run.best ?? 0);
+        _showCup = earned && _wonAll;
+        _startClock();
+      }
     });
     GameAudio.play(complete ? 'win_chimes' : 'snap');
-    _track(_store.save(model, placed));
+    _track(_save());
   }
 
   void _undo() {
     if (_history.isEmpty) return;
     final cell = _history.removeLast();
     setState(() {
-      _progress[model.id] = {...placed}..remove(cell);
+      run.placed = {...placed}..remove(cell);
 
       _celebrate = false;
       _message = null;
       _updateTools();
     });
-    _track(_store.save(model, placed));
+    _track(_save());
   }
 
   Future<void> _erase(Blueprint? target, {bool restart = false}) async {
@@ -186,8 +292,8 @@ class _FreeScreenState extends State<FreeScreen> {
         title: Text(label),
         content: Text(
           all
-              ? '${widget.player} için tüm Serbest Mod kayıtları silinecek.'
-              : '${target.title} ilerlemesi silinecek. Diğer modeller korunacak.',
+              ? '${widget.player} için tüm Hekzagram 3D kayıtları, rekorları ve kupa silinecek.'
+              : '${target.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
         ),
         actions: [
           TextButton(
@@ -218,16 +324,23 @@ class _FreeScreenState extends State<FreeScreen> {
     if (!mounted) return;
     setState(() {
       if (all) {
-        _progress.clear();
+        for (final b in blueprints) {
+          _runs[b.id] = HexRun();
+        }
       } else {
-        _progress.remove(target.id);
+        _runs[target.id]!.restart();
       }
     });
-    if (all || target == model) _open(model);
+    if (all) {
+      _open(blueprints.first);
+    } else if (target == model) {
+      _open(_unlocked(model) ? model : blueprints.first);
+    }
   }
 
   Future<void> _library() async {
     GameFeedback.button(context);
+    Future<void> Function()? after;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -235,66 +348,215 @@ class _FreeScreenState extends State<FreeScreen> {
       backgroundColor: _deep,
       builder: (ctx) => SafeArea(
         child: FractionallySizedBox(
-          heightFactor: .8,
+          heightFactor: .82,
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               Text(
-                '${widget.player} · Modellerim',
+                '${widget.player} · Hekzagram 3D',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 12),
-              for (final b in blueprints)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: SizedBox(
-                    width: 58,
-                    height: 60,
-                    child: GlbMeshIcon(
-                      mesh: FreeMesh.load(b).then((m) => m.full),
-                      zoom: 1.55,
-                    ),
+              const SizedBox(height: 6),
+              Text(
+                '${_runs.values.where((r) => r.won).length}/${blueprints.length} yapı  ·  ${_runs.values.fold<int>(0, (n, r) => n + (r.best ?? 0))} puan',
+                style: const TextStyle(color: _ice),
+              ),
+              const Text(
+                'Doğru +100   ·   Hata −50   ·   Saniye −2',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              for (int i = 0; i < blueprints.length; i += 3) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 18, bottom: 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        'Stage ${i ~/ 3 + 1}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: _ice,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${blueprints.skip(i).take(3).where((b) => _runs[b.id]!.won).length}/3',
+                      ),
+                    ],
                   ),
-                  title: Text(
-                    b.title,
-                    style: TextStyle(
-                      color: b == model ? _ice : Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${_progress[b.id]?.length ?? 0} / ${b.cells.length} blok',
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (b != model) _open(b);
-                  },
-                  trailing: (_progress[b.id]?.isNotEmpty ?? false)
-                      ? IconButton(
-                          tooltip: 'Kaydı sil',
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _erase(b);
-                          },
-                          icon: const Icon(Icons.delete_outline),
-                        )
-                      : const Icon(Icons.chevron_right),
                 ),
+                for (final b in blueprints.skip(i).take(3))
+                  ListTile(
+                    key: ValueKey('hex_model_${b.id}'),
+                    enabled: _unlocked(b),
+                    contentPadding: EdgeInsets.zero,
+                    leading: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: !_unlocked(b)
+                          ? const Icon(Icons.lock_outline)
+                          : GlbMeshIcon(
+                              mesh: FreeMesh.load(b).then((m) => m.full),
+                              zoom: 1.55,
+                            ),
+                    ),
+                    title: Text(
+                      b.title,
+                      style: TextStyle(
+                        color: b == model ? _ice : null,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      !_unlocked(b)
+                          ? 'Önceki aşamayı tamamla'
+                          : '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      if (b != model) {
+                        _open(b);
+                      } else if (_showCup) {
+                        _toggleCup();
+                      }
+                    },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_runs[b.id]!.won)
+                          const Icon(
+                            Icons.check_circle,
+                            color: Colors.amber,
+                            size: 20,
+                          ),
+                        if (_runs[b.id]!.placed.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Kaydı sil',
+                            onPressed: () {
+                              after = () => _erase(b);
+                              Navigator.pop(ctx);
+                            },
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
               const Divider(),
               TextButton.icon(
-                onPressed: _progress.values.any((p) => p.isNotEmpty)
+                onPressed:
+                    _runs.values.any(
+                      (r) =>
+                          r.placed.isNotEmpty ||
+                          r.won ||
+                          r.errors > 0 ||
+                          r.seconds > 0,
+                    )
                     ? () {
+                        after = () => _erase(null);
                         Navigator.pop(ctx);
-                        _erase(null);
                       }
                     : null,
                 icon: const Icon(Icons.delete_sweep_outlined),
-                label: const Text('Tüm Serbest Mod kayıtlarını sil'),
+                label: const Text('Tüm Hekzagram 3D kayıtlarını sil'),
               ),
             ],
           ),
         ),
       ),
+    );
+    if (mounted && after != null) await after!();
+  }
+
+  Widget _stats() => ValueListenableBuilder<int>(
+    valueListenable: _elapsed,
+    builder: (context, seconds, _) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 5),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
+            const Icon(Icons.timer_outlined, size: 15, color: _ice),
+            const SizedBox(width: 4),
+            Text(
+              "${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}",
+              key: const ValueKey('hex_time'),
+            ),
+            const SizedBox(width: 16),
+            Text(
+              'Stage $_stage · ${_index % 3 + 1}/3',
+              style: const TextStyle(color: _ice, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(width: 16),
+            Text('${run.errors} hata'),
+            const SizedBox(width: 16),
+            Text(
+              run.legacyWin && complete && run.best == null
+                  ? 'Tamamlandı'
+                  : '${run.score} puan',
+              style: const TextStyle(
+                color: Colors.amber,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _result() {
+    final next = _next;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          _wonAll
+              ? 'Hekzagram 3D · Altın Kupa'
+              : next != null && blueprints.indexOf(next) ~/ 3 > _index ~/ 3
+              ? 'Stage $_stage tamamlandı!'
+              : 'Yapı tamamlandı!',
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        if (run.best != null)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'Senin skorun: ${run.score}   •   En yüksek skor: ${run.best}',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            TextButton(
+              key: const ValueKey('hex_replay'),
+              onPressed: () {
+                run.restart();
+                _open(model);
+                _track(_save());
+              },
+              child: const Text(
+                'Tekrar Oyna',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+            FilledButton(
+              key: const ValueKey('hex_next'),
+              onPressed: () => next == null ? _pauseFor(_library) : _open(next),
+              child: Text(
+                next == null
+                    ? 'Aşamalar'
+                    : blueprints.indexOf(next) ~/ 3 > _index ~/ 3
+                    ? 'Sonraki Stage'
+                    : 'Sonraki Model',
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -302,7 +564,7 @@ class _FreeScreenState extends State<FreeScreen> {
   Widget build(BuildContext context) {
     if (_current == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Serbest Mod')),
+        appBar: AppBar(title: const Text('Hekzagram 3D')),
         body: Center(
           child: _loadFailed
               ? TextButton(
@@ -322,11 +584,24 @@ class _FreeScreenState extends State<FreeScreen> {
       appBar: AppBar(
         backgroundColor: _deep,
         titleSpacing: 0,
-        title: const Text(
-          'Serbest Mod',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Hekzagram 3D',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
         ),
         actions: [
+          if (_wonAll)
+            IconButton(
+              key: const ValueKey('hex_cup'),
+              tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
+              onPressed: _toggleCup,
+              icon: Icon(
+                _showCup ? Icons.view_in_ar : Icons.emoji_events,
+                color: Colors.amber,
+              ),
+            ),
           IconButton(
             key: const ValueKey('random_model'),
             tooltip: 'Rastgele model',
@@ -334,15 +609,16 @@ class _FreeScreenState extends State<FreeScreen> {
             icon: const Icon(Icons.casino_outlined, color: _ice),
           ),
           IconButton(
-            tooltip: 'Modellerim ve kayıtlar',
-            onPressed: _library,
-            icon: const Icon(Icons.folder_open_outlined),
+            key: const ValueKey('hex_stages'),
+            tooltip: 'Aşamalar ve kayıtlar',
+            onPressed: () => _pauseFor(_library),
+            icon: const Icon(Icons.layers_outlined),
           ),
           IconButton(
             tooltip: 'Sıfırdan başla',
-            onPressed: placed.isEmpty
+            onPressed: placed.isEmpty && run.errors == 0
                 ? null
-                : () => _erase(model, restart: true),
+                : () => _pauseFor(() => _erase(model, restart: true)),
             icon: const Icon(Icons.restart_alt),
           ),
         ],
@@ -354,13 +630,14 @@ class _FreeScreenState extends State<FreeScreen> {
             final compact = c.maxHeight < 510;
             return Column(
               children: [
+                _stats(),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
-                          model.title,
+                          _showCup ? 'Altın Kupa' : model.title,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 19,
@@ -375,7 +652,7 @@ class _FreeScreenState extends State<FreeScreen> {
                             Icons.sync_problem,
                             color: Colors.orange,
                           ),
-                          onPressed: () => _track(_store.save(model, placed)),
+                          onPressed: () => _track(_save()),
                         )
                       else
                         Icon(
@@ -414,13 +691,32 @@ class _FreeScreenState extends State<FreeScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        FreeView(
-                          key: _camera,
-                          model: model,
-                          placed: placed,
-                          tool: _selected,
-                          onCell: _tap,
-                        ),
+                        if (_showCup)
+                          FutureBuilder<FreeMesh>(
+                            future: FreeMesh.load(hexCup),
+                            builder: (context, snap) => snap.hasData
+                                ? Glb3DViewer.fromMesh(
+                                    mesh: snap.requireData.full,
+                                    initialZoom: 1.30,
+                                    autoRotate: !GameSettingsScope.of(context)
+                                        .reducedMotion,
+                                  )
+                                : const Center(
+                                    child: Icon(
+                                      Icons.emoji_events,
+                                      color: Colors.amber,
+                                      size: 86,
+                                    ),
+                                  ),
+                          )
+                        else
+                          FreeView(
+                            key: _camera,
+                            model: model,
+                            placed: placed,
+                            tool: _selected,
+                            onCell: _tap,
+                          ),
                         if (_celebrate &&
                             !GameSettingsScope.of(context).reducedMotion)
                           const ConfettiOverlay(),
@@ -433,42 +729,47 @@ class _FreeScreenState extends State<FreeScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          children: [
-                            for (final side in ViewSide.values)
-                              Expanded(
-                                child: TextButton(
-                                  key: ValueKey('side_${side.name}'),
-                                  style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    foregroundColor: _ice,
+                      if (_showCup)
+                        TextButton.icon(
+                          onPressed: _toggleCup,
+                          icon: const Icon(
+                            Icons.view_in_ar,
+                            color: Colors.white,
+                          ),
+                          label: Text(
+                            model.title,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Row(
+                            children: [
+                              for (final side in ViewSide.values)
+                                Expanded(
+                                  child: TextButton(
+                                    key: ValueKey('side_${side.name}'),
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      foregroundColor: _ice,
+                                    ),
+                                    onPressed: () =>
+                                        _camera.currentState?.orient(side),
+                                    child: Text(side.label),
                                   ),
-                                  onPressed: () =>
-                                      _camera.currentState?.orient(side),
-                                  child: Text(side.label),
                                 ),
+                              IconButton(
+                                tooltip: 'Çapraz bakış',
+                                onPressed: () => _camera.currentState?.orient(),
+                                icon: const Icon(Icons.view_in_ar, color: _ice),
                               ),
-                            IconButton(
-                              tooltip: 'Çapraz bakış',
-                              onPressed: () => _camera.currentState?.orient(),
-                              icon: const Icon(Icons.view_in_ar, color: _ice),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      if (complete) ...[
-                        const Text(
-                          'Yapı tamamlandı!',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        FilledButton.icon(
-                          onPressed: _shuffle,
-                          icon: const Icon(Icons.casino_outlined),
-                          label: const Text('Başka model'),
-                        ),
-                      ] else ...[
+                      if (complete)
+                        _result()
+                      else if (!_showCup) ...[
                         Row(
                           children: [
                             IconButton(
@@ -529,7 +830,7 @@ class _FreeScreenState extends State<FreeScreen> {
                                   buildViewer: () => Glb3DViewer.fromMesh(
                                     mesh: mesh,
                                     autoRotate: true,
-                                    initialZoom: 1.55,
+                                    initialZoom: 1.30,
                                   ),
                                 );
                               },

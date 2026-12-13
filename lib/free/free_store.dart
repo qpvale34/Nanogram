@@ -2,7 +2,22 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/game_score.dart';
 import 'free_model.dart';
+
+class HexRun {
+  Set<Cell> placed = {};
+  int seconds = 0, errors = 0;
+  int? best;
+  bool legacyWin = false;
+  bool get won => best != null || legacyWin;
+  int get score =>
+      gameScore(correct: placed.length, errors: errors, seconds: seconds);
+  void restart() {
+    placed = {};
+    seconds = errors = 0;
+  }
+}
 
 class FreeStore {
   FreeStore(this.player) : _prefix = 'free_v1_${Uri.encodeComponent(player)}_';
@@ -19,7 +34,7 @@ class FreeStore {
 
   Future<void> _persist(Future<bool> write) async {
     if (!await write) {
-      throw StateError('Serbest Mod kaydı yazılamadı.');
+      throw StateError('Hekzagram 3D kaydı yazılamadı.');
     }
   }
 
@@ -39,58 +54,87 @@ class FreeStore {
     }
   }
 
-  Future<Map<String, Set<Cell>>> load(List<Blueprint> models) async {
+  String _recordKey(String id) => 'hex_record:$player:$id';
+  String _legacyKey(String id) => '${_prefix}won_$id';
+
+  Future<Map<String, Set<Cell>>> load(List<Blueprint> models) async =>
+      (await loadRuns(models)).map((id, run) => MapEntry(id, run.placed));
+
+  Future<Map<String, HexRun>> loadRuns(List<Blueprint> models) async {
     await _drainWrites();
     final prefs = await SharedPreferences.getInstance();
-    final result = <String, Set<Cell>>{};
-
-    for (final model in models) {
-      final raw = prefs.getString(_modelKey(model.id));
-      result[model.id] = _decodeCells(raw, model);
+    final result = <String, HexRun>{};
+    for (final b in models) {
+      final run = HexRun()
+        ..best = prefs.getInt(_recordKey(b.id))
+        ..legacyWin = prefs.getBool(_legacyKey(b.id)) ?? false;
+      result[b.id] = run;
+      final raw = prefs.getString(_modelKey(b.id));
+      if (raw == null) continue;
+      dynamic data;
+      try {
+        data = jsonDecode(raw);
+      } on FormatException {
+        continue;
+      }
+      // Older saves contain only the coordinate list. Count finished models
+      // towards the cup without inventing a timed leaderboard entry.
+      final cells = data is Map ? data['cells'] : data;
+      if (cells is! List) continue;
+      for (final item in cells) {
+        if (item case [int x, int y, int z]) {
+          if (b.cells.containsKey((x, y, z))) run.placed.add((x, y, z));
+        }
+      }
+      if (data is Map) {
+        if (data['seconds'] case int n when n >= 0) run.seconds = n;
+        if (data['errors'] case int n when n >= 0) run.errors = n;
+      }
+      if (run.placed.length == b.cells.length && b.cells.isNotEmpty) {
+        if (data is List) {
+          if (!run.legacyWin) {
+            await _persist(prefs.setBool(_legacyKey(b.id), true));
+          }
+          run.legacyWin = true;
+        } else if (run.best == null || run.score > run.best!) {
+          // Recover if the app exited between the save and the record write.
+          run.best = run.score;
+          await _persist(prefs.setInt(_recordKey(b.id), run.score));
+        }
+      }
     }
     return result;
   }
 
-  Set<Cell> _decodeCells(String? raw, Blueprint model) {
-    if (raw == null || raw.isEmpty) {
-      return <Cell>{};
-    }
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        return <Cell>{};
-      }
-      final cells = <Cell>{};
-      for (final item in decoded) {
-        if (item is List && item.length == 3) {
-          final x = item[0];
-          final y = item[1];
-          final z = item[2];
-          if (x is int && y is int && z is int) {
-            final cell = (x, y, z);
-            if (model.cells.containsKey(cell)) {
-              cells.add(cell);
-            }
-          }
-        }
-      }
-      return cells;
-    } catch (_) {
-      return <Cell>{};
-    }
-  }
-
-  Future<void> save(Blueprint model, Set<Cell> placed) {
-    final snapshot = Set<Cell>.from(placed);
-    final modelId = model.id;
-    final validCells = snapshot.where(model.cells.containsKey).toList();
-
+  Future<void> save(
+    Blueprint model,
+    Set<Cell> placed, {
+    int seconds = 0,
+    int errors = 0,
+  }) {
+    final cells = placed
+        .where(model.cells.containsKey)
+        .map((c) => [c.$1, c.$2, c.$3])
+        .toList();
     return _enqueue(() async {
       final prefs = await SharedPreferences.getInstance();
-      final encoded = jsonEncode(
-        validCells.map((c) => <int>[c.$1, c.$2, c.$3]).toList(),
-      );
-      await _persist(prefs.setString(_modelKey(modelId), encoded));
+      final encoded = jsonEncode({
+        'cells': cells,
+        'seconds': seconds,
+        'errors': errors,
+      });
+      await _persist(prefs.setString(_modelKey(model.id), encoded));
+      if (cells.isNotEmpty && cells.length == model.cells.length) {
+        final key = _recordKey(model.id);
+        final score = gameScore(
+          correct: cells.length,
+          errors: errors,
+          seconds: seconds,
+        );
+        if (score > (prefs.getInt(key) ?? -1)) {
+          await _persist(prefs.setInt(key, score));
+        }
+      }
     });
   }
 
@@ -111,6 +155,8 @@ class FreeStore {
       final prefs = await SharedPreferences.getInstance();
       for (final id in ids) {
         await _persist(prefs.remove(_modelKey(id)));
+        await _persist(prefs.remove(_recordKey(id)));
+        await _persist(prefs.remove(_legacyKey(id)));
       }
       await _persist(prefs.remove(_lastModelKey));
     });

@@ -82,7 +82,7 @@ class MenuScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 NeonMenuButton(
                   key: const ValueKey('menu_new_game_button'),
-                  label: 'YENİ OYUN',
+                  label: 'Nanogram 3D',
                   icon: Icons.play_arrow_rounded,
                   highlighted: true,
                   neonColor: cyan,
@@ -94,7 +94,7 @@ class MenuScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 NeonMenuButton(
                   key: const ValueKey('free_mode_button'),
-                  label: 'SERBEST MOD',
+                  label: 'Hekzagram 3D',
                   icon: Icons.explore_rounded,
                   highlighted: true,
                   neonColor: cyan,

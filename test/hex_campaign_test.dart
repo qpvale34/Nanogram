@@ -1,0 +1,159 @@
+import 'package:reklam_getirisi_uygulamasi/free/hex_cup.dart';
+import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
+import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
+import 'package:reklam_getirisi_uygulamasi/free/free_screen.dart';
+import 'package:reklam_getirisi_uygulamasi/free/free_store.dart';
+import 'package:reklam_getirisi_uygulamasi/free/free_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'Hex campaign completion awards cup, records score, and replays',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final store = FreeStore('ADA');
+      for (final b in blueprints.take(8)) {
+        await store.save(b, b.cells.keys.toSet(), seconds: 10, errors: 2);
+      }
+
+      final last = blueprints[8];
+      final missingEntry = last.cells.entries.first;
+      final prefilled = last.cells.keys.toSet()..remove(missingEntry.key);
+      await store.save(last, prefilled, seconds: 10, errors: 2);
+      await store.select(last);
+
+      await tester.runAsync(() async {
+        await Future.wait([...blueprints, hexCup].map(FreeMesh.load));
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(home: FreeScreen(player: 'ADA')),
+      );
+      await tester.pumpAndSettle();
+
+      final targetTool = (missingEntry.value.$1, missingEntry.value.$2);
+      final toolFinder = find.byKey(
+        ValueKey('free_piece_${targetTool.$1.name}_${targetTool.$2.name}'),
+      );
+      await tester.scrollUntilVisible(
+        toolFinder,
+        100.0,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('free_tray')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(toolFinder);
+      await tester.pumpAndSettle();
+
+      tester.widget<FreeView>(find.byType(FreeView)).onCell(missingEntry.key);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(Glb3DViewer), findsOneWidget);
+
+      expect(find.byKey(const ValueKey('hex_cup')), findsOneWidget);
+      expect(find.textContaining('Senin skorun'), findsOneWidget);
+
+      final prefs = await SharedPreferences.getInstance();
+      final record = prefs.getInt('hex_record:ADA:${last.id}');
+      expect(record, isNotNull);
+      expect(record, last.cells.length * 100 - 2 * 50 - 10 * 2);
+      expect(find.textContaining('$record'), findsWidgets);
+
+      await tester.tap(find.byKey(const ValueKey('hex_replay')));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
+      expect(prefs.getInt('hex_record:ADA:${last.id}'), record);
+      expect(find.byKey(const ValueKey('hex_cup')), findsOneWidget);
+    },
+  );
+
+  testWidgets('Stage 2 models are initially locked in stage list UI', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.runAsync(() async {
+      await Future.wait(blueprints.map(FreeMesh.load));
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: FreeScreen(player: 'ADA')));
+    await tester.pumpAndSettle();
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('00:03'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('hex_stages')));
+    await tester.pumpAndSettle();
+
+    final modelTiles = tester.widgetList<ListTile>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is ListTile &&
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('hex_model_'),
+      ),
+    );
+    expect(modelTiles.any((t) => !t.enabled), isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    Navigator.of(tester.element(find.byType(ListTile).first)).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('00:03'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Finishing the third structure opens the next stage and resets its clock',
+    (tester) async {
+      final store = FreeStore('ADA');
+      for (final b in blueprints.take(2)) {
+        await store.save(b, b.cells.keys.toSet(), seconds: 12);
+      }
+      final b = blueprints[2];
+      final first = b.cells.entries.first;
+      await store.save(
+        b,
+        b.cells.keys.toSet()..remove(first.key),
+        seconds: 24,
+        errors: 2,
+      );
+      await store.select(b);
+      await tester.runAsync(() async {
+        await Future.wait(blueprints.take(4).map(FreeMesh.load));
+      });
+      await tester.pumpWidget(
+        const MaterialApp(home: FreeScreen(player: 'ADA')),
+      );
+      await tester.pumpAndSettle();
+      final tool = find.byKey(
+        ValueKey('free_piece_${first.value.$1.name}_${first.value.$2.name}'),
+      );
+      await tester.tap(tool);
+      await tester.pumpAndSettle();
+      tester.widget<FreeView>(find.byType(FreeView)).onCell(first.key);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('hex_cup')), findsNothing);
+      expect(find.text('Stage 1 tamamlandı!'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hex_next')));
+      await tester.pumpAndSettle();
+      final view = tester.widget<FreeView>(find.byType(FreeView));
+      expect(view.model, blueprints[3]);
+      expect(view.tool, isNull);
+      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text('0 hata'), findsOneWidget);
+    },
+  );
+}

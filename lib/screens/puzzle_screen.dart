@@ -1,3 +1,4 @@
+import '../models/game_score.dart';
 import '../widgets/gold_cup.dart';
 
 import 'dart:async';
@@ -67,10 +68,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   bool _demo = false;
   String get _time =>
       "${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}";
-  void _tempo() => widget.onTempo?.call(
-    _activePuzzle.stage,
-    1 + _seconds.clamp(0, 120) / 1000,
-  );
+  void _tempo() =>
+      widget.onTempo?.call(_activePuzzle.stage, musicTempo(_seconds));
   void _runClock() {
     _clock?.cancel();
     if (!widget.active || _puzzleCompleted) return;
@@ -321,9 +320,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _clock?.cancel();
     _score = _demo
         ? 0
-        : (_correct * 100 - _errors * 50 - _seconds * 2 - _hints * 100).clamp(
-            0,
-            999999,
+        : gameScore(
+            correct: _correct,
+            errors: _errors,
+            seconds: _seconds,
+            hints: _hints,
           );
     _best = _score;
     unawaited(_record(_activePuzzle.id, _score));

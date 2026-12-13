@@ -57,6 +57,8 @@ class FreeMesh {
 
     for (final entry in model.cells.entries) {
       final cell = entry.key;
+      // Fit the pedestal to the footprint, not handles or overhangs.
+      if (cell.$2 != 0) continue;
       final mesh = pieces[entry.value]!;
       for (int i = 0; i < mesh.vertexCount; i++) {
         final x = _unnormalizeAxis(mesh, i, 0) + cell.$1;

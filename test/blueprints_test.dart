@@ -37,10 +37,10 @@ bool _isReachable(Cell cell, Set<Cell> allCells) {
 }
 
 void main() {
-  test('blueprints contains 5 unique models', () {
-    expect(blueprints.length, 5);
+  test('blueprints contains 9 unique models', () {
+    expect(blueprints.length, 9);
     final ids = blueprints.map((b) => b.id).toSet();
-    expect(ids.length, 5);
+    expect(ids.length, 9);
     for (final bp in blueprints) {
       expect(bp.id.isNotEmpty, isTrue);
       expect(bp.title.isNotEmpty, isTrue);
@@ -52,7 +52,7 @@ void main() {
       final cells = bp.cells;
       expect(
         cells.length,
-        inInclusiveRange(65, 230),
+        inInclusiveRange(65, 300),
         reason: '${bp.id} has ${cells.length} cells',
       );
       expect(
