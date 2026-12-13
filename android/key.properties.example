@@ -1,0 +1,7 @@
+# Google Play Upload Keystore Configuration
+# Copy this file to android/key.properties (gitignored) and fill in your values.
+# Do NOT commit real credentials or keystore files.
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

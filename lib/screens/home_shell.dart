@@ -1,5 +1,6 @@
 import '../free/free_screen.dart';
 import 'player_screen.dart';
+import 'premium_access.dart';
 
 import 'dart:async';
 
@@ -44,7 +45,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted || _started) return;
       _name = prefs.getString('last_player') ?? '';
       _freeName = prefs.getString('free_player');
-      _resumeHex = prefs.getBool('resume_hex') ?? false;
+      setState(() => _premium = PremiumAccess.read(prefs));
       final ids = prefs.getStringList(_collectionKey) ?? [];
       if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
     } on MissingPluginException {
@@ -91,14 +92,37 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   String? _freeName;
-  bool _resumeHex = false;
+  bool _premium = false;
+  String? _checkpoint;
+  Future<bool> _requestPremium() async {
+    final ok = await PremiumAccess.request(context, active: _premium);
+    if (ok && mounted) setState(() => _premium = true);
+    return ok;
+  }
+
+  Future<void> _saveCheckpoint(String player, String? value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'nanogram_run:$player';
+      if (value == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, value);
+      }
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
   Future<void> _playFree({bool resume = false}) async {
     final player = (resume && _freeName != null)
         ? _freeName
         : await askPlayerName(context, previous: _freeName ?? _name);
     if (!mounted || player == null) return;
     _freeName = player;
-    _resumeHex = true;
+
     _hexStage = 1;
     _hexSpeed = 1;
     _inFree = true;
@@ -106,7 +130,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => FreeScreen(player: player, onTempo: _hexTempo),
+          builder: (_) => FreeScreen(
+            player: player,
+            onTempo: _hexTempo,
+            fresh: !resume,
+            premium: _premium,
+            onRequestPremium: _requestPremium,
+          ),
         ),
       );
     } finally {
@@ -169,7 +199,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _showGame(true);
       return;
     }
-    final name = await askPlayerName(context, previous: _name);
+    final name = !fresh && _name.isNotEmpty
+        ? _name
+        : await askPlayerName(context, previous: _name);
     if (name == null || !mounted) return;
     final ids = <String>{};
     try {
@@ -185,7 +217,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
       }
       await prefs.setString('last_player', name);
-      await prefs.setBool('resume_hex', false);
+      if (fresh) {
+        await prefs.remove('nanogram_run:$name');
+      }
+      _checkpoint = fresh ? null : prefs.getString('nanogram_run:$name');
     } on MissingPluginException {
       ids.addAll(_name == name ? _solvedIds : <String>{});
     } on PlatformException {
@@ -193,7 +228,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() {
-      _resumeHex = false;
       _name = name;
       _fresh = fresh;
       _runNumber++;
@@ -243,9 +277,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             enabled: !_inPlay,
             child: MenuScreen(
               solvedIds: _solvedIds,
-              hasStartedPlay: _started,
-              onContinue: () =>
-                  _resumeHex ? _playFree(resume: true) : _enter(false),
+              onContinue: () => _enter(false),
+              premium: _premium,
+              onPremium: _requestPremium,
+              onFreeContinue: () => _playFree(resume: true),
               onNewGame: () => _enter(true),
               onFreeMode: _playFree,
             ),
@@ -258,6 +293,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 active: _inPlay && !_appPaused,
                 onTempo: _onTempo,
                 playerName: _name,
+                checkpoint: _checkpoint,
+                onCheckpoint: (data) => _saveCheckpoint(_name, data),
+                premium: _premium,
+                onRequestPremium: _requestPremium,
                 initialPuzzleIndex: _fresh ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,

@@ -67,9 +67,10 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const Nanogram3DApp());
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('play_button')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mode_continue')));
+    await tester.pumpAndSettle();
     for (final letter in ['A', 'D', 'A']) {
       await tester.tap(find.byKey(ValueKey('letter_$letter')));
       await tester.pump();
@@ -112,6 +113,13 @@ void main() {
         final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
         expect(viewer.assetPath, puzzle.glbAssetPath);
         expect(viewer.autoRotate, isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(VoxelCanvas3D),
+            matching: find.byType(CustomPaint),
+          ),
+          findsWidgets,
+        );
         final second = await tester.startGesture(const Offset(180, 300));
         await tester.pump();
         await second.moveBy(const Offset(45, 20));
@@ -130,7 +138,7 @@ void main() {
     'Wrong ore animates, explodes, then offers retry after one second',
     (tester) async {
       await start(tester);
-      const channel = MethodChannel('com.reklamgetirisi/game_audio');
+      const channel = MethodChannel('com.nanogram3d.app/game_audio');
       final cues = <String>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -200,7 +208,26 @@ void main() {
       expect(find.byType(ConfettiOverlay), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       if (i < kBuiltInPuzzles.length - 1) {
-        await tester.tap(find.text('Sonraki Model'));
+        if (i == 2) {
+          await tester.tap(find.text('Premium ile aç'));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('premium_code')), findsOneWidget);
+          await tester.tap(find.text('Kapat'));
+          await tester.pumpAndSettle();
+          expect(find.text('Premium ile aç'), findsOneWidget);
+          await tester.tap(find.text('Premium ile aç'));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.byKey(const ValueKey('premium_code')),
+            '123456',
+          );
+          await tester.tap(find.byKey(const ValueKey('premium_submit')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.byKey(const ValueKey('premium_done')));
+        } else {
+          await tester.tap(find.text('Sonraki Model'));
+        }
         await tester.pumpAndSettle();
       }
     }

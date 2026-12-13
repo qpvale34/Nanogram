@@ -12,7 +12,7 @@ void main() {
     'Settings persist, sound follows play, and home preserves the board',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel('com.reklamgetirisi/game_audio');
+      const channel = MethodChannel('com.nanogram3d.app/game_audio');
       final updates = <Map>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -35,7 +35,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('play_button')));
+      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_continue')));
       await tester.pumpAndSettle();
       for (final letter in ['A', 'D', 'A']) {
         await tester.tap(find.byKey(ValueKey('letter_$letter')));
@@ -58,18 +60,31 @@ void main() {
       await tester.tapAt(tester.getTopLeft(canvas) + point);
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
+      // Relaunch must restore the board without asking for a player again.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_continue')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 30));
       expect(updates.last['speed'], 1.0);
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'menu');
-      await tester.tap(find.byKey(const ValueKey('play_button')));
+      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_continue')));
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('player_submit')));
       await tester.pumpAndSettle();
@@ -86,10 +101,12 @@ void main() {
       MaterialApp(
         home: MenuScreen(
           solvedIds: const {},
-          hasStartedPlay: false,
           onContinue: () {},
           onNewGame: () {},
           onFreeMode: () {},
+          onFreeContinue: () {},
+          onPremium: () {},
+          premium: false,
         ),
       ),
     );
@@ -134,4 +151,27 @@ void main() {
     expect(find.text('820'), findsOneWidget);
     expect(find.text('ALI'), findsNothing);
   });
+
+  testWidgets(
+    'Home has no OYUNA DEVAM ET and both mode buttons open dismissible two-action Dialog',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('OYUNA DEVAM ET'), findsNothing);
+
+      for (final key in ['menu_new_game_button', 'free_mode_button']) {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byKey(const ValueKey('mode_new_game')), findsOneWidget);
+        expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
+
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+      }
+    },
+  );
 }

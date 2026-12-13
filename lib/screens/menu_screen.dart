@@ -1,4 +1,6 @@
 import '../widgets/gold_cup.dart';
+import '../free/blueprints.dart';
+import '../free/free_mesh.dart';
 
 import 'package:flutter/material.dart';
 
@@ -13,14 +15,98 @@ class MenuScreen extends StatelessWidget {
   const MenuScreen({
     super.key,
     required this.solvedIds,
-    required this.hasStartedPlay,
+    required this.onFreeContinue,
+    required this.onPremium,
+    required this.premium,
     required this.onContinue,
     required this.onNewGame,
     required this.onFreeMode,
   });
 
   final Set<String> solvedIds;
-  final bool hasStartedPlay;
+  final bool premium;
+  final VoidCallback onPremium;
+  final VoidCallback onFreeContinue;
+  Future<void> _choose(BuildContext context, {required bool hex}) async {
+    GameFeedback.button(context);
+    const cyan = Color(0xff53dff6);
+    final name = hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    final thumbnail = hex
+        ? FreeMesh.load(blueprints.first).then((m) => m.full)
+        : GlbLoader.fromAsset(kBuiltInPuzzles.first.glbAssetPath);
+    final fresh = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xff071a2c),
+        insetPadding: const EdgeInsets.all(22),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: cyan),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 44),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kapat',
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded, color: cyan),
+                  ),
+                ],
+              ),
+              SizedBox(
+                height: 126,
+                child: GlbMeshIcon(mesh: thumbnail, zoom: 1.4),
+              ),
+              const SizedBox(height: 12),
+              NeonMenuButton(
+                key: const ValueKey('mode_new_game'),
+                label: 'YENİ OYUN',
+                icon: Icons.add_rounded,
+                highlighted: true,
+                neonColor: cyan,
+                onTap: () => Navigator.pop(ctx, true),
+              ),
+              const SizedBox(height: 10),
+              NeonMenuButton(
+                key: const ValueKey('mode_continue'),
+                label: 'DEVAM ET',
+                icon: Icons.play_arrow_rounded,
+                highlighted: true,
+                neonColor: cyan,
+                onTap: () => Navigator.pop(ctx, false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted || fresh == null) return;
+    GameFeedback.button(context);
+    if (hex) {
+      (fresh ? onFreeMode : onFreeContinue)();
+    } else {
+      (fresh ? onNewGame : onContinue)();
+    }
+  }
+
   final VoidCallback onContinue;
   final VoidCallback onNewGame;
   final VoidCallback onFreeMode;
@@ -69,27 +155,12 @@ class MenuScreen extends StatelessWidget {
                         ),
                 ),
                 NeonMenuButton(
-                  key: const ValueKey('play_button'),
-                  label: 'OYUNA DEVAM ET',
-                  icon: Icons.play_arrow_rounded,
-                  highlighted: true,
-                  neonColor: cyan,
-                  onTap: () {
-                    GameFeedback.button(context);
-                    onContinue();
-                  },
-                ),
-                const SizedBox(height: 10),
-                NeonMenuButton(
                   key: const ValueKey('menu_new_game_button'),
                   label: 'Nanogram 3D',
                   icon: Icons.play_arrow_rounded,
                   highlighted: true,
                   neonColor: cyan,
-                  onTap: () {
-                    GameFeedback.button(context);
-                    onNewGame();
-                  },
+                  onTap: () => _choose(context, hex: false),
                 ),
                 const SizedBox(height: 10),
                 NeonMenuButton(
@@ -98,9 +169,20 @@ class MenuScreen extends StatelessWidget {
                   icon: Icons.explore_rounded,
                   highlighted: true,
                   neonColor: cyan,
+                  onTap: () => _choose(context, hex: true),
+                ),
+                const SizedBox(height: 10),
+                NeonMenuButton(
+                  key: const ValueKey('menu_premium'),
+                  label: premium ? 'PREMIUM AKTİF' : 'PREMIUM',
+                  icon: premium
+                      ? Icons.workspace_premium_rounded
+                      : Icons.diamond_outlined,
+                  highlighted: true,
+                  neonColor: const Color(0xffffd374),
                   onTap: () {
                     GameFeedback.button(context);
-                    onFreeMode();
+                    onPremium();
                   },
                 ),
                 const SizedBox(height: 10),

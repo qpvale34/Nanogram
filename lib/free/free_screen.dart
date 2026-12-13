@@ -23,7 +23,16 @@ const _ice = Color(0xff68e7ff);
 const _deep = Color(0xff071424);
 
 class FreeScreen extends StatefulWidget {
-  const FreeScreen({super.key, required this.player, this.onTempo});
+  const FreeScreen({
+    super.key,
+    required this.player,
+    this.onTempo,
+    this.fresh = false,
+    this.premium = false,
+    this.onRequestPremium,
+  });
+  final bool fresh, premium;
+  final Future<bool> Function()? onRequestPremium;
   final void Function(int, double)? onTempo;
   final String player;
   @override
@@ -40,8 +49,20 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   HexRun get run => _runs[model.id]!;
   int get _index => blueprints.indexOf(model);
   int get _stage => _index ~/ 3 + 1;
-  bool get _wonAll => blueprints.every((b) => _runs[b.id]!.won);
-  bool _unlocked(Blueprint b) {
+  bool get _wonAll => _premium && blueprints.every((b) => _runs[b.id]!.won);
+  late bool _premium = widget.premium;
+  bool _paid(Blueprint b) => !_premium && blueprints.indexOf(b) >= 3;
+  bool _unlocked(Blueprint b) => !_paid(b) && _eligible(b);
+  Future<void> _chooseModel(Blueprint b) async {
+    if (_paid(b)) {
+      final ok = await widget.onRequestPremium?.call() ?? false;
+      if (!mounted || !ok) return;
+      setState(() => _premium = true);
+    }
+    if (b != model && _eligible(b)) _open(b);
+  }
+
+  bool _eligible(Blueprint b) {
     final past = _runs[b.id]!;
     return past.won ||
         past.placed.isNotEmpty ||
@@ -53,7 +74,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   Blueprint? get _next {
     for (int step = 1; step < blueprints.length; step++) {
       final b = blueprints[(_index + step) % blueprints.length];
-      if (!_runs[b.id]!.won && _unlocked(b)) return b;
+      if (!_runs[b.id]!.won && _eligible(b)) return b;
     }
     return null;
   }
@@ -156,12 +177,18 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       final progress = await _store.loadRuns(blueprints);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('free_player', widget.player);
-      await prefs.setBool('resume_hex', true);
       final last = await _store.lastModel();
       if (!mounted) return;
       _runs.addAll(progress);
       final saved = blueprints.where((m) => m.id == last).firstOrNull;
-      _open(saved != null && _unlocked(saved) ? saved : blueprints.first);
+      if (widget.fresh) {
+        final first = blueprints.first;
+        _runs[first.id]!.restart();
+        _open(first);
+        _track(_save());
+      } else {
+        _open(saved != null && _unlocked(saved) ? saved : blueprints.first);
+      }
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -387,7 +414,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                 for (final b in blueprints.skip(i).take(3))
                   ListTile(
                     key: ValueKey('hex_model_${b.id}'),
-                    enabled: _unlocked(b),
+                    enabled: _eligible(b),
                     contentPadding: EdgeInsets.zero,
                     leading: SizedBox(
                       width: 52,
@@ -407,14 +434,16 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                       ),
                     ),
                     subtitle: Text(
-                      !_unlocked(b)
+                      !_eligible(b)
                           ? 'Önceki aşamayı tamamla'
+                          : _paid(b)
+                          ? 'Premium ile aç'
                           : '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
                       if (b != model) {
-                        _open(b);
+                        after = () => _chooseModel(b);
                       } else if (_showCup) {
                         _toggleCup();
                       }
@@ -545,10 +574,14 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
             ),
             FilledButton(
               key: const ValueKey('hex_next'),
-              onPressed: () => next == null ? _pauseFor(_library) : _open(next),
+              onPressed: () => next == null
+                  ? _pauseFor(_library)
+                  : _pauseFor(() => _chooseModel(next)),
               child: Text(
                 next == null
                     ? 'Aşamalar'
+                    : _paid(next)
+                    ? 'Premium ile aç'
                     : blueprints.indexOf(next) ~/ 3 > _index ~/ 3
                     ? 'Sonraki Stage'
                     : 'Sonraki Model',

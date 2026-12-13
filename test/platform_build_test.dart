@@ -54,7 +54,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: PuzzleScreen(puzzle: puzzle, onPuzzleSolved: solved.add),
+            body: PuzzleScreen(
+              puzzle: puzzle,
+              premium: true,
+              onPuzzleSolved: solved.add,
+            ),
           ),
         ),
       );

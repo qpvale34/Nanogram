@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/nonogram_puzzle.dart';
@@ -244,7 +245,16 @@ class GlbMeshData {
 class GlbLoader {
   static final _assets = <String, Future<GlbMeshData>>{};
   static Future<GlbMeshData> fromAsset(String assetPath) =>
-      _assets.putIfAbsent(assetPath, () => _readAsset(assetPath));
+      _assets.putIfAbsent(assetPath, () async {
+        try {
+          final mesh = await _readAsset(assetPath);
+          _assets[assetPath] = SynchronousFuture(mesh);
+          return mesh;
+        } catch (_) {
+          _assets.remove(assetPath);
+          rethrow;
+        }
+      });
 
   static Future<GlbMeshData> _readAsset(String assetPath) async {
     final ByteData data = await rootBundle.load(assetPath);
@@ -715,6 +725,58 @@ class GlbMeshIcon extends StatelessWidget {
           )
         : const SizedBox.expand(),
   );
+}
+
+/// Reusable golden heart trophy widget using the heart_trophy GLB mesh with
+/// crown_gold replacing ruby_gloss while keeping the original pedestal.
+class GoldenHeart extends StatefulWidget {
+  const GoldenHeart({super.key, this.autoRotate = true});
+
+  final bool autoRotate;
+
+  @override
+  State<GoldenHeart> createState() => _GoldenHeartState();
+}
+
+class _GoldenHeartState extends State<GoldenHeart> {
+  static Future<GlbMeshData>? _goldenHeartFuture;
+
+  static Future<GlbMeshData> _loadGoldenHeart() {
+    return _goldenHeartFuture ??= () async {
+      final heart = await GlbLoader.fromAsset('assets/models/heart_trophy.glb');
+      final crown = await GlbLoader.fromAsset('assets/models/crown_trophy.glb');
+      final crownGold = crown.materials.firstWhere(
+        (m) => m.name == 'crown_gold',
+      );
+      final materials = heart.materials
+          .map((m) => m.name == 'ruby_gloss' ? crownGold : m)
+          .toList(growable: false);
+      return GlbMeshData(
+        vertices: heart.vertices,
+        triangles: heart.triangles,
+        materials: materials,
+        normCenter: heart.normCenter,
+        normRadius: heart.normRadius,
+        materialStyle: heart.materialStyle,
+      );
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<GlbMeshData>(
+      future: _loadGoldenHeart(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox.shrink();
+        }
+        return Glb3DViewer.fromMesh(
+          mesh: snapshot.data!,
+          autoRotate: widget.autoRotate,
+        );
+      },
+    );
+  }
 }
 
 class Glb3DViewer extends StatefulWidget {

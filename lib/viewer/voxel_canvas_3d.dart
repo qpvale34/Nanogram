@@ -254,6 +254,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   void _onTick(Duration elapsed) {
+    if (VoxelCanvas3D.previewHoldNotifier.value) {
+      _lastTick = elapsed;
+      return;
+    }
     final delta = (elapsed - _lastTick).inMicroseconds / 1000000;
     _lastTick = elapsed;
     setState(() => _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi));
@@ -415,97 +419,85 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
           );
         }
 
-        return ValueListenableBuilder<bool>(
-          valueListenable: VoxelCanvas3D.previewHoldNotifier,
-          builder: (BuildContext context, bool isHeld, Widget? child) {
-            if (isHeld) {
-              return const ColoredBox(color: Color(0xFF10131C));
-            }
-            return child!;
-          },
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(
+              child: CustomPaint(
+                size: _viewportSize,
+                painter: _VoxelBackdropPainter(camera: cam),
+              ),
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onScaleStart: (ScaleStartDetails details) {
+                _baseZoom = _zoom;
+              },
+              onScaleUpdate: (ScaleUpdateDetails details) {
+                setState(() {
+                  if (details.pointerCount >= 2) {
+                    if (details.scale != 1.0) {
+                      _zoom = (_baseZoom * details.scale).clamp(
+                        _minZoom,
+                        _maxZoom,
+                      );
+                    }
+                    final maxPanX = _viewportSize.width * 0.45;
+                    final maxPanY = _viewportSize.height * 0.45;
+                    _pan = Offset(
+                      (_pan.dx + details.focalPointDelta.dx).clamp(
+                        -maxPanX,
+                        maxPanX,
+                      ),
+                      (_pan.dy + details.focalPointDelta.dy).clamp(
+                        -maxPanY,
+                        maxPanY,
+                      ),
+                    );
+                  } else {
+                    _yaw += details.focalPointDelta.dx * 0.01;
+                    _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
+                        .clamp(0.12, 1.18);
+                  }
+                });
+              },
+
+              onTapUp: _handleTapUp,
+              child: Transform.translate(
+                offset: shake,
                 child: CustomPaint(
                   size: _viewportSize,
-                  painter: _VoxelBackdropPainter(camera: cam),
-                ),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: (ScaleStartDetails details) {
-                  _baseZoom = _zoom;
-                },
-                onScaleUpdate: (ScaleUpdateDetails details) {
-                  setState(() {
-                    if (details.pointerCount >= 2) {
-                      if (details.scale != 1.0) {
-                        _zoom = (_baseZoom * details.scale).clamp(
-                          _minZoom,
-                          _maxZoom,
-                        );
-                      }
-                      final maxPanX = _viewportSize.width * 0.45;
-                      final maxPanY = _viewportSize.height * 0.45;
-                      _pan = Offset(
-                        (_pan.dx + details.focalPointDelta.dx).clamp(
-                          -maxPanX,
-                          maxPanX,
-                        ),
-                        (_pan.dy + details.focalPointDelta.dy).clamp(
-                          -maxPanY,
-                          maxPanY,
-                        ),
-                      );
-                    } else {
-                      _yaw += details.focalPointDelta.dx * 0.01;
-                      _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
-                          .clamp(0.12, 1.18);
-                    }
-                  });
-                },
-
-                onTapUp: _handleTapUp,
-                child: Transform.translate(
-                  offset: shake,
-                  child: CustomPaint(
-                    size: _viewportSize,
-                    painter: _VoxelWorldPainter(
-                      puzzle: widget.puzzle,
-                      placed: widget.placed,
-                      pendingCell: widget.pendingCell,
-                      pendingOre: widget.pendingOre,
-                      placementProgress: widget.placementProgress,
-                      placementStyle: GameSettingsScope.of(context)
-                          .placementStyle,
-                      reducedMotion: GameSettingsScope.of(context)
-                          .reducedMotion,
-                      completed: widget.completed,
-                      explosion: widget.explosion,
-                      pendingBlock: _blocks[widget.pendingOre],
-                      camera: cam,
-                      glbMesh: _glbMesh,
-                      glbTriCells: _glbTriCells,
-                      glbWorldVerts: _glbWorldVerts,
-                    ),
+                  painter: _VoxelWorldPainter(
+                    puzzle: widget.puzzle,
+                    placed: widget.placed,
+                    pendingCell: widget.pendingCell,
+                    pendingOre: widget.pendingOre,
+                    placementProgress: widget.placementProgress,
+                    placementStyle: GameSettingsScope.of(context)
+                        .placementStyle,
+                    reducedMotion: GameSettingsScope.of(context).reducedMotion,
+                    completed: widget.completed,
+                    explosion: widget.explosion,
+                    pendingBlock: _blocks[widget.pendingOre],
+                    camera: cam,
+                    glbMesh: _glbMesh,
+                    glbTriCells: _glbTriCells,
+                    glbWorldVerts: _glbWorldVerts,
                   ),
                 ),
               ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: IconButton.filledTonal(
-                  key: const ValueKey('rotation_toggle'),
-                  tooltip: _rotating
-                      ? 'Döndürmeyi durdur'
-                      : 'Döndürmeyi başlat',
-                  onPressed: _toggleRotation,
-                  icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
-                ),
+            ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: IconButton.filledTonal(
+                key: const ValueKey('rotation_toggle'),
+                tooltip: _rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
+                onPressed: _toggleRotation,
+                icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );

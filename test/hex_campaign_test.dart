@@ -38,7 +38,7 @@ void main() {
       });
 
       await tester.pumpWidget(
-        const MaterialApp(home: FreeScreen(player: 'ADA')),
+        const MaterialApp(home: FreeScreen(player: 'ADA', premium: true)),
       );
       await tester.pumpAndSettle();
 
@@ -134,8 +134,14 @@ void main() {
       await tester.runAsync(() async {
         await Future.wait(blueprints.take(4).map(FreeMesh.load));
       });
+      int requests = 0;
       await tester.pumpWidget(
-        const MaterialApp(home: FreeScreen(player: 'ADA')),
+        MaterialApp(
+          home: FreeScreen(
+            player: 'ADA',
+            onRequestPremium: () async => ++requests == 2,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       final tool = find.byKey(
@@ -149,6 +155,11 @@ void main() {
       expect(find.text('Stage 1 tamamlandı!'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('hex_next')));
       await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(tester.widget<FreeView>(find.byType(FreeView)).model, b);
+      await tester.tap(find.byKey(const ValueKey('hex_next')));
+      await tester.pumpAndSettle();
+      expect(requests, 2);
       final view = tester.widget<FreeView>(find.byType(FreeView));
       expect(view.model, blueprints[3]);
       expect(view.tool, isNull);

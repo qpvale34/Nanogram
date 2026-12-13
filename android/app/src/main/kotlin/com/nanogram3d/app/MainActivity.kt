@@ -1,4 +1,4 @@
-package com.reklamgetirisi.reklam_getirisi_uygulamasi
+package com.nanogram3d.app
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val CHANNEL = "com.reklamgetirisi/game_audio"
+        private const val CHANNEL = "com.nanogram3d.app/game_audio"
     }
 
     private var soundPool: SoundPool? = null
@@ -37,6 +37,8 @@ class MainActivity : FlutterActivity() {
     private var effectsVolume: Float = 1.0f
     private var ambienceVolume: Float = 0.5f
     private var ambienceSpeed: Float = 1.0f
+    private var appliedAmbienceVolume: Float = -1.0f
+    private var appliedAmbienceSpeed: Float = 1.0f
     private var resumed = false
     private var isPlayingDesired: Boolean = false
 
@@ -141,23 +143,29 @@ class MainActivity : FlutterActivity() {
             }
         }
         ambienceTrack = null
+        appliedAmbienceVolume = -1.0f
+        appliedAmbienceSpeed = 1.0f
     }
 
     private fun applyAmbienceSpeed(track: AudioTrack) {
+        // Coalesce tiny one-second updates. Always apply a reset or the final cap.
+        if (appliedAmbienceSpeed == ambienceSpeed) return
+        if (ambienceSpeed > 1f && ambienceSpeed < 1.12f &&
+            kotlin.math.abs(appliedAmbienceSpeed - ambienceSpeed) < 0.0049f) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val params = track.playbackParams
-                if (params.speed != ambienceSpeed || params.pitch != 1.0f) {
-                    track.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
-                }
+                track.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
             } else {
                 track.setPlaybackRate((ambienceSampleRate * ambienceSpeed).toInt())
             }
+            appliedAmbienceSpeed = ambienceSpeed
         } catch (_: Exception) {
         }
     }
 
     private fun applyAmbienceVolume(track: AudioTrack) {
+        if (kotlin.math.abs(appliedAmbienceVolume - ambienceVolume) <= 0.001f) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 track.setVolume(ambienceVolume)
@@ -165,6 +173,7 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 track.setStereoVolume(ambienceVolume, ambienceVolume)
             }
+            appliedAmbienceVolume = ambienceVolume
         } catch (_: Exception) {
         }
     }
@@ -363,10 +372,12 @@ class MainActivity : FlutterActivity() {
 
                 ambienceSampleRate = decoded.sampleRate
                 ambienceTrack = audioTrack
+                appliedAmbienceVolume = -1.0f
+                appliedAmbienceSpeed = 1.0f
                 applyAmbienceVolume(audioTrack)
                 if (resumed && isPlayingDesired && ambienceVolume > 0f) {
-                    audioTrack.play()
                     applyAmbienceSpeed(audioTrack)
+                    audioTrack.play()
                 }
             }
         }
@@ -378,10 +389,10 @@ class MainActivity : FlutterActivity() {
             val existing = ambienceTrack
             if (existing != null) {
                 applyAmbienceVolume(existing)
+                applyAmbienceSpeed(existing)
                 if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
                     existing.play()
                 }
-                applyAmbienceSpeed(existing)
             } else {
                 val resId = when (trackName) {
                     "menu" -> R.raw.menu_music

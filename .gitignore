@@ -54,6 +54,7 @@ __pycache__/
 .agents/codemap/session_digest.md
 android/signing.secrets/
 android/signing.properties
+android/key.properties
 **/keystore/
 *.jks
 *.keystore

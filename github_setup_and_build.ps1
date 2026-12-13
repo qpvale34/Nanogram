@@ -140,8 +140,8 @@ jobs:
             echo "org.gradle.parallel=true" >> android/gradle.properties
           fi
 
-      - name: Build Android Release APK (arm64 + obfuscate)
-        run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
+      - name: Build Android test APK (arm64 profile)
+        run: flutter build apk --profile --target-platform android-arm64 --split-debug-info=build/symbols
 
       - name: Archive debug symbols
         run: cd build && zip -r symbols.zip symbols
@@ -151,7 +151,7 @@ jobs:
         with:
           name: android-release-apk
           path: |
-            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-profile.apk
             build/symbols.zip
           retention-days: 14
 '@

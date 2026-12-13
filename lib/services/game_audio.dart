@@ -4,7 +4,7 @@ class GameAudio {
   GameAudio._();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.reklamgetirisi/game_audio',
+    'com.nanogram3d.app/game_audio',
   );
 
   static Future<void> play(String cue) async {

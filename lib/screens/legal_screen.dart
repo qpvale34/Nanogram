@@ -24,12 +24,11 @@ class LegalScreen extends StatelessWidget {
             accent: accent,
             title: 'Gizlilik Politikası',
             body:
-                'Nanogram 3D tamamen çevrimdışı ve yerel olarak çalışan bir '
-                'bulmaca oyunudur. Uygulama; kişisel veri, konum, cihaz '
-                'kimliği, kullanım analitiği veya reklam verisi toplamaz, '
-                'işlemez ve üçüncü taraflarla paylaşmaz.\n\n'
-                'Tamamladığınız kupalar ve ses, titreşim, hareket, vurgu rengi '
-                'tercihleriniz cihazınızda saklanır. Paylaş düğmesi seçtiğiniz '
+                'Nanogram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
+                'ilerlemeniz, puanlarınız, kupalarınız ve tercihleriniz cihazda '
+                'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
+                've puanlarınızı görebilir.\n\n'
+                'Uygulama bu kayıtları bir sunucuya göndermez. Paylaş düğmesi seçtiğiniz '
                 'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.',
           ),
           const SizedBox(height: 14),

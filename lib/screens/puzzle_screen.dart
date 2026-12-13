@@ -1,4 +1,5 @@
 import '../models/game_score.dart';
+import '../models/puzzle_checkpoint.dart';
 import '../widgets/gold_cup.dart';
 
 import 'dart:async';
@@ -27,6 +28,10 @@ class PuzzleScreen extends StatefulWidget {
     this.playerName = 'OYU',
     this.active = true,
     this.onTempo,
+    this.checkpoint,
+    this.onCheckpoint,
+    this.onRequestPremium,
+    this.premium = false,
   });
 
   final String playerName;
@@ -37,6 +42,10 @@ class PuzzleScreen extends StatefulWidget {
   final List<NonogramPuzzle>? puzzles;
   final Set<String>? solvedIds;
   final ValueChanged<String>? onPuzzleSolved;
+  final String? checkpoint;
+  final ValueChanged<String?>? onCheckpoint;
+  final Future<bool> Function()? onRequestPremium;
+  final bool premium;
 
   List<NonogramPuzzle> get _puzzles {
     if (puzzles != null && puzzles!.isNotEmpty) {
@@ -52,7 +61,7 @@ class PuzzleScreen extends StatefulWidget {
 }
 
 class _PuzzleScreenState extends State<PuzzleScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final GlobalKey<VoxelCanvas3DState> _canvasKey =
       GlobalKey<VoxelCanvas3DState>();
 
@@ -70,9 +79,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       "${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}";
   void _tempo() =>
       widget.onTempo?.call(_activePuzzle.stage, musicTempo(_seconds));
+  bool _isLocked(NonogramPuzzle puzzle) => puzzle.stage > 1 && !widget.premium;
+
   void _runClock() {
     _clock?.cancel();
-    if (!widget.active || _puzzleCompleted) return;
+    if (!widget.active || _puzzleCompleted || _isLocked(_activePuzzle)) return;
     _tempo();
     _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
       _elapsed.value = ++_seconds;
@@ -119,15 +130,28 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final next = widget._puzzles.indexWhere(
-      (p) => !(widget.solvedIds?.contains(p.id) ?? false),
+      (p) => !(widget.solvedIds?.contains(p.id) ?? false) && !_isLocked(p),
     );
     if (next >= 0) _puzzleIndex = next;
     if (widget.initialPuzzleIndex != null) {
-      _puzzleIndex = widget.initialPuzzleIndex!.clamp(
+      final clamped = widget.initialPuzzleIndex!.clamp(
         0,
         widget._puzzles.length - 1,
       );
+      if (!_isLocked(widget._puzzles[clamped])) {
+        _puzzleIndex = clamped;
+      }
+    }
+    if (widget.puzzle == null && widget.checkpoint != null) {
+      final savedId = PuzzleCheckpoint.extractPuzzleId(widget.checkpoint);
+      if (savedId != null) {
+        final savedIndex = widget._puzzles.indexWhere((p) => p.id == savedId);
+        if (savedIndex >= 0 && !_isLocked(widget._puzzles[savedIndex])) {
+          _puzzleIndex = savedIndex;
+        }
+      }
     }
     _placementController =
         AnimationController(
@@ -149,19 +173,52 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           });
         });
 
-    _initPuzzleState();
+    _initPuzzleState(restoreCheckpoint: true);
+    if (_isLocked(_activePuzzle)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_requestUnlockForActivePuzzle());
+      });
+    }
+  }
+
+  Future<void> _requestUnlockForActivePuzzle() async {
+    _clock?.cancel();
+    final unlocked = await widget.onRequestPremium?.call() ?? false;
+    if (!mounted) return;
+    if (unlocked) {
+      setState(() => _initPuzzleState(restoreCheckpoint: true));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _saveCheckpoint();
+    }
   }
 
   @override
   void didUpdateWidget(covariant PuzzleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) _runClock();
+    if (oldWidget.active != widget.active) {
+      if (!widget.active) _saveCheckpoint();
+      _runClock();
+    }
+    if (oldWidget.premium != widget.premium && widget.premium) {
+      _runClock();
+    }
     if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
-      setState(_initPuzzleState);
+      if (_isLocked(widget.puzzle!)) {
+        unawaited(_requestUnlockForActivePuzzle());
+      } else {
+        setState(() => _initPuzzleState(restoreCheckpoint: true));
+      }
     }
   }
 
-  void _initPuzzleState() {
+  void _initPuzzleState({bool restoreCheckpoint = false}) {
     _placementController.stop();
     _pendingCell = null;
     _pendingOre = null;
@@ -177,12 +234,46 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _seconds = _correct = _errors = _score = _best = _hints = 0;
     _demo = false;
     _elapsed.value = 0;
-    _runClock();
     _explosion = null;
+
+    if (restoreCheckpoint && !_isLocked(_activePuzzle)) {
+      final restored = PuzzleCheckpoint.tryDecode(
+        widget.checkpoint,
+        _activePuzzle,
+      );
+      if (restored != null) {
+        _placed = restored.placed;
+        _selectedOre = restored.selectedOre;
+        _seconds = restored.seconds;
+        _errors = restored.errors;
+        _correct = restored.correct;
+        _hints = restored.hints;
+        _elapsed.value = _seconds;
+      }
+    } else if (!restoreCheckpoint) {
+      widget.onCheckpoint?.call(null);
+    }
+    _runClock();
+  }
+
+  void _saveCheckpoint() {
+    if (_puzzleCompleted || _demo || _isLocked(_activePuzzle)) return;
+    widget.onCheckpoint?.call(
+      PuzzleCheckpoint(
+        puzzleId: _activePuzzle.id,
+        placed: _placed,
+        selectedOre: _selectedOre,
+        seconds: _seconds,
+        errors: _errors,
+        correct: _correct,
+        hints: _hints,
+      ).encode(),
+    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _elapsed.dispose();
     _clock?.cancel();
     _explosionPopupTimer?.cancel();
@@ -201,12 +292,23 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     return counts;
   }
 
-  void _selectPuzzle(int index) {
+  Future<void> _selectPuzzle(int index) async {
     if (index == _puzzleIndex) return;
+    final target = widget._puzzles[index];
+    if (_isLocked(target)) {
+      _clock?.cancel();
+      final unlocked = await widget.onRequestPremium?.call() ?? false;
+      if (!mounted) return;
+      if (!unlocked) {
+        _runClock();
+        return;
+      }
+    }
     setState(() {
       _puzzleIndex = index;
       _initPuzzleState();
     });
+    _saveCheckpoint();
   }
 
   void _onCellTap(int row, int col) {
@@ -235,6 +337,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _pendingOre = null;
     if (target != ore) {
       _errors++;
+      _saveCheckpoint();
       _explode(row, col, ore, target);
       return;
     }
@@ -246,7 +349,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (GameSettingsScope.of(context).hapticsEnabled) {
       HapticFeedback.lightImpact();
     }
-    if (_remainingOreCounts.values.every((n) => n == 0)) _onPuzzleCompleted();
+    if (_remainingOreCounts.values.every((n) => n == 0)) {
+      _onPuzzleCompleted();
+    } else {
+      _saveCheckpoint();
+    }
   }
 
   void _explode(int row, int col, OreType ore, OreType? target) {
@@ -329,6 +436,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _best = _score;
     unawaited(_record(_activePuzzle.id, _score));
     unawaited(GameAudio.play('win_chimes'));
+    widget.onCheckpoint?.call(null);
     widget.onPuzzleSolved?.call(_activePuzzle.id);
     setState(() {
       _puzzleCompleted = true;
@@ -365,6 +473,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_isLocked(_activePuzzle)) {
+      return const Center(child: Text('Premium gerekli'));
+    }
     final nextModel = _nextModelIndex;
     final List<NonogramPuzzle> puzzles = widget._puzzles;
 
@@ -540,9 +651,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                         ),
-                                        child: const Text(
-                                          'Sonraki Model',
-                                          style: TextStyle(
+                                        child: Text(
+                                          _isLocked(puzzles[nextModel])
+                                              ? 'Premium ile aç'
+                                              : 'Sonraki Model',
+                                          style: const TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w900,
                                           ),
@@ -634,6 +747,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                   GameFeedback.block(context);
                   unawaited(GameAudio.play('ore_select'));
                   setState(() => _selectedOre = ore);
+                  _saveCheckpoint();
                 },
                 onSelectPuzzle: _selectPuzzle,
                 onHint: _useHint,
