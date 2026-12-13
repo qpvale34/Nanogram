@@ -1,10 +1,13 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../settings/game_settings.dart';
+import '../viewer/glb_3d_viewer.dart';
+import 'free_mesh.dart';
 import 'free_model.dart';
-import 'solid.dart';
 
 enum ViewSide {
   front('Ön', 0, 0),
@@ -25,87 +28,66 @@ class _Camera {
         s = math.sin(yaw),
         u = math.sin(pitch),
         v = math.cos(pitch);
-    eye = V(s * v, u, c * v);
-    right = V(c, 0, -s);
+    eye = _Vec(s * v, u, c * v);
+    right = _Vec(c, 0, -s);
     up = eye.cross(right);
   }
-  late final V eye, right, up;
-  Offset project(V p) => Offset(p.dot(right), -p.dot(up));
+  late final _Vec eye, right, up;
+  Offset project(_Vec p) => Offset(p.dot(right), -p.dot(up));
 }
 
-class _Surface {
-  _Surface(this.path, this.light);
-  final Path path;
-  final double light;
+class _Vec {
+  const _Vec(this.x, this.y, this.z);
+  final double x, y, z;
+  _Vec operator +(_Vec b) => _Vec(x + b.x, y + b.y, z + b.z);
+  _Vec operator -(_Vec b) => _Vec(x - b.x, y - b.y, z - b.z);
+  _Vec operator *(double t) => _Vec(x * t, y * t, z * t);
+  double dot(_Vec b) => x * b.x + y * b.y + z * b.z;
+  _Vec cross(_Vec b) =>
+      _Vec(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x);
+  _Vec get unit => this * (1 / math.sqrt(dot(this)));
 }
 
-List<_Surface> _surfaces(_Camera camera, BlockShape shape, int yaw) {
-  final faces =
-      solid(
-        shape,
-        yaw,
-      ).where((face) => face.normal.dot(camera.eye) > 1e-6).toList()..sort(
-        (a, b) => a.center.dot(camera.eye).compareTo(b.center.dot(camera.eye)),
+// The same projected cage determines visible geometry and pointer hits.
+class _Cage {
+  _Cage(_Camera camera) {
+    const h = .455;
+    final points = [
+      for (var i = 0; i < 8; i++)
+        camera.project(
+          _Vec(i.isOdd ? h : -h, i & 2 == 0 ? -h : h, i & 4 == 0 ? -h : h),
+        ),
+    ];
+    for (final (axis, direction) in [
+      (1, camera.eye.x),
+      (2, camera.eye.y),
+      (4, camera.eye.z),
+    ]) {
+      if (direction.abs() < 1e-7) continue;
+      final start = direction > 0 ? axis : 0;
+      final a = axis == 1 ? 2 : 1;
+      final b = axis == 4 ? 2 : 4;
+      faces.add(
+        Path()..addPolygon([
+          points[start],
+          points[start + a],
+          points[start + a + b],
+          points[start + b],
+        ], true),
       );
-  return [
-    for (final face in faces)
-      _Surface(
-        Path()..addPolygon(face.points.map(camera.project).toList(), true),
-        face.normal.dot(camera.up) * .35 -
-            face.normal.dot(camera.right) * .24 +
-            face.normal.dot(camera.eye) * .06,
-      ),
-  ];
-}
-
-void _paintBlock(
-  Canvas canvas,
-  List<_Surface> faces,
-  Color color,
-  double scale, {
-  required bool built,
-  required bool highlight,
-}) {
-  final fill = Paint(),
-      edge = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.round;
-  for (final f in faces) {
-    final shade = Color.lerp(
-      color,
-      f.light > 0 ? Colors.white : Colors.black,
-      f.light.abs().clamp(0, .54),
-    )!;
-    fill.color = built
-        ? shade
-        : Color.lerp(const Color(0xff101e30), shade, highlight ? 0.45 : .17)!;
-    edge.color = built
-        ? Color.lerp(shade, Colors.white, .29)!
-        : highlight
-        ? const Color(0xff77f5ff)
-        : const Color(0xff516780);
-    edge.strokeWidth =
-        (built
-            ? 0.55
-            : highlight
-            ? 1.25
-            : .62) /
-        scale;
-    canvas.drawPath(f.path, fill);
-    canvas.drawPath(f.path, edge);
+    }
   }
+  final faces = <Path>[];
+  bool contains(Offset p) => faces.any((f) => f.contains(p));
 }
 
 class _Layer {
-  _Layer(this.cell, this.center, this.depth, this.faces);
+  _Layer(this.cell, this.center, this.depth);
   final Cell cell;
   final Offset center;
   final double depth;
-  final List<_Surface> faces;
 }
 
-// One projected scene for both paint and picking. Geometry is reused until
-// the view changes, even when the player changes the selected material.
 class FreeProjection {
   FreeProjection(
     Blueprint model,
@@ -114,72 +96,196 @@ class FreeProjection {
     double pitch, {
     double zoom = 1,
     Offset pan = Offset.zero,
-  }) {
-    final camera = _Camera(yaw, pitch);
-    final profiles = <(BlockShape, int), List<_Surface>>{};
+  }) : _camera = _Camera(yaw, pitch) {
+    _cage = _Cage(_camera);
     Rect? bounds;
-    for (final entry in model.cells.entries) {
-      final (x, y, z) = entry.key;
-      final center = V(x.toDouble(), y.toDouble(), z.toDouble());
-      final (_, shape, turn) = entry.value;
-      final faces = profiles.putIfAbsent((
-        shape,
-        turn,
-      ), () => _surfaces(camera, shape, turn));
-      final pt = camera.project(center);
-      layers.add(_Layer(entry.key, pt, center.dot(camera.eye), faces));
-      final rect = Rect.fromCircle(center: pt, radius: .81);
-      bounds = bounds?.expandToInclude(rect) ?? rect;
+    void include(Offset p, double margin) {
+      final r = Rect.fromCircle(center: p, radius: margin);
+      bounds = bounds?.expandToInclude(r) ?? r;
     }
-    layers.sort((a, b) => a.depth.compareTo(b.depth));
+
+    var minX = 0, minZ = 0, maxX = 0, maxZ = 0;
+    for (final cell in model.cells.keys) {
+      final (x, y, z) = cell;
+      minX = math.min(minX, x);
+      minZ = math.min(minZ, z);
+      maxX = math.max(maxX, x);
+      maxZ = math.max(maxZ, z);
+      final center = _Vec(x.toDouble(), y.toDouble(), z.toDouble());
+      final pt = _camera.project(center);
+      _layers.add(_Layer(cell, pt, center.dot(_camera.eye)));
+      include(pt, .86);
+    }
+    // The original Sculta slate base is 1.80 wide under a 1.25 gold top.
+    // Blend its framing out at steep angles, keeping the grid easy to tap.
+    final fit = (1 - (pitch.abs() - 1.05).clamp(0.0, .5) * 2);
+    if (fit > 0) {
+      List<double> limits(int low, int high) {
+        final mid = (low + high) * .5;
+        final extent = (high - low + .91) * .5 * 1.8 / 1.25 * fit;
+        return [mid - extent, mid + extent];
+      }
+
+      for (final x in limits(minX, maxX)) {
+        for (final z in limits(minZ, maxZ)) {
+          include(_camera.project(_Vec(x, -2.96, z)), .35);
+          include(_camera.project(_Vec(x, -.5, z)), .35);
+        }
+      }
+    }
+    _layers.sort((a, b) => a.depth.compareTo(b.depth));
     final box = bounds!;
     scale = zoom * math.min(size.width / box.width, size.height / box.height);
     origin = size.center(pan) - box.center * scale;
   }
-  final layers = <_Layer>[];
+  final _Camera _camera;
+  bool get showBase => _camera.eye.y >= 0 && _camera.eye.y < .87;
+  late final _Cage _cage;
+  final _layers = <_Layer>[];
   late final Offset origin;
   late final double scale;
   Offset centerOf(Cell cell) =>
-      origin + layers.firstWhere((e) => e.cell == cell).center * scale;
+      origin + _layers.firstWhere((e) => e.cell == cell).center * scale;
   Cell? pick(Offset local) {
     final p = (local - origin) / scale;
-    for (final layer in layers.reversed) {
-      final delta = p - layer.center;
-      if (delta.distanceSquared > .8) continue;
-      if (layer.faces.any((f) => f.path.contains(delta))) return layer.cell;
-      // The hollow centre of a ring is also a usable touch target.
-      if (delta.distanceSquared < .06) return layer.cell;
+    for (final layer in _layers.reversed) {
+      final d = p - layer.center;
+      if (d.distanceSquared < .8 && _cage.contains(d)) return layer.cell;
     }
     return null;
   }
+
+  // One shaded vertex batch per distinct material/shape/turn and _camera.
+  final _batches = <GlbMeshData, ui.Vertices>{};
+  ui.Vertices batch(GlbMeshData mesh, {bool pedestal = false}) =>
+      _batches.putIfAbsent(mesh, () {
+        double raw(int i) =>
+            mesh.vertices[i] * mesh.normRadius + mesh.normCenter[i % 3];
+        final points = [
+          for (int i = 0; i < mesh.vertices.length; i += 3)
+            _Vec(raw(i), raw(i + 1), raw(i + 2)),
+        ];
+        final xy = points.map(_camera.project).toList();
+        final visible = <(int, double, GlbTriangle, Color)>[];
+        for (final t in mesh.triangles) {
+          final a = points[t.i0], b = points[t.i1], c = points[t.i2];
+          final normal = (b - a).cross(c - a);
+          if (normal.dot(_camera.eye) <= 1e-10) continue;
+          final n = normal.unit;
+          final mat = mesh.materials[t.materialIndex];
+          final color = mat.studioColor(
+            n.dot(_camera.right),
+            n.dot(_camera.up),
+            n.dot(_camera.eye),
+            materialStyle: pedestal ? null : MaterialStyle.metal,
+          );
+          visible.add((
+            mat.trophyPaintOrder(1),
+            (a + b + c).dot(_camera.eye),
+            t,
+            color,
+          ));
+        }
+        visible.sort(
+          (a, b) => a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1),
+        );
+        final vertices = <Offset>[], colors = <Color>[];
+        for (final (_, _, t, color) in visible) {
+          vertices
+            ..add(xy[t.i0])
+            ..add(xy[t.i1])
+            ..add(xy[t.i2]);
+          colors
+            ..add(color)
+            ..add(color)
+            ..add(color);
+        }
+        return ui.Vertices(ui.VertexMode.triangles, vertices, colors: colors);
+      });
 }
 
 class _Scene extends CustomPainter {
-  _Scene(this.model, this.view, this.placed, this.tool, this.preview);
+  _Scene(
+    this.model,
+    this.view,
+    this.placed,
+    this.mesh,
+    this.effect,
+    this.target,
+    this.wrong,
+    this.style,
+  ) : super(repaint: effect);
   final Blueprint model;
   final FreeProjection view;
   final Set<Cell> placed;
-  final Tool? tool;
-  final bool preview;
+  final FreeMesh mesh;
+  final Animation<double> effect;
+  final Cell? target;
+  final bool wrong;
+  final PlacementStyle style;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     canvas.translate(view.origin.dx, view.origin.dy);
     canvas.scale(view.scale);
-    for (final layer in view.layers) {
-      final piece = model.cells[layer.cell]!;
+    final batchPaint = Paint()..isAntiAlias = false;
+    if (view.showBase) {
+      canvas.drawVertices(
+        view.batch(mesh.base, pedestal: true),
+        ui.BlendMode.dst,
+        batchPaint,
+      );
+    }
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .85 / view.scale;
+    final fill = Paint();
+    final t = effect.value;
+    for (final layer in view._layers) {
+      final active = layer.cell == target && t < 1;
       canvas.save();
       canvas.translate(layer.center.dx, layer.center.dy);
-      _paintBlock(
-        canvas,
-        layer.faces,
-        piece.$1.baseColor,
-        view.scale,
-        built: preview || placed.contains(layer.cell),
-        highlight: piece.tool == tool,
-      );
+      if (placed.contains(layer.cell)) {
+        if (active && !wrong) {
+          final left = 1 - Curves.easeOutCubic.transform(t);
+          switch (style) {
+            case PlacementStyle.drop:
+              canvas.translate(0, -1.2 * left);
+            case PlacementStyle.grow:
+              canvas.scale(1 - left);
+            case PlacementStyle.spiral:
+              canvas.rotate(left * math.pi);
+              canvas.scale(1 - left * .8);
+          }
+        }
+        final part = mesh.pieces[model.cells[layer.cell]!]!;
+        canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
+      } else {
+        final error = active && wrong;
+        edge.color = error ? const Color(0xffff6347) : const Color(0xbb8eafc6);
+        fill.color = error ? const Color(0xcce84424) : const Color(0xe011283e);
+        for (final face in view._cage.faces) {
+          canvas.drawPath(face, fill);
+          canvas.drawPath(face, edge);
+        }
+      }
       canvas.restore();
+    }
+    if (wrong && target != null && t < 1) {
+      final pos = (view.centerOf(target!) - view.origin) / view.scale;
+      edge
+        ..color = Color.lerp(
+          const Color(0xffffb356),
+          const Color(0x00ff5020),
+          t,
+        )!
+        ..strokeWidth = .12 * (1 - t);
+      canvas.drawCircle(pos, .35 + t * 1.1, edge);
+      for (var i = 0; i < 10; i++) {
+        final dir = Offset.fromDirection(i * math.pi / 5);
+        canvas.drawLine(pos + dir * t, pos + dir * (t * 1.6 + .2), edge);
+      }
     }
     canvas.restore();
   }
@@ -188,44 +294,9 @@ class _Scene extends CustomPainter {
   bool shouldRepaint(_Scene old) =>
       old.view != view ||
       old.placed != placed ||
-      old.tool != tool ||
-      old.preview != preview;
-}
-
-class PieceIcon extends StatelessWidget {
-  const PieceIcon(this.tool, {super.key});
-  final Tool tool;
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(painter: _PiecePainter(tool), size: Size.infinite),
-  );
-}
-
-class _PiecePainter extends CustomPainter {
-  _PiecePainter(this.tool);
-  final Tool tool;
-  static final _icons = {
-    for (final shape in BlockShape.values)
-      shape: _surfaces(_Camera(.43, .34), shape, 0),
-  };
-  @override
-  void paint(Canvas canvas, Size size) {
-    final k = size.shortestSide * .68;
-    if (k <= 0) return;
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(k);
-    _paintBlock(
-      canvas,
-      _icons[tool.$2]!,
-      tool.$1.baseColor,
-      k,
-      built: true,
-      highlight: false,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PiecePainter old) => old.tool != tool;
+      old.target != target ||
+      old.mesh != mesh ||
+      old.wrong != wrong;
 }
 
 class FreeView extends StatefulWidget {
@@ -235,18 +306,39 @@ class FreeView extends StatefulWidget {
     required this.placed,
     required this.tool,
     required this.onCell,
-    required this.preview,
   });
   final Blueprint model;
   final Set<Cell> placed;
   final Tool? tool;
   final ValueChanged<Cell> onCell;
-  final bool preview;
+
   @override
   State<FreeView> createState() => FreeViewState();
 }
 
-class FreeViewState extends State<FreeView> {
+class FreeViewState extends State<FreeView>
+    with SingleTickerProviderStateMixin {
+  late final _effect = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+  );
+  Cell? _target;
+  bool _wrong = false;
+  void reject(Cell cell) {
+    setState(() {
+      _target = cell;
+      _wrong = true;
+      _effect.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _effect.dispose();
+    super.dispose();
+  }
+
   double _yaw = .52, _pitch = .36, _zoom = 1, _startZoom = 1;
   Offset _pan = Offset.zero;
   FreeProjection? _projection;
@@ -261,6 +353,16 @@ class FreeViewState extends State<FreeView> {
   @override
   void didUpdateWidget(FreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.model == widget.model &&
+        widget.placed.length > oldWidget.placed.length) {
+      _target = widget.placed.difference(oldWidget.placed).first;
+      _wrong = false;
+      _effect.forward(from: 0);
+    } else if (oldWidget.model != widget.model ||
+        widget.placed.length < oldWidget.placed.length) {
+      _target = null;
+      _effect.value = 1;
+    }
     if (oldWidget.model != widget.model) {
       _projection = null;
       _yaw = .52;
@@ -287,42 +389,58 @@ class FreeViewState extends State<FreeView> {
         zoom: _zoom,
         pan: _pan,
       );
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onScaleStart: (_) => _startZoom = _zoom,
-        onScaleUpdate: (d) => setState(() {
-          if (d.pointerCount > 1) {
-            _zoom = (_startZoom * d.scale).clamp(.85, 2.7);
-            final delta = _pan + d.focalPointDelta;
-            _pan = Offset(
-              delta.dx.clamp(-size.width * .6, size.width * .6),
-              delta.dy.clamp(-size.height * .6, size.height * .6),
-            );
-          } else {
-            _yaw -= d.focalPointDelta.dx * .013;
-            _pitch = (_pitch + d.focalPointDelta.dy * .013).clamp(
-              -math.pi / 2,
-              math.pi / 2,
-            );
+      final settings = GameSettingsScope.of(context);
+      return FutureBuilder<FreeMesh>(
+        key: ValueKey(widget.model),
+        future: FreeMesh.load(widget.model),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Model yüklenemedi.'));
           }
-          _projection = null;
-        }),
-        onTapUp: (d) {
-          final cell = view.pick(d.localPosition);
-          if (cell != null && !widget.preview) widget.onCell(cell);
-        },
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: size,
-            painter: _Scene(
-              widget.model,
-              view,
-              widget.placed,
-              widget.tool,
-              widget.preview,
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onScaleStart: (_) => _startZoom = _zoom,
+            onScaleUpdate: (d) => setState(() {
+              if (d.pointerCount > 1) {
+                _zoom = (_startZoom * d.scale).clamp(.85, 2.7);
+                final delta = _pan + d.focalPointDelta;
+                _pan = Offset(
+                  delta.dx.clamp(-size.width * .6, size.width * .6),
+                  delta.dy.clamp(-size.height * .6, size.height * .6),
+                );
+              } else {
+                _yaw -= d.focalPointDelta.dx * .013;
+                _pitch = (_pitch + d.focalPointDelta.dy * .013).clamp(
+                  -math.pi / 2,
+                  math.pi / 2,
+                );
+              }
+              _projection = null;
+            }),
+            onTapUp: (d) {
+              final cell = view.pick(d.localPosition);
+              if (cell != null) widget.onCell(cell);
+            },
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: size,
+                painter: _Scene(
+                  widget.model,
+                  view,
+                  widget.placed,
+                  snapshot.requireData,
+                  _effect,
+                  settings.reducedMotion ? null : _target,
+                  _wrong,
+                  settings.placementStyle,
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       );
     },
   );

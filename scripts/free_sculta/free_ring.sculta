@@ -1,0 +1,2 @@
+# Free Ring: facing +Z in glTF Y-up
+ring = pipe(0.455, 0.25, 0.65) | rot(90, 0, 0) | bevel(all, 0.04, segs=1)

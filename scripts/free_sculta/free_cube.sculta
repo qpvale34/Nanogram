@@ -1,0 +1,2 @@
+# Free Cube: edge 0.91, bevel 0.082 (matching Nanogram Sculta heart cube)
+cube = box(0.91, 0.91, 0.91) | bevel(all, 0.082, segs=1)

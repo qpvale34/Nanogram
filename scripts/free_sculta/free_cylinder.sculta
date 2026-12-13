@@ -1,0 +1,2 @@
+# Free Cylinder: vertical in glTF Y-up (Z-axis in Sculta Z-up)
+cylinder = cyl(0.455, 0.91, segs=20, axis=z) | bevel(all, 0.05, segs=1)

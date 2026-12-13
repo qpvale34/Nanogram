@@ -1,16 +1,18 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../services/game_audio.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
+import '../viewer/glb_3d_viewer.dart';
 import '../widgets/confetti_overlay.dart';
+import '../widgets/workbench_board.dart';
 import 'blueprints.dart';
+import 'free_mesh.dart';
 import 'free_model.dart';
 import 'free_store.dart';
 import 'free_view.dart';
@@ -36,8 +38,7 @@ class _FreeScreenState extends State<FreeScreen> {
   Blueprint get model => _current!;
   Set<Cell> get placed => _progress[model.id] ?? const {};
   bool get complete => placed.length == model.cells.length;
-  bool _preview = false,
-      _celebrate = false,
+  bool _celebrate = false,
       _loadFailed = false,
       _saving = false,
       _saveFailed = false;
@@ -103,27 +104,13 @@ class _FreeScreenState extends State<FreeScreen> {
         _counts.update(e.value.tool, (v) => v + 1, ifAbsent: () => 1);
       }
     }
-    if (!_counts.containsKey(_selected)) {
-      _selected = _tools.where(_counts.containsKey).firstOrNull;
-      _reveal();
-    }
-  }
-
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients || _selected == null) return;
-      final target = _tools.indexOf(_selected!) * 86.0;
-      if (target < _scroll.offset ||
-          target + 86 > _scroll.offset + _scroll.position.viewportDimension) {
-        _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
-      }
-    });
   }
 
   void _open(Blueprint next) {
     setState(() {
       _current = next;
-      _preview = _celebrate = false;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      _celebrate = false;
       _message = null;
       _history.clear();
       _tools = next.cells.values.map((p) => p.tool).toSet().toList();
@@ -132,47 +119,6 @@ class _FreeScreenState extends State<FreeScreen> {
     });
     _camera.currentState?.orient();
     _track(_store.select(next));
-  }
-
-  // For each axis look only at the foremost cell in every column.
-  void _locate() {
-    final tool = _selected;
-    if (tool == null) return;
-    var best = ViewSide.front;
-    var most = 0;
-    for (final side in ViewSide.values) {
-      final front = <(int, int), (int, Cell)>{};
-      for (final cell in model.cells.keys) {
-        final (x, y, z) = cell;
-        final (u, v, depth) = switch (side) {
-          ViewSide.front => (x, y, z),
-          ViewSide.back => (x, y, -z),
-          ViewSide.left => (y, z, -x),
-          ViewSide.right => (y, z, x),
-          ViewSide.top => (x, z, y),
-          ViewSide.bottom => (x, z, -y),
-        };
-        final current = front[(u, v)];
-        if (current == null || depth > current.$1) {
-          front[(u, v)] = (depth, cell);
-        }
-      }
-      final count = front.values
-          .where(
-            (item) =>
-                !placed.contains(item.$2) && model.cells[item.$2]!.tool == tool,
-          )
-          .length;
-      if (count > most) {
-        best = side;
-        most = count;
-      }
-    }
-    _camera.currentState?.orient(best);
-    setState(() {
-      _preview = false;
-      _message = '${best.label} · $most uygun yuva';
-    });
   }
 
   void _shuffle() {
@@ -186,19 +132,20 @@ class _FreeScreenState extends State<FreeScreen> {
   }
 
   void _tap(Cell cell) {
-    if (complete || _preview) return;
-    final need = model.cells[cell]!.tool;
-    if (placed.contains(cell)) {
-      setState(() => _message = 'Bu parça yerinde. Modeli çevirebilirsin.');
+    if (complete) return;
+    if (_selected == null) {
+      setState(() => _message = 'Önce tepsiden bir blok seç.');
       return;
     }
-    if (_selected != need) {
-      setState(() {
-        _selected = need;
-        _message = '${need.$1.label} · ${need.$2.label} seçildi. Tekrar dokun.';
-      });
-      _reveal();
-      GameAudio.play('ore_select');
+    if (placed.contains(cell)) {
+      setState(() => _message = 'Bu yuva dolu. Modeli çevirebilirsin.');
+      return;
+    }
+    if (model.cells[cell]!.tool != _selected) {
+      _camera.currentState?.reject(cell);
+      GameFeedback.block(context);
+      GameAudio.play('fail_explosion');
+      setState(() => _message = 'Blok uymadı. Örneğe basılı tut.');
       return;
     }
     GameFeedback.block(context);
@@ -218,11 +165,10 @@ class _FreeScreenState extends State<FreeScreen> {
     final cell = _history.removeLast();
     setState(() {
       _progress[model.id] = {...placed}..remove(cell);
-      _selected = model.cells[cell]!.tool;
-      _preview = _celebrate = false;
+
+      _celebrate = false;
       _message = null;
       _updateTools();
-      _reveal();
     });
     _track(_store.save(model, placed));
   }
@@ -304,14 +250,9 @@ class _FreeScreenState extends State<FreeScreen> {
                   leading: SizedBox(
                     width: 58,
                     height: 60,
-                    child: IgnorePointer(
-                      child: FreeView(
-                        model: b,
-                        placed: const {},
-                        tool: null,
-                        onCell: (_) {},
-                        preview: true,
-                      ),
+                    child: GlbMeshIcon(
+                      mesh: FreeMesh.load(b).then((m) => m.full),
+                      zoom: 1.55,
                     ),
                   ),
                   title: Text(
@@ -479,7 +420,6 @@ class _FreeScreenState extends State<FreeScreen> {
                           placed: placed,
                           tool: _selected,
                           onCell: _tap,
-                          preview: _preview,
                         ),
                         if (_celebrate &&
                             !GameSettingsScope.of(context).reducedMotion)
@@ -488,46 +428,40 @@ class _FreeScreenState extends State<FreeScreen> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    children: [
-                      for (final side in ViewSide.values)
-                        Expanded(
-                          child: TextButton(
-                            key: ValueKey('side_${side.name}'),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              foregroundColor: _ice,
-                            ),
-                            onPressed: () => _camera.currentState?.orient(side),
-                            child: Text(side.label),
-                          ),
-                        ),
-                      IconButton(
-                        tooltip: 'Çapraz bakış',
-                        onPressed: () => _camera.currentState?.orient(),
-                        icon: const Icon(Icons.view_in_ar, color: _ice),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    color: Color(0xff0e2339),
-                    border: Border(top: BorderSide(color: Color(0xff255372))),
-                  ),
+                CustomPaint(
+                  painter: EsdMatSurfacePainter(),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          children: [
+                            for (final side in ViewSide.values)
+                              Expanded(
+                                child: TextButton(
+                                  key: ValueKey('side_${side.name}'),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    foregroundColor: _ice,
+                                  ),
+                                  onPressed: () =>
+                                      _camera.currentState?.orient(side),
+                                  child: Text(side.label),
+                                ),
+                              ),
+                            IconButton(
+                              tooltip: 'Çapraz bakış',
+                              onPressed: () => _camera.currentState?.orient(),
+                              icon: const Icon(Icons.view_in_ar, color: _ice),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (complete) ...[
-                        const SizedBox(height: 10),
                         const Text(
                           'Yapı tamamlandı!',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: _ice,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         FilledButton.icon(
                           onPressed: _shuffle,
@@ -542,130 +476,109 @@ class _FreeScreenState extends State<FreeScreen> {
                               onPressed: _history.isEmpty ? null : _undo,
                               icon: const Icon(Icons.undo_rounded),
                             ),
-                            IconButton(
-                              tooltip: 'Seçili parçanın yerini bul',
-                              onPressed: _locate,
-                              icon: const Icon(
-                                Icons.my_location_rounded,
-                                color: _ice,
-                              ),
-                            ),
                             Expanded(
                               child: Text(
-                                _preview
-                                    ? 'Örnek model'
-                                    : _message ??
-                                          'Yuvalara dokun · Sürükle ve çevir',
+                                _message ??
+                                    (_selected == null
+                                        ? 'Blok seç · Modeli sürükleyerek çevir'
+                                        : '${_selected!.$1.label} · ${_selected!.$2.label}  ·  ${_counts[_selected] ?? 0} kaldı'),
                                 maxLines: 2,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xffcae7fa),
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            TextButton.icon(
-                              onPressed: () =>
-                                  setState(() => _preview = !_preview),
-                              icon: Icon(
-                                _preview
-                                    ? Icons.build
-                                    : Icons.visibility_outlined,
-                                size: 18,
-                              ),
-                              label: Text(_preview ? 'İnşa' : 'Örnek'),
+                            FutureBuilder<FreeMesh>(
+                              key: ValueKey(model),
+                              future: FreeMesh.load(model),
+                              builder: (context, snapshot) {
+                                if (!snapshot.hasData) {
+                                  return const SizedBox(width: 76, height: 46);
+                                }
+                                final mesh = snapshot.requireData.full;
+                                return HoldModelPreview(
+                                  key: const ValueKey('trophy_preview_hold'),
+                                  thumbnail: Semantics(
+                                    label:
+                                        'Örnek modeli görmek için basılı tut',
+                                    image: true,
+                                    child: SizedBox(
+                                      width: 76,
+                                      height: 46,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: GlbMeshIcon(
+                                              mesh: Future.value(mesh),
+                                              zoom: 1.55,
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.touch_app_outlined,
+                                            size: 18,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 8),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  buildViewer: () => Glb3DViewer.fromMesh(
+                                    mesh: mesh,
+                                    autoRotate: true,
+                                    initialZoom: 1.55,
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
                         SizedBox(
-                          height: compact ? 72 : 93,
+                          height: compact ? 72 : 92,
                           child: ListView.builder(
+                            key: const ValueKey('free_tray'),
                             controller: _scroll,
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            itemExtent: 86,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 5,
+                            ),
+                            itemExtent: 76,
                             itemCount: _tools.length,
-                            itemBuilder: (context, i) {
-                              final t = _tools[i];
-                              final count = _counts[t] ?? 0;
-                              final selected = t == _selected;
-                              return Semantics(
-                                button: true,
-                                selected: selected,
-                                label:
-                                    '${t.$1.label} ${t.$2.label}, $count adet',
-                                child: GestureDetector(
-                                  onTap: count == 0
-                                      ? null
-                                      : () {
-                                          GameFeedback.block(context);
-                                          GameAudio.play('ore_select');
-                                          setState(() {
-                                            _selected = t;
-                                            _message = null;
-                                            _preview = false;
-                                          });
-                                        },
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 3,
+                            itemBuilder: (context, index) {
+                              final tool = _tools[index];
+                              final (ore, shape) = tool;
+                              final count = _counts[tool] ?? 0;
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: Opacity(
+                                  opacity: count == 0 ? 0.48 : 1,
+                                  child: MoldedOreTray(
+                                    trayKey: ValueKey(
+                                      'free_piece_${ore.name}_${shape.name}',
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: selected
-                                          ? const Color(0xff194359)
-                                          : _deep,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: selected
-                                            ? _ice
-                                            : const Color(0xff285071),
-                                        width: selected ? 2 : 1,
-                                      ),
+                                    puzzleId: 'robot',
+                                    ore: ore,
+                                    label: '${ore.label} · ${shape.label}',
+                                    count: count,
+                                    selected: tool == _selected,
+                                    icon: GlbMeshIcon(
+                                      mesh: FreeMesh.icon(tool),
+                                      zoom: 1.45,
                                     ),
-                                    child: Stack(
-                                      children: [
-                                        Column(
-                                          children: [
-                                            Expanded(
-                                              child: Center(
-                                                child: AspectRatio(
-                                                  aspectRatio: 1,
-                                                  child: PieceIcon(t),
-                                                ),
-                                              ),
-                                            ),
-                                            Text(
-                                              t.$1.shortLabel,
-                                              maxLines: 1,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            Text(
-                                              t.$2.label,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                color: _ice,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                          ],
-                                        ),
-                                        Positioned(
-                                          right: 4,
-                                          top: 2,
-                                          child: Text(
-                                            count == 0 ? '✓' : '$count',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 11,
-                                              shadows: [Shadow(blurRadius: 3)],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    onTap: () {
+                                      GameFeedback.block(context);
+                                      GameAudio.play('ore_select');
+                                      setState(() {
+                                        _selected = tool;
+                                        _message = null;
+                                      });
+                                    },
                                   ),
                                 ),
                               );
@@ -673,7 +586,6 @@ class _FreeScreenState extends State<FreeScreen> {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 8),
                     ],
                   ),
                 ),

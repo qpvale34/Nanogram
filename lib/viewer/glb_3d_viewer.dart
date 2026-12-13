@@ -676,7 +676,7 @@ class TrophyThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _MeshIcon(mesh: GlbLoader.fromAsset(assetPath), zoom: 1.55);
+      GlbMeshIcon(mesh: GlbLoader.fromAsset(assetPath), zoom: 1.55);
 }
 
 class TrophyOreIcon extends StatelessWidget {
@@ -685,12 +685,14 @@ class TrophyOreIcon extends StatelessWidget {
   final String? puzzleId;
 
   @override
-  Widget build(BuildContext context) =>
-      _MeshIcon(mesh: TrophyBlocks.forOre(ore, puzzleId: puzzleId), zoom: 1.45);
+  Widget build(BuildContext context) => GlbMeshIcon(
+    mesh: TrophyBlocks.forOre(ore, puzzleId: puzzleId),
+    zoom: 1.45,
+  );
 }
 
-class _MeshIcon extends StatelessWidget {
-  const _MeshIcon({required this.mesh, required this.zoom});
+class GlbMeshIcon extends StatelessWidget {
+  const GlbMeshIcon({super.key, required this.mesh, required this.zoom});
   final Future<GlbMeshData> mesh;
   final double zoom;
 
@@ -718,15 +720,26 @@ class _MeshIcon extends StatelessWidget {
 class Glb3DViewer extends StatefulWidget {
   const Glb3DViewer({
     super.key,
-    required this.assetPath,
+    required String this.assetPath,
     this.autoRotate = false,
     this.materialStyle,
     this.initialZoom = 1.0,
     this.showWireframe = false,
     this.onTelemetry,
-  });
+  }) : mesh = null;
 
-  final String assetPath;
+  const Glb3DViewer.fromMesh({
+    super.key,
+    required GlbMeshData this.mesh,
+    this.autoRotate = false,
+    this.materialStyle,
+    this.initialZoom = 1.0,
+    this.showWireframe = false,
+    this.onTelemetry,
+  }) : assetPath = null;
+
+  final String? assetPath;
+  final GlbMeshData? mesh;
   final bool autoRotate;
   final MaterialStyle? materialStyle;
   final double initialZoom;
@@ -766,13 +779,25 @@ class Glb3DViewerState extends State<Glb3DViewer>
     if (widget.autoRotate) {
       _ticker.repeat();
     }
-    _loadAsset();
+    if (widget.mesh != null) {
+      _mesh = widget.mesh;
+      widget.onTelemetry?.call(widget.mesh!);
+    } else {
+      _loadAsset();
+    }
   }
 
   @override
   void didUpdateWidget(covariant Glb3DViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.assetPath != widget.assetPath) {
+    if (widget.mesh != null) {
+      if (oldWidget.mesh != widget.mesh) {
+        _mesh = widget.mesh;
+        _error = null;
+        widget.onTelemetry?.call(widget.mesh!);
+      }
+    } else if (oldWidget.assetPath != widget.assetPath ||
+        oldWidget.mesh != null) {
       _loadAsset();
     }
     if (oldWidget.autoRotate != widget.autoRotate) {
@@ -786,6 +811,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   Future<void> _loadAsset() async {
     final path = widget.assetPath;
+    if (path == null) return;
     setState(() {
       _mesh = null;
       _error = null;
@@ -857,10 +883,12 @@ class Glb3DViewerState extends State<Glb3DViewer>
         onScaleUpdate: (ScaleUpdateDetails details) {
           setState(() {
             if (details.pointerCount == 1) {
-              _yaw += details.focalPointDelta.dx * 0.012;
-              _pitch = (_pitch + details.focalPointDelta.dy * 0.012).clamp(
-                -1.25,
-                1.25,
+              final freeOrbit = widget.mesh != null;
+              final limit = freeOrbit ? math.pi / 2 : 1.25;
+              _yaw += details.focalPointDelta.dx * (freeOrbit ? -.013 : .012);
+              _pitch = (_pitch + details.focalPointDelta.dy * .012).clamp(
+                -limit,
+                limit,
               );
             } else {
               _zoom = (_baseZoom * details.scale).clamp(0.65, 2.2);
@@ -870,6 +898,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
         child: CustomPaint(
           painter: _GlbPainter(
             mesh: _mesh!,
+            hideBase: widget.mesh != null && _pitch < 0,
             materialStyle: widget.materialStyle,
             yaw: _yaw,
             pitch: _pitch,
@@ -907,6 +936,7 @@ class _ProjectedTri {
 class _GlbPainter extends CustomPainter {
   _GlbPainter({
     this.shadow = true,
+    this.hideBase = false,
     this.materialStyle,
     required this.mesh,
     required this.yaw,
@@ -916,6 +946,7 @@ class _GlbPainter extends CustomPainter {
   });
 
   final bool shadow;
+  final bool hideBase;
   final MaterialStyle? materialStyle;
   final GlbMeshData mesh;
   final double yaw;
@@ -930,7 +961,7 @@ class _GlbPainter extends CustomPainter {
     final double scale = math.min(size.width, size.height) * 0.36 * zoom;
 
     // Soft studio floor shadow ellipse
-    if (shadow) {
+    if (shadow && !hideBase) {
       final Paint shadowPaint = Paint()
         ..color = Colors.black.withValues(alpha: 0.38)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
@@ -974,6 +1005,10 @@ class _GlbPainter extends CustomPainter {
     final eyeHeight = mesh.normCenter[1] + eyeDistance * sinP * mesh.normRadius;
     final List<_ProjectedTri> projected = <_ProjectedTri>[];
     for (final GlbTriangle tri in mesh.triangles) {
+      final material = mesh.materials[tri.materialIndex];
+      final isBase =
+          material.name == 'slate_matte' || material.name == 'gold_trim';
+      if (hideBase && isBase) continue;
       final double ax = tx[tri.i0], ay = ty[tri.i0], az = tz[tri.i0];
       final double bx = tx[tri.i1], by = ty[tri.i1], bz = tz[tri.i1];
       final double cx3 = tx[tri.i2], cy3 = ty[tri.i2], cz3 = tz[tri.i2];
@@ -1000,11 +1035,7 @@ class _GlbPainter extends CustomPainter {
 
       projected.add(
         _ProjectedTri(
-          style:
-              mesh.materials[tri.materialIndex].name == 'slate_matte' ||
-                  mesh.materials[tri.materialIndex].name == 'gold_trim'
-              ? null
-              : (materialStyle ?? mesh.materialStyle),
+          style: isBase ? null : (materialStyle ?? mesh.materialStyle),
           x0: cx + ax * scale * p0,
           y0: cy - ay * scale * p0,
           x1: cx + bx * scale * p1,
@@ -1019,9 +1050,7 @@ class _GlbPainter extends CustomPainter {
             nx,
             ny,
             nz,
-            materialStyle:
-                mesh.materials[tri.materialIndex].name == 'slate_matte' ||
-                    mesh.materials[tri.materialIndex].name == 'gold_trim'
+            materialStyle: isBase
                 ? null
                 : (materialStyle ?? mesh.materialStyle),
           ),
@@ -1094,6 +1123,7 @@ class _GlbPainter extends CustomPainter {
   bool shouldRepaint(covariant _GlbPainter oldDelegate) {
     return oldDelegate.materialStyle != materialStyle ||
         oldDelegate.shadow != shadow ||
+        oldDelegate.hideBase != hideBase ||
         oldDelegate.yaw != yaw ||
         oldDelegate.pitch != pitch ||
         oldDelegate.zoom != zoom ||

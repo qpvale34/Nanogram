@@ -27,7 +27,9 @@ class FreeStore {
     final prev = _writeQueues[_prefix] ?? Future<void>.value();
     final next = prev.catchError((_) {}).then((_) => action());
     _writeQueues[_prefix] = next;
-    return next;
+    return next.whenComplete(() {
+      if (identical(_writeQueues[_prefix], next)) _writeQueues.remove(_prefix);
+    });
   }
 
   Future<void> _drainWrites() async {

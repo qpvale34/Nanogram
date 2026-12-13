@@ -6,6 +6,78 @@ import '../viewer/voxel_canvas_3d.dart';
 
 enum _BenchAction { hint, resetCamera, quickSolve }
 
+class HoldModelPreview extends StatefulWidget {
+  const HoldModelPreview({
+    super.key,
+    required this.thumbnail,
+    required this.buildViewer,
+  });
+
+  final Widget thumbnail;
+  final Widget Function() buildViewer;
+
+  @override
+  State<HoldModelPreview> createState() => _HoldModelPreviewState();
+}
+
+class _HoldModelPreviewState extends State<HoldModelPreview> {
+  OverlayEntry? _previewOverlay;
+  int? _previewPointer;
+
+  void _showPreview(PointerDownEvent event) {
+    if (_previewOverlay != null || !mounted) return;
+    _previewPointer = event.pointer;
+    VoxelCanvas3D.previewHoldNotifier.value = true;
+    _previewOverlay = OverlayEntry(
+      builder: (context) => Material(
+        color: Colors.black54,
+        child: Center(
+          child: SizedBox(
+            width: MediaQuery.sizeOf(context).shortestSide,
+            height: MediaQuery.sizeOf(context).shortestSide,
+            child: widget.buildViewer(),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(_previewOverlay!);
+  }
+
+  void _releasePreview(PointerEvent event) {
+    if (_previewPointer == event.pointer) _hidePreview();
+  }
+
+  void _hidePreview() {
+    _previewPointer = null;
+    _previewOverlay?.remove();
+    _previewOverlay = null;
+    VoxelCanvas3D.previewHoldNotifier.value = false;
+  }
+
+  @override
+  void deactivate() {
+    _hidePreview();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _hidePreview();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: _showPreview,
+      onPointerUp: _releasePreview,
+      onPointerCancel: _releasePreview,
+      behavior: HitTestBehavior.opaque,
+      child: widget.thumbnail,
+    );
+  }
+}
+
 class ElectronicsWorkbench extends StatefulWidget {
   const ElectronicsWorkbench({
     super.key,
@@ -35,66 +107,6 @@ class ElectronicsWorkbench extends StatefulWidget {
 }
 
 class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
-  OverlayEntry? _previewOverlay;
-
-  int? _previewPointer;
-
-  void _showPreview(PointerDownEvent event) {
-    if (_previewOverlay != null || !mounted) return;
-    _previewPointer = event.pointer;
-    VoxelCanvas3D.previewHoldNotifier.value = true;
-    final assetPath = widget.puzzle.glbAssetPath;
-    _previewOverlay = OverlayEntry(
-      builder: (context) => Material(
-        color: Colors.black54,
-        child: Center(
-          child: SizedBox(
-            width: MediaQuery.sizeOf(context).shortestSide,
-            height: MediaQuery.sizeOf(context).shortestSide,
-            child: Glb3DViewer(
-              key: ValueKey(assetPath),
-              assetPath: assetPath,
-              autoRotate: true,
-              initialZoom: 1.55,
-            ),
-          ),
-        ),
-      ),
-    );
-    Overlay.of(context, rootOverlay: true).insert(_previewOverlay!);
-  }
-
-  void _releasePreview(PointerEvent event) {
-    if (_previewPointer == event.pointer) _hidePreview();
-  }
-
-  void _hidePreview() {
-    _previewPointer = null;
-    _previewOverlay?.remove();
-    _previewOverlay = null;
-    VoxelCanvas3D.previewHoldNotifier.value = false;
-  }
-
-  @override
-  void didUpdateWidget(covariant ElectronicsWorkbench oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.puzzle.glbAssetPath != widget.puzzle.glbAssetPath) {
-      _hidePreview();
-    }
-  }
-
-  @override
-  void deactivate() {
-    _hidePreview();
-    super.deactivate();
-  }
-
-  @override
-  void dispose() {
-    _hidePreview();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final currentIndex = widget.puzzles.indexOf(widget.puzzle);
@@ -104,7 +116,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
 
     return CustomPaint(
       key: const ValueKey('workbench'),
-      painter: _EsdMatSurfacePainter(),
+      painter: EsdMatSurfacePainter(),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         child: Column(
@@ -150,13 +162,12 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         : null,
                   ),
                   const SizedBox(width: 4),
-                  Listener(
-                    key: const ValueKey('trophy_preview_hold'),
-                    onPointerDown: _showPreview,
-                    onPointerUp: _releasePreview,
-                    onPointerCancel: _releasePreview,
-                    behavior: HitTestBehavior.opaque,
-                    child: Semantics(
+                  HoldModelPreview(
+                    key: ValueKey(
+                      'trophy_preview_hold_${widget.puzzle.glbAssetPath}',
+                    ),
+                    thumbnail: Semantics(
+                      key: const ValueKey('trophy_preview_hold'),
                       label: 'Örnek modeli görmek için basılı tut',
                       image: true,
                       child: SizedBox(
@@ -167,6 +178,15 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         ),
                       ),
                     ),
+                    buildViewer: () {
+                      final assetPath = widget.puzzle.glbAssetPath;
+                      return Glb3DViewer(
+                        key: ValueKey(assetPath),
+                        assetPath: assetPath,
+                        autoRotate: true,
+                        initialZoom: 1.55,
+                      );
+                    },
                   ),
                   PopupMenuButton<_BenchAction>(
                     key: const ValueKey('bench_tools'),
@@ -216,7 +236,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: _MoldedOreTray(
+                          child: MoldedOreTray(
                             puzzleId: widget.puzzle.id,
                             trayKey: ValueKey('ore_tray_${ore.name}'),
                             ore: ore,
@@ -250,7 +270,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 3,
                                   ),
-                                  child: _MoldedOreTray(
+                                  child: MoldedOreTray(
                                     puzzleId: widget.puzzle.id,
                                     trayKey: ValueKey('ore_tray_${ore.name}'),
                                     ore: ore,
@@ -274,8 +294,10 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
   }
 }
 
-class _MoldedOreTray extends StatelessWidget {
-  const _MoldedOreTray({
+class MoldedOreTray extends StatelessWidget {
+  const MoldedOreTray({
+    super.key,
+    this.icon,
     required this.trayKey,
     required this.puzzleId,
     required this.ore,
@@ -285,6 +307,7 @@ class _MoldedOreTray extends StatelessWidget {
     required this.onTap,
   });
 
+  final Widget? icon;
   final Key trayKey;
   final String puzzleId;
   final OreType ore;
@@ -333,7 +356,7 @@ class _MoldedOreTray extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Expanded(
-                  child: TrophyOreIcon(ore: ore, puzzleId: puzzleId),
+                  child: icon ?? TrophyOreIcon(ore: ore, puzzleId: puzzleId),
                 ),
                 const SizedBox(height: 2),
                 FittedBox(
@@ -383,7 +406,7 @@ class _MoldedOreTray extends StatelessWidget {
   }
 }
 
-class _EsdMatSurfacePainter extends CustomPainter {
+class EsdMatSurfacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
@@ -416,5 +439,5 @@ class _EsdMatSurfacePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EsdMatSurfacePainter oldDelegate) => false;
+  bool shouldRepaint(covariant EsdMatSurfacePainter oldDelegate) => false;
 }

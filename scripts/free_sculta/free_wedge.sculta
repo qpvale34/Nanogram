@@ -1,0 +1,2 @@
+# Free Wedge: high at +X in glTF Y-up
+wedge = extrude2d([(-0.455, -0.455), (0.455, -0.455), (0.455, 0.455)], -0.455, 0.455) | rot(90, 0, 0) | bevel(all, 0.05, segs=1)

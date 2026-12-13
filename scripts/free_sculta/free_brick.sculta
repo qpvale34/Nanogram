@@ -1,0 +1,2 @@
+# Free Brick: centered at origin, low height (0.58)
+brick = box(0.91, 0.91, 0.58) | bevel(all, 0.06, segs=1)
