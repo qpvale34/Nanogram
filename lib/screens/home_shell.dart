@@ -1,4 +1,4 @@
-import 'challenge_screen.dart';
+import '../free/free_screen.dart';
 import 'player_screen.dart';
 
 import 'dart:async';
@@ -43,6 +43,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted || _started) return;
       _name = prefs.getString('last_player') ?? '';
+      _freeName = prefs.getString('free_player');
       final ids = prefs.getStringList(_collectionKey) ?? [];
       if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
     } on MissingPluginException {
@@ -78,20 +79,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
-  ChallengeMode? _challenge;
-  Future<void> _playChallenge(ChallengeMode mode) async {
-    final player = await askPlayerName(context, previous: _name);
+  bool _inFree = false;
+  String? _freeName;
+  Future<void> _playFree() async {
+    final player = await askPlayerName(context, previous: _freeName ?? _name);
     if (!mounted || player == null) return;
-    _challenge = mode;
+    _freeName = player;
+    _inFree = true;
     _syncAudio();
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ChallengeScreen(player: player, mode: mode),
-        ),
+        MaterialPageRoute<void>(builder: (_) => FreeScreen(player: player)),
       );
     } finally {
-      _challenge = null;
+      _inFree = false;
       if (mounted) _syncAudio();
     }
   }
@@ -107,13 +108,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _syncAudio() => unawaited(
     GameAudio.configure(
       effects: _settings.effectsVolume,
-      ambience: _inPlay || _challenge != null
+      ambience: _inPlay || _inFree
           ? _settings.musicVolume
           : _settings.menuMusicVolume,
       playing: !_appPaused,
-      track: _challenge == ChallengeMode.sprint
-          ? 'game4'
-          : _challenge == ChallengeMode.memory
+      track: _inFree
           ? 'game2'
           : _inPlay
           ? (_stage == 1 ? 'game' : 'game$_stage')
@@ -223,7 +222,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               hasStartedPlay: _started,
               onContinue: () => _enter(false),
               onNewGame: () => _enter(true),
-              onChallenge: _playChallenge,
+              onFreeMode: _playFree,
             ),
           ),
           if (_started)

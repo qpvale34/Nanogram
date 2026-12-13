@@ -1,5 +1,4 @@
 import '../widgets/gold_cup.dart';
-import 'challenge_screen.dart';
 
 import 'package:flutter/material.dart';
 
@@ -17,66 +16,14 @@ class MenuScreen extends StatelessWidget {
     required this.hasStartedPlay,
     required this.onContinue,
     required this.onNewGame,
-    required this.onChallenge,
+    required this.onFreeMode,
   });
 
   final Set<String> solvedIds;
   final bool hasStartedPlay;
   final VoidCallback onContinue;
   final VoidCallback onNewGame;
-  final ValueChanged<ChallengeMode> onChallenge;
-  Future<void> _choose(BuildContext context) async {
-    GameFeedback.button(context);
-    final mode = await showModalBottomSheet<ChallengeMode>(
-      context: context,
-      backgroundColor: const Color(0xff061827),
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'REKABET',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 22,
-                  color: Colors.white,
-                ),
-              ),
-              for (final mode in ChallengeMode.values) ...[
-                const SizedBox(height: 18),
-                NeonMenuButton(
-                  label: mode == ChallengeMode.sprint
-                      ? 'SÜRE YARIŞI'
-                      : 'HAFIZA DÜELLOSU',
-                  icon: mode == ChallengeMode.sprint
-                      ? Icons.timer
-                      : Icons.psychology,
-                  highlighted: true,
-                  neonColor: const Color(0xff53dff6),
-                  onTap: () {
-                    GameFeedback.button(context);
-                    Navigator.pop(context, mode);
-                  },
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  mode == ChallengeMode.sprint
-                      ? '45 saniyede hedef madeni bul, seri yap.'
-                      : 'Yanan madenleri sırayla seç. Üç canın var.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-    if (mode != null && context.mounted) onChallenge(mode);
-  }
+  final VoidCallback onFreeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -146,12 +93,15 @@ class MenuScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 NeonMenuButton(
-                  key: const ValueKey('challenge_button'),
-                  label: 'REKABET MODLARI',
-                  icon: Icons.bolt,
+                  key: const ValueKey('free_mode_button'),
+                  label: 'SERBEST MOD',
+                  icon: Icons.explore_rounded,
                   highlighted: true,
                   neonColor: cyan,
-                  onTap: () => _choose(context),
+                  onTap: () {
+                    GameFeedback.button(context);
+                    onFreeMode();
+                  },
                 ),
                 const SizedBox(height: 10),
                 NeonMenuButton(

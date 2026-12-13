@@ -1,13 +1,15 @@
 # Reklam Getirisi Uygulamasi Structural Codemap (Auto-Generated)
 
-- **Scope**: 24 source files | 10407 lines | ~79,233 raw tokens | 302 symbols
+- **Scope**: 32 source files | 11323 lines | ~86,683 raw tokens | 339 symbols
 - **Rule**: Read this map or query `reklam_getirisi_uygulamasi-codemap` MCP / `scripts/codemap_indexer.py --query <term>` first, then open ONLY exact `StartLine..EndLine` slices with `read_file`.
 
 ## Cross-Layer Architecture Links
 | Category | Identifier | Location |
 |---|---|---|
 | `widget_pref` | `last_player` | `lib/screens/home_shell.dart#L45` |
+| `widget_pref` | `free_player` | `lib/screens/home_shell.dart#L46` |
 | `widget_pref` | `placement_style` | `lib/settings/game_settings.dart#L123` |
+| `widget_pref` | `unrelated_key` | `test/free_store_test.dart#L69` |
 
 ## Core Services (`lib/services`)
 - **`lib/services/game_audio.dart`** (41L): `GameAudio`(L3-L41) -> `play`:L10-18, `configure`:L20-40
@@ -17,11 +19,16 @@
 - **`lib/models/nonogram_puzzle.dart`** (2612L): `OreType`(L3-L14) `MaterialStyle`(L16-L16) `OreTypeMeta`(L18-L243) `OreClue`(L245-L250) -> `label`:L19-42, `shortLabel`:L44-67, `seed`:L219-242, `height`:L279-279, `depth`:L280-280, `size`:L281-281, `layerTargetCells`:L283-291, `totalTargetCells`:L293-299, +7 more
 
 ## Entrypoint & Core Utils (`lib/`)
+- **`lib/free/blueprints.dart`** (294L):
+- **`lib/free/free_model.dart`** (31L): `BlockShape`(L3-L3) `ShapeName`(L5-L15) `PieceTool`(L22-L24) `Blueprint`(L26-L31) -> `label`:L6-14
+- **`lib/free/free_screen.dart`** (687L): `FreeScreen`(L21-L26) `_FreeScreenState`(L28-L687) -> `createState`:L25-25, `placed`:L37-37, `complete`:L38-38, `initState`:L50-53, `dispose`:L56-59, `_load`:L61-76, `_track`:L78-97, `_updateTools`:L99-110, +9 more
+- **`lib/free/free_store.dart`** (130L): `FreeStore`(L7-L130) -> `_lastModelKey`:L15-15, `_modelKey`:L17-18, `_persist`:L20-24, `_enqueue`:L26-31, `_drainWrites`:L33-38, `_decodeCells`:L52-79, `save`:L81-93, `delete`:L95-104, +3 more
+- **`lib/free/free_view.dart`** (329L): `ViewSide`(L9-L20) `_Camera`(L22-L34) `_Surface`(L36-L40) `_Layer`(L99-L105) -> `_surfaces`:L42-59, `_paintBlock`:L61-97, `paint`:L165-185, `shouldRepaint`:L188-192, `build`:L199-201, `paint`:L212-225, `shouldRepaint`:L228-228, `createState`:L246-246, +3 more
+- **`lib/free/solid.dart`** (107L): `V`(L7-L22) `Facet`(L24-L31) -> `dot`:L13-13, `solid`:L34-106, `add`:L38-39, `sides`:L40-45, `extrude`:L48-56, `radial`:L58-58
 - **`lib/main.dart`** (71L): `Nanogram3DApp`(L10-L14) `_Nanogram3DAppState`(L16-L71) -> `main`:L6-8, `createState`:L13-13, `initState`:L19-22, `dispose`:L25-28, `build`:L31-45
-- **`lib/screens/challenge_screen.dart`** (888L): `ChallengeMode`(L13-L13) `_GamePhase`(L15-L15) `ChallengeScreen`(L17-L25) `_ChallengeScreenState`(L27-L807) -> `createState`:L24-24, `_prefsKey`:L60-60, `initState`:L67-72, `didChangeAppLifecycleState`:L75-79, `dispose`:L82-87, `_initBoards`:L89-93, `_generateSprintBoard`:L95-102, `_loadScores`:L104-119, +17 more
-- **`lib/screens/home_shell.dart`** (247L): `HomeShell`(L17-L21) `_HomeShellState`(L23-L247) -> `createState`:L20-20, `_collectionKey`:L26-26, `initState`:L35-39, `_loadCollection`:L41-53, `_saveCollection`:L55-66, `_onPuzzleSolved`:L68-72, `didChangeDependencies`:L75-79, `_playChallenge`:L82-97, +7 more
+- **`lib/screens/home_shell.dart`** (246L): `HomeShell`(L17-L21) `_HomeShellState`(L23-L246) -> `createState`:L20-20, `_collectionKey`:L26-26, `initState`:L35-39, `_loadCollection`:L41-54, `_saveCollection`:L56-67, `_onPuzzleSolved`:L69-73, `didChangeDependencies`:L76-80, `_playFree`:L84-98, +7 more
 - **`lib/screens/legal_screen.dart`** (105L): `LegalScreen`(L5-L52) `_LegalCard`(L54-L105) -> `build`:L9-51, `build`:L68-104
-- **`lib/screens/menu_screen.dart`** (195L): `MenuScreen`(L13-L195) -> `_choose`:L28-79, `build`:L82-194
+- **`lib/screens/menu_screen.dart`** (145L): `MenuScreen`(L12-L145) -> `build`:L29-144
 - **`lib/screens/player_screen.dart`** (608L): `_PlayerNameDialog`(L75-L82) `_PlayerNameDialogState`(L84-L272) `_OreLetterCube`(L274-L349) `_LeaderboardEntry`(L351-L363) -> `_toTurkishUpper`:L40-53, `_normalizeInitialName`:L55-63, `askPlayerName`:L65-73, `createState`:L81-81, `_onLetterTap`:L90-96, `_onBackspace`:L98-106, `_onSubmit`:L108-112, `_puzzleIdForIndex`:L114-116, +4 more
 - **`lib/screens/puzzle_screen.dart`** (648L): `PuzzleScreen`(L18-L51) `_PuzzleScreenState`(L53-L648) -> `_puzzles`:L40-45, `createState`:L50-50, `_time`:L68-69, `_tempo`:L70-73, `_runClock`:L74-82, `_record`:L84-100, `initState`:L121-154, `didUpdateWidget`:L157-163, +14 more
 - **`lib/screens/settings_screen.dart`** (563L): `SettingsScreen`(L15-L126) `_AudioSettingsPage`(L128-L180) `_InteractionSettingsPage`(L182-L264) `_ColorsSettingsPage`(L266-L309) -> `_shareApp`:L20-31, `_openSubpage`:L33-36, `build`:L39-125, `build`:L132-179, `build`:L186-263, `build`:L270-308, `_copySupportUrl`:L314-323, `build`:L326-395, +3 more
@@ -40,7 +47,10 @@
 - **`android/app/src/main/kotlin/com/reklamgetirisi/reklam_getirisi_uygulamasi/MainActivity.kt`** (428L): `MainActivity`(L21-L428) -> `configureFlutterEngine`:L43-69, `initSoundPool`:L71-99, `playCue`:L101-106, `configureAudio`:L108-124, `releaseAmbiencePlayer`:L126-144, `applyAmbienceSpeed`:L146-158, `applyAmbienceVolume`:L160-170, `decodeRawToPcm`:L178-286, +6 more
 
 ## Unit & Integration Tests (`test/`)
-- **`test/challenge_test.dart`** (56L): -> `main`:L6-56
+- **`test/blueprints_test.dart`** (128L): -> `_isReachable`:L7-37, `main`:L39-128
+- **`test/free_projection_test.dart`** (27L): -> `main`:L7-27
+- **`test/free_screen_test.dart`** (86L): -> `main`:L8-86
+- **`test/free_store_test.dart`** (92L): -> `main`:L7-92
 - **`test/menu_settings_test.dart`** (79L): -> `main`:L8-79
 - **`test/platform_build_test.dart`** (101L): -> `main`:L9-101
 - **`test/widget_test.dart`** (213L): -> `main`:L16-213, `start`:L64-80, `tapCell`:L82-89
