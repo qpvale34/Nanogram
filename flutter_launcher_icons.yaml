@@ -1,0 +1,16 @@
+flutter_launcher_icons:
+  image_path: docs/play/nanogram3d_launcher.png
+  android: true
+  ios: true
+  adaptive_icon_background: "#FFF0D5"
+  adaptive_icon_foreground: docs/play/nanogram3d_launcher.png
+  adaptive_icon_foreground_inset: 16
+  remove_alpha_ios: true
+  background_color_ios: "#FFF0D5"
+  web:
+    generate: true
+  windows:
+    generate: true
+    icon_size: 256
+  macos:
+    generate: true

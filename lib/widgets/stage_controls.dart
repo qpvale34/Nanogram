@@ -2,6 +2,50 @@ import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 
+// A completed later model from an older save cannot skip a missing predecessor.
+bool canStartModel<T>(List<T> models, T target, bool Function(T) completed) {
+  final index = models.indexOf(target);
+  return index >= 0 && models.take(index).every(completed);
+}
+
+class StageHeading extends StatelessWidget {
+  const StageHeading({
+    super.key,
+    required this.stage,
+    required this.locked,
+    required this.completed,
+    required this.total,
+  });
+  final int stage, completed, total;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 4),
+    child: Row(
+      children: [
+        if (locked) ...[
+          Icon(
+            Icons.lock_outline,
+            size: 18,
+            semanticLabel: context.tr('Kilitli', 'Locked'),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Text(
+          'Stage $stage',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: locked ? Colors.white60 : const Color(0xff68e7ff),
+          ),
+        ),
+        const Spacer(),
+        Text('$completed/$total'),
+      ],
+    ),
+  );
+}
+
 String gameTime(int seconds) =>
     "${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}";
 

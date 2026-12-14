@@ -62,8 +62,10 @@ void main() {
     }
   });
 
-  Future<void> start(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<void> start(WidgetTester tester, {bool replay = false}) async {
+    SharedPreferences.setMockInitialValues({
+      if (replay) 'completed_trophies:ADA': ['heart'],
+    });
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -72,7 +74,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('mode_continue')));
+    await tester.tap(find.byKey(const ValueKey('mode_new_game')));
     await tester.pumpAndSettle();
     for (final letter in ['A', 'D', 'A']) {
       await tester.tap(find.byKey(ValueKey('letter_$letter')));
@@ -95,7 +97,7 @@ void main() {
   testWidgets(
     'Long press previews the selected trophy and preserves progress',
     (tester) async {
-      await start(tester);
+      await start(tester, replay: true);
       expect(find.text('Nanogram 3D · ADA'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Onayla'), findsNothing);

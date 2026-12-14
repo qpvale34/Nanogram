@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,7 +110,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_continue')));
+      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
       await tester.pumpAndSettle();
       for (final letter in ['A', 'D', 'A']) {
         await tester.tap(find.byKey(ValueKey('letter_$letter')));
@@ -173,6 +174,8 @@ void main() {
       MaterialApp(
         home: MenuScreen(
           solvedIds: const {},
+          canContinueNano: false,
+          canContinueHex: false,
           onContinue: () {},
           onNewGame: () {},
           onFreeMode: () {},
@@ -239,6 +242,22 @@ void main() {
         expect(find.byType(Dialog), findsNothing);
         expect(find.byKey(const ValueKey('mode_new_game')), findsOneWidget);
         expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
+        expect(
+          tester
+              .widget<NeonMenuButton>(
+                find.byKey(const ValueKey('mode_continue')),
+              )
+              .enabled,
+          isFalse,
+        );
+        expect(
+          tester
+              .widget<NeonMenuButton>(
+                find.byKey(const ValueKey('mode_new_game')),
+              )
+              .enabled,
+          isTrue,
+        );
         expect(find.byKey(const ValueKey('difficulty_easy')), findsOneWidget);
         expect(find.byKey(const ValueKey('difficulty_hard')), findsOneWidget);
         expect(
@@ -268,6 +287,8 @@ void main() {
         MaterialApp(
           home: MenuScreen(
             solvedIds: const {},
+            canContinueNano: true,
+            canContinueHex: true,
             nanogramHard: false,
             hexHard: true,
             onDifficultyChanged: (hex, hard) => events.add('diff:$hex:$hard'),

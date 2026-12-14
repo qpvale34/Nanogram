@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/free/free_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
@@ -23,6 +24,10 @@ void main() {
       await tester.runAsync(() async {
         await Future.wait(blueprints.take(2).map(FreeMesh.load));
       });
+      final first = blueprints.first;
+      final store = FreeStore('TestPlayer');
+      await store.save(first, first.cells.keys.toSet());
+      await store.delete(first);
       await tester.pumpWidget(
         const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
       );
@@ -30,7 +35,7 @@ void main() {
 
       expect(find.byType(FreeView), findsOneWidget);
       expect(find.text('Hekzagram 3D · TestPlayer'), findsOneWidget);
-      expect(find.text('0/${blueprints.length} kupa'), findsOneWidget);
+      expect(find.text('1/${blueprints.length} kupa'), findsOneWidget);
       expect(find.byKey(const ValueKey('home_menu_button')), findsOneWidget);
       expect(find.byType(BackButton), findsNothing);
       final initialView = tester.widget<FreeView>(find.byType(FreeView));

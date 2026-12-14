@@ -18,9 +18,16 @@ import '../settings/game_settings.dart';
 import '../widgets/game_app_bar.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
+import '../widgets/playable_ad.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.pass, this.watchAd});
+  const HomeShell({
+    super.key,
+    required this.pass,
+    this.watchAd,
+    this.showAds = false,
+  });
+  final bool showAds;
   final PremiumPass pass;
   final Future<RewardResult> Function()? watchAd;
   @override
@@ -101,12 +108,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _premium && kBuiltInPuzzles.every((p) => _solvedIds.contains(p.id));
 
   void _onPuzzleSolved(String id) {
+    _completionAd(id);
     if (_solvedIds.contains(id)) return;
     setState(() {
       _solvedIds.add(id);
       _showCup = _wonAll;
     });
     unawaited(_saveCollection());
+  }
+
+  void _completionAd(String modelId) {
+    if (widget.showAds && !_premium && !_appPaused) {
+      showPlayableAd(context, modelId);
+    }
   }
 
   @override
@@ -199,7 +213,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ? _freeName
         : await askPlayerName(context, previous: _freeName ?? _name);
     if (!mounted || player == null) return;
-    _freeName = player;
+    setState(() => _freeName = player);
 
     _hexStage = 1;
 
@@ -211,6 +225,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           builder: (_) => ListenableBuilder(
             listenable: widget.pass,
             builder: (_, _) => FreeScreen(
+              onCompleted: _completionAd,
               player: player,
               onStageChanged: _hexStageChanged,
               fresh: !resume,
@@ -370,6 +385,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           TickerMode(
             enabled: !_inPlay,
             child: MenuScreen(
+              canContinueNano: _started || _name.isNotEmpty,
+              canContinueHex: _freeName?.isNotEmpty ?? false,
               nanogramHard: _nanogramHard,
               hexHard: _hexHard,
               onDifficultyChanged: _setDifficulty,

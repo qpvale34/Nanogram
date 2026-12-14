@@ -110,7 +110,11 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             indicatorColor: Color(0x28D4AF37),
           ),
         ),
-        home: HomeShell(pass: _pass, watchAd: widget.watchAd),
+        home: HomeShell(
+          pass: _pass,
+          watchAd: widget.watchAd,
+          showAds: widget.showAds,
+        ),
       ),
     ),
   );

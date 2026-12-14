@@ -92,7 +92,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _hints = 0;
   bool _demo = false;
 
-  bool _isLocked(NonogramPuzzle puzzle) => puzzle.stage > 1 && !widget.premium;
+  bool _won(NonogramPuzzle p) => widget.solvedIds?.contains(p.id) ?? false;
+  bool _eligible(NonogramPuzzle p) =>
+      widget.puzzle != null || canStartModel(widget._puzzles, p, _won);
+  bool _isLocked(NonogramPuzzle puzzle) =>
+      !_eligible(puzzle) || (puzzle.stage > 1 && !widget.premium);
 
   void _runClock() {
     _clock?.cancel();
@@ -361,6 +365,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     widget.onHideCup?.call();
     if (index == _puzzleIndex) return;
     final target = widget._puzzles[index];
+    if (!_eligible(target)) return;
     if (_isLocked(target)) {
       _clock?.cancel();
       final unlocked = await widget.onRequestPremium?.call() ?? false;
@@ -536,6 +541,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                   itemBuilder: (context, i) {
                     final p = puzzles[i];
                     final saved = PuzzleCheckpoint.tryDecode(_slots[p.id], p);
+                    final eligible = _eligible(p);
                     final locked = _isLocked(p);
                     final won = widget.solvedIds?.contains(p.id) ?? false;
                     final progress = saved != null
@@ -543,31 +549,67 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                         : won
                         ? context.tr('Tamamlandı', 'Completed')
                         : context.tr('Başlanmadı', 'Not started');
-                    return ListTile(
-                      key: ValueKey('nano_model_${p.id}'),
-                      selected: i == _puzzleIndex,
-                      leading: SizedBox.square(
-                        dimension: 48,
-                        child: locked
-                            ? const Icon(Icons.lock_outline)
-                            : TrophyThumbnail(assetPath: p.glbAssetPath),
-                      ),
-                      title: Text(context.localized(p.title)),
-                      subtitle: Text(
-                        'Stage ${p.stage} · ${p.level}/3 · ${locked ? context.tr('Premium ile aç', 'Unlock with Premium') : progress}',
-                      ),
-                      trailing: saved != null && !locked
-                          ? IconButton(
-                              tooltip: context.tr('Kaydı sil', 'Delete save'),
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () =>
-                                  Navigator.pop(ctx, (index: i, delete: true)),
-                            )
-                          : won
-                          ? const Icon(Icons.check_circle, color: Colors.amber)
-                          : null,
-                      onTap: () =>
-                          Navigator.pop(ctx, (index: i, delete: false)),
+                    final stage = puzzles.where(
+                      (item) => item.stage == p.stage,
+                    );
+                    return Column(
+                      children: [
+                        if (i == 0 || puzzles[i - 1].stage != p.stage)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: StageHeading(
+                              stage: p.stage,
+                              locked: locked,
+                              completed: stage.where(_won).length,
+                              total: stage.length,
+                            ),
+                          ),
+                        ListTile(
+                          enabled: eligible,
+                          key: ValueKey('nano_model_${p.id}'),
+                          selected: i == _puzzleIndex,
+                          leading: SizedBox.square(
+                            dimension: 48,
+                            child: locked
+                                ? const Icon(Icons.lock_outline)
+                                : TrophyThumbnail(assetPath: p.glbAssetPath),
+                          ),
+                          title: Text(context.localized(p.title)),
+                          subtitle: Text(
+                            !eligible
+                                ? context.tr(
+                                    'Önceki modeli tamamla',
+                                    'Complete the previous model',
+                                  )
+                                : locked
+                                ? context.tr(
+                                    'Premium ile aç',
+                                    'Unlock with Premium',
+                                  )
+                                : progress,
+                          ),
+                          trailing: saved != null && !locked
+                              ? IconButton(
+                                  tooltip: context.tr(
+                                    'Kaydı sil',
+                                    'Delete save',
+                                  ),
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () => Navigator.pop(ctx, (
+                                    index: i,
+                                    delete: true,
+                                  )),
+                                )
+                              : won
+                              ? const Icon(
+                                  Icons.check_circle,
+                                  color: Colors.amber,
+                                )
+                              : null,
+                          onTap: () =>
+                              Navigator.pop(ctx, (index: i, delete: false)),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -660,7 +702,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (widget.puzzle != null) return null;
     for (int offset = 1; offset < puzzles.length; offset++) {
       final index = (_puzzleIndex + offset) % puzzles.length;
-      if (!(widget.solvedIds?.contains(puzzles[index].id) ?? false)) {
+      if (!_won(puzzles[index]) && _eligible(puzzles[index])) {
         return index;
       }
     }
@@ -783,6 +825,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     setState(() => _selectedOre = ore);
                     _saveCheckpoint();
                   },
+                  canAdvance:
+                      _puzzleIndex + 1 < puzzles.length &&
+                      _eligible(puzzles[_puzzleIndex + 1]),
                   onSelectPuzzle: _selectPuzzle,
                   onLibrary: _library,
                   onRestart: () => _restart(_puzzleIndex),

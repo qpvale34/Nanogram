@@ -23,6 +23,8 @@ class MenuScreen extends StatelessWidget {
     required this.onFreeMode,
     this.nanogramHard = false,
     this.hexHard = false,
+    this.canContinueNano = false,
+    this.canContinueHex = false,
     this.onDifficultyChanged,
   });
 
@@ -32,6 +34,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onFreeContinue;
   final bool nanogramHard;
   final bool hexHard;
+  final bool canContinueNano, canContinueHex;
   final void Function(bool hex, bool hard)? onDifficultyChanged;
 
   Future<void> _choose(BuildContext context, {required bool hex}) async {
@@ -41,6 +44,7 @@ class MenuScreen extends StatelessWidget {
         builder: (_) => _ModeSelectScreen(
           hex: hex,
           initialHard: hex ? hexHard : nanogramHard,
+          canContinue: hex ? canContinueHex : canContinueNano,
         ),
       ),
     );
@@ -227,7 +231,12 @@ class MenuScreen extends StatelessWidget {
 }
 
 class _ModeSelectScreen extends StatefulWidget {
-  const _ModeSelectScreen({required this.hex, required this.initialHard});
+  const _ModeSelectScreen({
+    required this.hex,
+    required this.initialHard,
+    required this.canContinue,
+  });
+  final bool canContinue;
 
   final bool hex;
   final bool initialHard;
@@ -362,6 +371,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                     const SizedBox(height: 12),
                     NeonMenuButton(
                       key: const ValueKey('mode_continue'),
+                      enabled: widget.canContinue,
                       label: context.tr('DEVAM ET', 'CONTINUE'),
                       icon: Icons.play_arrow_rounded,
                       highlighted: true,

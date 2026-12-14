@@ -148,6 +148,7 @@ class ElectronicsWorkbench extends StatefulWidget {
     required this.remainingCounts,
     required this.onSelectOre,
     required this.onSelectPuzzle,
+    this.canAdvance = true,
     this.onOpened,
     this.onCanceled,
     required this.onLibrary,
@@ -161,6 +162,7 @@ class ElectronicsWorkbench extends StatefulWidget {
   final Map<OreType, int> remainingCounts;
   final ValueChanged<OreType> onSelectOre;
   final ValueChanged<int> onSelectPuzzle;
+  final bool canAdvance;
   final VoidCallback? onOpened, onCanceled;
   final VoidCallback onLibrary;
   final VoidCallback onRestart;
@@ -198,7 +200,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       previous: hasPrev
                           ? () => widget.onSelectPuzzle(currentIndex - 1)
                           : null,
-                      next: hasNext
+                      next: hasNext && widget.canAdvance
                           ? () => widget.onSelectPuzzle(currentIndex + 1)
                           : null,
                     ),

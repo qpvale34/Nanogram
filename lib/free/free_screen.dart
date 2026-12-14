@@ -34,6 +34,7 @@ class FreeScreen extends StatefulWidget {
     super.key,
     required this.player,
     this.onStageChanged,
+    this.onCompleted,
     this.fresh = false,
     this.hard = false,
     this.premium = false,
@@ -42,6 +43,7 @@ class FreeScreen extends StatefulWidget {
   final bool fresh, premium, hard;
   final Future<bool> Function()? onRequestPremium;
   final ValueChanged<int>? onStageChanged;
+  final ValueChanged<String>? onCompleted;
   final String player;
   @override
   State<FreeScreen> createState() => _FreeScreenState();
@@ -61,35 +63,17 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   bool _paid(Blueprint b) => !_premium && blueprints.indexOf(b) >= 3;
   bool _unlocked(Blueprint b) => !_paid(b) && _eligible(b);
   Future<void> _chooseModel(Blueprint b) async {
+    if (!_eligible(b)) return;
     if (_paid(b)) {
       final ok = await widget.onRequestPremium?.call() ?? false;
       if (!mounted || !ok) return;
       setState(() => _premium = true);
     }
-    if (!_eligible(b)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.tr(
-              'Önceki aşamadaki modelleri tamamla.',
-              'Complete the models in the previous stage first.',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
     if (b != model) _open(b);
   }
 
-  bool _eligible(Blueprint b) {
-    final past = _runs[b.id]!;
-    return past.won ||
-        past.placed.isNotEmpty ||
-        blueprints
-            .take(blueprints.indexOf(b) ~/ 3 * 3)
-            .every((p) => _runs[p.id]!.won);
-  }
+  bool _eligible(Blueprint b) =>
+      canStartModel(blueprints, b, (m) => _runs[m.id]!.won);
 
   Blueprint? get _next {
     for (int step = 1; step < blueprints.length; step++) {
@@ -422,6 +406,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (complete) GameAudio.play('win_chimes');
     if (!complete && _clock == null) _startClock();
     _track(_save());
+    if (complete) widget.onCompleted?.call(model.id);
   }
 
   Future<void> _erase(Blueprint? target, {bool restart = false}) async {
@@ -528,23 +513,15 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
               for (int i = 0; i < blueprints.length; i += 3) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 18, bottom: 4),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Stage ${i ~/ 3 + 1}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: _ice,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${blueprints.skip(i).take(3).where((b) => _runs[b.id]!.won).length}/3',
-                      ),
-                    ],
-                  ),
+                StageHeading(
+                  stage: i ~/ 3 + 1,
+                  locked: !_unlocked(blueprints[i]),
+                  completed: blueprints
+                      .skip(i)
+                      .take(3)
+                      .where((b) => _runs[b.id]!.won)
+                      .length,
+                  total: 3,
                 ),
                 for (final b in blueprints.skip(i).take(3))
                   ListTile(
@@ -571,8 +548,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     subtitle: Text(
                       !_eligible(b)
                           ? context.tr(
-                              'Önceki aşamayı tamamla',
-                              'Complete the previous stage',
+                              'Önceki modeli tamamla',
+                              'Complete the previous model',
                             )
                           : _paid(b)
                           ? context.tr('Premium ile aç', 'Unlock with Premium')
@@ -598,7 +575,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                             color: Colors.amber,
                             size: 20,
                           ),
-                        if (_runs[b.id]!.placed.isNotEmpty)
+                        if (_unlocked(b) && _runs[b.id]!.placed.isNotEmpty)
                           IconButton(
                             tooltip: context.tr('Kaydı sil', 'Delete save'),
                             onPressed: () {
@@ -721,7 +698,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
             previous: prev == null || !_eligible(prev)
                 ? null
                 : () => _pauseFor(() => _chooseModel(prev)),
-            next: next == null || (!_paid(next) && !_eligible(next))
+            next: next == null || !_eligible(next)
                 ? null
                 : () => _pauseFor(() => _chooseModel(next)),
           ),

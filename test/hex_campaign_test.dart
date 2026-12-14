@@ -85,6 +85,9 @@ void main() {
     (tester) async {
       final store = FreeStore('ADA');
       final third = blueprints[2];
+      for (final previous in blueprints.take(2)) {
+        await store.save(previous, previous.cells.keys.toSet());
+      }
       await store.select(third);
       await tester.runAsync(() => FreeMesh.load(third));
       int requests = 0;
@@ -100,16 +103,23 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('next_puzzle')));
-      await tester.pumpAndSettle();
-      expect(requests, 1);
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('next_puzzle')))
+            .onPressed,
+        isNull,
+      );
+      expect(requests, 0);
       expect(tester.widget<FreeView>(find.byType(FreeView)).model, third);
       await tester.tap(find.byKey(const ValueKey('bench_tools')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hızlı Çöz'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Senin skorun: 0'), findsOneWidget);
-      expect(find.text('1/${blueprints.length} kupa'), findsOneWidget);
+      expect(find.text('3/${blueprints.length} kupa'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hex_next')));
+      await tester.pumpAndSettle();
+      expect(requests, 1);
       final run = (await store.loadRuns([third]))[third.id]!;
       expect(run.demo, isTrue);
       expect(run.won, isTrue);
@@ -155,7 +165,13 @@ void main() {
             (w.key! as ValueKey<String>).value.startsWith('hex_model_'),
       ),
     );
-    expect(modelTiles.any((t) => !t.enabled), isTrue);
+    expect(modelTiles.first.enabled, isTrue);
+    final second = find.byKey(ValueKey('hex_model_${blueprints[1].id}'));
+    expect(tester.widget<ListTile>(second).enabled, isFalse);
+    expect(
+      find.descendant(of: second, matching: find.byIcon(Icons.lock_outline)),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(seconds: 5));
     Navigator.of(tester.element(find.byType(ListTile).first)).pop();
     await tester.pumpAndSettle();
