@@ -1,4 +1,9 @@
 import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import '../widgets/placement_result.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -28,10 +33,11 @@ class FreeScreen extends StatefulWidget {
     required this.player,
     this.onTempo,
     this.fresh = false,
+    this.hard = false,
     this.premium = false,
     this.onRequestPremium,
   });
-  final bool fresh, premium;
+  final bool fresh, premium, hard;
   final Future<bool> Function()? onRequestPremium;
   final void Function(int, double)? onTempo;
   final String player;
@@ -85,7 +91,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _startClock() {
     _clock?.cancel();
     _clock = null;
-    if (_current == null || _paused || _modal) return;
+    if (_current == null || _paused || _modal || _missInProgress) return;
     _elapsed.value = run.seconds;
     widget.onTempo?.call(_stage, complete ? 1 : musicTempo(run.seconds));
     if (complete || _showCup) return;
@@ -167,6 +173,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopClock();
+    _missTimer?.cancel();
     _elapsed.dispose();
     _scroll.dispose();
     super.dispose();
@@ -254,8 +261,67 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _open(pool[_random.nextInt(pool.length)]);
   }
 
+  Cell? _pendingCell, _explodingCell;
+  Timer? _missTimer;
+  bool _retryVisible = false;
+  bool get _missInProgress => _pendingCell != null || _explodingCell != null;
+
+  void _miss(Cell cell) {
+    _clock?.cancel();
+    _clock = null;
+    setState(() {
+      _message = null;
+      _pendingCell = cell;
+    });
+    GameFeedback.block(context);
+    GameAudio.play('placement_suspense');
+    // Persist the penalty before the animation so leaving the app cannot undo it.
+    run.errors++;
+    _track(
+      _store.save(
+        model,
+        widget.hard ? <Cell>{} : placed,
+        seconds: run.seconds,
+        errors: run.errors,
+      ),
+    );
+    _missTimer = Timer(placementDuration, () {
+      if (!mounted) return;
+      setState(() {
+        _pendingCell = null;
+        _explodingCell = cell;
+        if (widget.hard) {
+          _history.clear();
+          run.placed = {};
+          _updateTools();
+        }
+      });
+      GameAudio.play('fail_explosion');
+      if (GameSettingsScope.of(context).hapticsEnabled) {
+        HapticFeedback.heavyImpact();
+      }
+      _missTimer = Timer(retryDelay, () {
+        if (mounted) setState(() => _retryVisible = true);
+      });
+    });
+  }
+
+  String get _missDetail {
+    final expected = model.cells[_explodingCell]!.tool;
+    String label(Tool t) => '${t.$1.label} · ${t.$2.label}';
+    return 'Seçilen: ${label(_selected!)}\nBeklenen: ${label(expected)}';
+  }
+
+  void _retry() {
+    setState(() {
+      _explodingCell = null;
+      _retryVisible = false;
+    });
+    _startClock();
+  }
+
   void _tap(Cell cell) {
-    if (complete) return;
+    if (complete || _missInProgress) return;
     if (_selected == null) {
       setState(() => _message = 'Önce tepsiden bir blok seç.');
       return;
@@ -265,14 +331,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       return;
     }
     if (model.cells[cell]!.tool != _selected) {
-      _camera.currentState?.reject(cell);
-      GameFeedback.block(context);
-      GameAudio.play('fail_explosion');
-      setState(() {
-        run.errors++;
-        _message = 'Blok uymadı. Örneğe basılı tut.';
-      });
-      _track(_save());
+      _miss(cell);
       return;
     }
     GameFeedback.block(context);
@@ -612,320 +671,343 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       );
     }
     final accent = GameSettingsScope.of(context).accent.color;
-    return Scaffold(
-      backgroundColor: _deep,
-      appBar: AppBar(
-        backgroundColor: _deep,
-        titleSpacing: 0,
-        title: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'Hekzagram 3D',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ),
-        actions: [
-          if (_wonAll)
-            IconButton(
-              key: const ValueKey('hex_cup'),
-              tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
-              onPressed: _toggleCup,
-              icon: Icon(
-                _showCup ? Icons.view_in_ar : Icons.emoji_events,
-                color: Colors.amber,
+    return PopScope(
+      canPop: _pendingCell == null,
+      child: PlacementResult(
+        busy: _missInProgress,
+        showRetry: _retryVisible,
+        detail: _retryVisible ? _missDetail : '',
+        reset: widget.hard,
+        onRetry: _retry,
+        child: Scaffold(
+          backgroundColor: _deep,
+          appBar: AppBar(
+            backgroundColor: _deep,
+            titleSpacing: 0,
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Hekzagram 3D',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ),
-          IconButton(
-            key: const ValueKey('random_model'),
-            tooltip: 'Rastgele model',
-            onPressed: _shuffle,
-            icon: const Icon(Icons.casino_outlined, color: _ice),
-          ),
-          IconButton(
-            key: const ValueKey('hex_stages'),
-            tooltip: 'Aşamalar ve kayıtlar',
-            onPressed: () => _pauseFor(_library),
-            icon: const Icon(Icons.layers_outlined),
-          ),
-          IconButton(
-            tooltip: 'Sıfırdan başla',
-            onPressed: placed.isEmpty && run.errors == 0
-                ? null
-                : () => _pauseFor(() => _erase(model, restart: true)),
-            icon: const Icon(Icons.restart_alt),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final compact = c.maxHeight < 510;
-            return Column(
-              children: [
-                _stats(),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _showCup ? 'Altın Kupa' : model.title,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      if (_saveFailed)
-                        IconButton(
-                          tooltip: 'Yeniden kaydet',
-                          icon: const Icon(
-                            Icons.sync_problem,
-                            color: Colors.orange,
-                          ),
-                          onPressed: () => _track(_save()),
-                        )
-                      else
-                        Icon(
-                          _saving ? Icons.sync : Icons.save_outlined,
-                          size: 16,
-                          color: _ice,
-                        ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${placed.length} / ${model.cells.length}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: _ice,
-                        ),
-                      ),
-                    ],
+            actions: [
+              if (_wonAll)
+                IconButton(
+                  key: const ValueKey('hex_cup'),
+                  tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
+                  onPressed: _toggleCup,
+                  icon: Icon(
+                    _showCup ? Icons.view_in_ar : Icons.emoji_events,
+                    color: Colors.amber,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: LinearProgressIndicator(
-                    value: placed.length / model.cells.length,
-                    color: accent,
-                    backgroundColor: const Color(0xff1a3450),
-                    minHeight: 3,
-                  ),
-                ),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [Color(0xff193c53), _deep],
-                        radius: .69,
-                      ),
-                    ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_showCup)
-                          FutureBuilder<FreeMesh>(
-                            future: FreeMesh.load(hexCup),
-                            builder: (context, snap) => snap.hasData
-                                ? Glb3DViewer.fromMesh(
-                                    mesh: snap.requireData.full,
-                                    initialZoom: 1.30,
-                                    autoRotate: !GameSettingsScope.of(context)
-                                        .reducedMotion,
-                                  )
-                                : const Center(
-                                    child: Icon(
-                                      Icons.emoji_events,
-                                      color: Colors.amber,
-                                      size: 86,
-                                    ),
-                                  ),
-                          )
-                        else
-                          FreeView(
-                            key: _camera,
-                            model: model,
-                            placed: placed,
-                            tool: _selected,
-                            onCell: _tap,
-                          ),
-                        if (_celebrate &&
-                            !GameSettingsScope.of(context).reducedMotion)
-                          const ConfettiOverlay(),
-                      ],
-                    ),
-                  ),
-                ),
-                CustomPaint(
-                  painter: EsdMatSurfacePainter(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_showCup)
-                        TextButton.icon(
-                          onPressed: _toggleCup,
-                          icon: const Icon(
-                            Icons.view_in_ar,
-                            color: Colors.white,
-                          ),
-                          label: Text(
-                            model.title,
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                        )
-                      else
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Row(
-                            children: [
-                              for (final side in ViewSide.values)
-                                Expanded(
-                                  child: TextButton(
-                                    key: ValueKey('side_${side.name}'),
-                                    style: TextButton.styleFrom(
-                                      padding: EdgeInsets.zero,
-                                      foregroundColor: _ice,
-                                    ),
-                                    onPressed: () =>
-                                        _camera.currentState?.orient(side),
-                                    child: Text(side.label),
-                                  ),
-                                ),
-                              IconButton(
-                                tooltip: 'Çapraz bakış',
-                                onPressed: () => _camera.currentState?.orient(),
-                                icon: const Icon(Icons.view_in_ar, color: _ice),
+              IconButton(
+                key: const ValueKey('random_model'),
+                tooltip: 'Rastgele model',
+                onPressed: _shuffle,
+                icon: const Icon(Icons.casino_outlined, color: _ice),
+              ),
+              IconButton(
+                key: const ValueKey('hex_stages'),
+                tooltip: 'Aşamalar ve kayıtlar',
+                onPressed: () => _pauseFor(_library),
+                icon: const Icon(Icons.layers_outlined),
+              ),
+              IconButton(
+                tooltip: 'Sıfırdan başla',
+                onPressed: placed.isEmpty && run.errors == 0
+                    ? null
+                    : () => _pauseFor(() => _erase(model, restart: true)),
+                icon: const Icon(Icons.restart_alt),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            top: false,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final compact = c.maxHeight < 510;
+                return Column(
+                  children: [
+                    _stats(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _showCup ? 'Altın Kupa' : model.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      if (complete)
-                        _result()
-                      else if (!_showCup) ...[
-                        Row(
-                          children: [
+                          if (_saveFailed)
                             IconButton(
-                              tooltip: 'Geri al',
-                              onPressed: _history.isEmpty ? null : _undo,
-                              icon: const Icon(Icons.undo_rounded),
-                            ),
-                            Expanded(
-                              child: Text(
-                                _message ??
-                                    (_selected == null
-                                        ? 'Blok seç · Modeli sürükleyerek çevir'
-                                        : '${_selected!.$1.label} · ${_selected!.$2.label}  ·  ${_counts[_selected] ?? 0} kaldı'),
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              tooltip: 'Yeniden kaydet',
+                              icon: const Icon(
+                                Icons.sync_problem,
+                                color: Colors.orange,
                               ),
+                              onPressed: () => _track(_save()),
+                            )
+                          else
+                            Icon(
+                              _saving ? Icons.sync : Icons.save_outlined,
+                              size: 16,
+                              color: _ice,
                             ),
-                            FutureBuilder<FreeMesh>(
-                              key: ValueKey(model),
-                              future: FreeMesh.load(model),
-                              builder: (context, snapshot) {
-                                if (!snapshot.hasData) {
-                                  return const SizedBox(width: 76, height: 46);
-                                }
-                                final mesh = snapshot.requireData.full;
-                                return HoldModelPreview(
-                                  key: const ValueKey('trophy_preview_hold'),
-                                  thumbnail: Semantics(
-                                    label:
-                                        'Örnek modeli görmek için basılı tut',
-                                    image: true,
-                                    child: SizedBox(
-                                      width: 76,
-                                      height: 46,
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: GlbMeshIcon(
-                                              mesh: Future.value(mesh),
-                                              zoom: 1.55,
-                                            ),
-                                          ),
-                                          const Icon(
-                                            Icons.touch_app_outlined,
-                                            size: 18,
-                                            color: Colors.white,
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
+                          const SizedBox(width: 6),
+                          Text(
+                            '${placed.length} / ${model.cells.length}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: _ice,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: LinearProgressIndicator(
+                        value: placed.length / model.cells.length,
+                        color: accent,
+                        backgroundColor: const Color(0xff1a3450),
+                        minHeight: 3,
+                      ),
+                    ),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          gradient: RadialGradient(
+                            colors: [Color(0xff193c53), _deep],
+                            radius: .69,
+                          ),
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (_showCup)
+                              FutureBuilder<FreeMesh>(
+                                future: FreeMesh.load(hexCup),
+                                builder: (context, snap) => snap.hasData
+                                    ? Glb3DViewer.fromMesh(
+                                        mesh: snap.requireData.full,
+                                        initialZoom: 1.30,
+                                        autoRotate: !GameSettingsScope.of(
+                                          context,
+                                        ).reducedMotion,
+                                      )
+                                    : const Center(
+                                        child: Icon(
+                                          Icons.emoji_events,
+                                          color: Colors.amber,
+                                          size: 86,
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  buildViewer: () => Glb3DViewer.fromMesh(
-                                    mesh: mesh,
-                                    autoRotate: true,
-                                    initialZoom: 1.30,
-                                  ),
-                                );
-                              },
-                            ),
+                              )
+                            else
+                              FreeView(
+                                key: _camera,
+                                model: model,
+                                placed: placed,
+                                tool: _selected,
+                                onCell: _tap,
+                                pendingCell: _pendingCell,
+                                explodingCell: _explodingCell,
+                              ),
+                            if (_celebrate &&
+                                !GameSettingsScope.of(context).reducedMotion)
+                              const ConfettiOverlay(),
                           ],
                         ),
-                        SizedBox(
-                          height: compact ? 72 : 92,
-                          child: ListView.builder(
-                            key: const ValueKey('free_tray'),
-                            controller: _scroll,
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 5,
+                      ),
+                    ),
+                    CustomPaint(
+                      painter: EsdMatSurfacePainter(),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_showCup)
+                            TextButton.icon(
+                              onPressed: _toggleCup,
+                              icon: const Icon(
+                                Icons.view_in_ar,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                model.title,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            )
+                          else
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: Row(
+                                children: [
+                                  for (final side in ViewSide.values)
+                                    Expanded(
+                                      child: TextButton(
+                                        key: ValueKey('side_${side.name}'),
+                                        style: TextButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          foregroundColor: _ice,
+                                        ),
+                                        onPressed: () =>
+                                            _camera.currentState?.orient(side),
+                                        child: Text(side.label),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    tooltip: 'Çapraz bakış',
+                                    onPressed: () =>
+                                        _camera.currentState?.orient(),
+                                    icon: const Icon(
+                                      Icons.view_in_ar,
+                                      color: _ice,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            itemExtent: 76,
-                            itemCount: _tools.length,
-                            itemBuilder: (context, index) {
-                              final tool = _tools[index];
-                              final (ore, shape) = tool;
-                              final count = _counts[tool] ?? 0;
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
+                          if (complete)
+                            _result()
+                          else if (!_showCup) ...[
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Geri al',
+                                  onPressed: _history.isEmpty ? null : _undo,
+                                  icon: const Icon(Icons.undo_rounded),
                                 ),
-                                child: Opacity(
-                                  opacity: count == 0 ? 0.48 : 1,
-                                  child: MoldedOreTray(
-                                    trayKey: ValueKey(
-                                      'free_piece_${ore.name}_${shape.name}',
+                                Expanded(
+                                  child: Text(
+                                    _message ??
+                                        (_selected == null
+                                            ? 'Blok seç · Modeli sürükleyerek çevir'
+                                            : '${_selected!.$1.label} · ${_selected!.$2.label}  ·  ${_counts[_selected] ?? 0} kaldı'),
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                    puzzleId: 'robot',
-                                    ore: ore,
-                                    label: '${ore.label} · ${shape.label}',
-                                    count: count,
-                                    selected: tool == _selected,
-                                    icon: GlbMeshIcon(
-                                      mesh: FreeMesh.icon(tool),
-                                      zoom: 1.45,
-                                    ),
-                                    onTap: () {
-                                      GameFeedback.block(context);
-                                      GameAudio.play('ore_select');
-                                      setState(() {
-                                        _selected = tool;
-                                        _message = null;
-                                      });
-                                    },
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+                                FutureBuilder<FreeMesh>(
+                                  key: ValueKey(model),
+                                  future: FreeMesh.load(model),
+                                  builder: (context, snapshot) {
+                                    if (!snapshot.hasData) {
+                                      return const SizedBox(
+                                        width: 76,
+                                        height: 46,
+                                      );
+                                    }
+                                    final mesh = snapshot.requireData.full;
+                                    return HoldModelPreview(
+                                      key: const ValueKey(
+                                        'trophy_preview_hold',
+                                      ),
+                                      thumbnail: Semantics(
+                                        label: 'Örnek modeli görmek için basılı tut',
+                                        image: true,
+                                        child: SizedBox(
+                                          width: 76,
+                                          height: 46,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: GlbMeshIcon(
+                                                  mesh: Future.value(mesh),
+                                                  zoom: 1.55,
+                                                ),
+                                              ),
+                                              const Icon(
+                                                Icons.touch_app_outlined,
+                                                size: 18,
+                                                color: Colors.white,
+                                              ),
+                                              const SizedBox(width: 8),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      buildViewer: () => Glb3DViewer.fromMesh(
+                                        mesh: mesh,
+                                        autoRotate: true,
+                                        initialZoom: 1.30,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                            SizedBox(
+                              height: compact ? 72 : 92,
+                              child: ListView.builder(
+                                key: const ValueKey('free_tray'),
+                                controller: _scroll,
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 5,
+                                ),
+                                itemExtent: 76,
+                                itemCount: _tools.length,
+                                itemBuilder: (context, index) {
+                                  final tool = _tools[index];
+                                  final (ore, shape) = tool;
+                                  final count = _counts[tool] ?? 0;
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    child: Opacity(
+                                      opacity: count == 0 ? 0.48 : 1,
+                                      child: MoldedOreTray(
+                                        trayKey: ValueKey(
+                                          'free_piece_${ore.name}_${shape.name}',
+                                        ),
+                                        puzzleId: 'robot',
+                                        ore: ore,
+                                        label: '${ore.label} · ${shape.label}',
+                                        count: count,
+                                        selected: tool == _selected,
+                                        icon: GlbMeshIcon(
+                                          mesh: FreeMesh.icon(tool),
+                                          zoom: 1.45,
+                                        ),
+                                        onTap: () {
+                                          GameFeedback.block(context);
+                                          GameAudio.play('ore_select');
+                                          setState(() {
+                                            _selected = tool;
+                                            _message = null;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

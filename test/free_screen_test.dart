@@ -86,6 +86,11 @@ void main() {
           proj.pick(proj.centerOf(e.key)) == e.key,
     );
     await tester.tapAt(box.localToGlobal(proj.centerOf(wrong.key)));
+    await tester.pump(const Duration(milliseconds: 340));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('PATLADI!'), findsOneWidget);
+    await tester.tap(find.text('Tekrar Dene'));
     await tester.pumpAndSettle();
     final rejected = tester.widget<FreeView>(find.byType(FreeView));
     expect(rejected.placed, isEmpty);

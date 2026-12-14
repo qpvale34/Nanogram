@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../widgets/placement_result.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
 
@@ -212,7 +213,9 @@ class _Scene extends CustomPainter {
     this.mesh,
     this.effect,
     this.target,
-    this.wrong,
+    this.attempt,
+    this.blast,
+    this.reduced,
     this.style,
   ) : super(repaint: effect);
   final Blueprint model;
@@ -221,12 +224,19 @@ class _Scene extends CustomPainter {
   final FreeMesh mesh;
   final Animation<double> effect;
   final Cell? target;
-  final bool wrong;
+  final Tool? attempt;
+  final bool blast, reduced;
   final PlacementStyle style;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    final t = effect.value;
+    final bursts = blast && !reduced && t < 1 && target != null;
+    if (bursts) {
+      final amp = (1 - t) * 10;
+      canvas.translate(math.sin(t * 58) * amp, math.cos(t * 47) * amp * .7);
+    }
     canvas.translate(view.origin.dx, view.origin.dy);
     canvas.scale(view.scale);
     final batchPaint = Paint()..isAntiAlias = false;
@@ -241,13 +251,16 @@ class _Scene extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = .85 / view.scale;
     final fill = Paint();
-    final t = effect.value;
+    final attemptedMesh = attempt == null
+        ? null
+        : mesh.pieces.entries.firstWhere((e) => e.key.tool == attempt).value;
     for (final layer in view._layers) {
       final active = layer.cell == target && t < 1;
       canvas.save();
       canvas.translate(layer.center.dx, layer.center.dy);
-      if (placed.contains(layer.cell)) {
-        if (active && !wrong) {
+      final preview = layer.cell == target && !blast && attemptedMesh != null;
+      if (placed.contains(layer.cell) || preview) {
+        if (active && !reduced) {
           final left = 1 - Curves.easeOutCubic.transform(t);
           switch (style) {
             case PlacementStyle.drop:
@@ -259,10 +272,12 @@ class _Scene extends CustomPainter {
               canvas.scale(1 - left * .8);
           }
         }
-        final part = mesh.pieces[model.cells[layer.cell]!]!;
+        final part = preview
+            ? attemptedMesh
+            : mesh.pieces[model.cells[layer.cell]!]!;
         canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
       } else {
-        final error = active && wrong;
+        final error = layer.cell == target && blast;
         edge.color = error ? const Color(0xffff6347) : const Color(0xbb8eafc6);
         fill.color = error ? const Color(0xcce84424) : const Color(0xe011283e);
         for (final face in view._cage.faces) {
@@ -272,21 +287,60 @@ class _Scene extends CustomPainter {
       }
       canvas.restore();
     }
-    if (wrong && target != null && t < 1) {
-      final pos = (view.centerOf(target!) - view.origin) / view.scale;
-      edge
-        ..color = Color.lerp(
-          const Color(0xffffb356),
-          const Color(0x00ff5020),
-          t,
-        )!
-        ..strokeWidth = .12 * (1 - t);
-      canvas.drawCircle(pos, .35 + t * 1.1, edge);
-      for (var i = 0; i < 10; i++) {
-        final dir = Offset.fromDirection(i * math.pi / 5);
-        canvas.drawLine(pos + dir * t, pos + dir * (t * 1.6 + .2), edge);
-      }
+    canvas.restore();
+    if (!bursts) return;
+    final center = view.centerOf(target!);
+    final unit = view.scale.clamp(24.0, 65.0);
+    final fade = 1 - t;
+    final ring = unit * (0.45 + 2.3 * (1 - fade * fade));
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawCircle(
+      center,
+      ring,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: fade * fade),
+            Colors.orange.withValues(alpha: fade * .82),
+            const Color(0x00ff4510),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: ring)),
+    );
+    edge
+      ..color = const Color(0xffffd680).withValues(alpha: fade)
+      ..strokeWidth = 3 * fade;
+    canvas.drawCircle(center, ring, edge);
+    // Stable launch directions, with gravity and a shrinking angular silhouette.
+    for (int i = 0; i < 18; i++) {
+      final direction = i * 2.39996;
+      final velocity = Offset.fromDirection(direction, 2.6 + (i % 5) * .8);
+      final point = center + (velocity * t + Offset(0, 4 * t * t - t)) * unit;
+      final radius = unit * (.07 + .018 * (i % 4)) * fade;
+      canvas.save();
+      canvas.translate(point.dx, point.dy);
+      canvas.rotate(direction + t * (i.isEven ? 7 : -9));
+      fill.color = i % 3 == 0 ? const Color(0xffffb32e) : attempt!.$1.baseColor;
+      canvas.drawRect(Rect.fromLTRB(-radius, -radius, radius, radius), fill);
+      fill.color = const Color(0xffffe6af);
+      canvas.drawRect(
+        Rect.fromLTRB(-radius, -radius, radius, -radius * .54),
+        fill,
+      );
+      canvas.restore();
     }
+    final bounds = Offset.zero & size;
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = RadialGradient(
+          radius: .8,
+          colors: [
+            Colors.transparent,
+            Colors.red.withValues(alpha: fade * .4),
+          ],
+        ).createShader(bounds),
+    );
     canvas.restore();
   }
 
@@ -296,7 +350,10 @@ class _Scene extends CustomPainter {
       old.placed != placed ||
       old.target != target ||
       old.mesh != mesh ||
-      old.wrong != wrong;
+      old.attempt != attempt ||
+      old.blast != blast ||
+      old.style != style ||
+      old.reduced != reduced;
 }
 
 class FreeView extends StatefulWidget {
@@ -306,11 +363,14 @@ class FreeView extends StatefulWidget {
     required this.placed,
     required this.tool,
     required this.onCell,
+    this.pendingCell,
+    this.explodingCell,
   });
   final Blueprint model;
   final Set<Cell> placed;
   final Tool? tool;
   final ValueChanged<Cell> onCell;
+  final Cell? pendingCell, explodingCell;
 
   @override
   State<FreeView> createState() => FreeViewState();
@@ -324,15 +384,6 @@ class FreeViewState extends State<FreeView>
     value: 1,
   );
   Cell? _target;
-  bool _wrong = false;
-  void reject(Cell cell) {
-    setState(() {
-      _target = cell;
-      _wrong = true;
-      _effect.forward(from: 0);
-    });
-  }
-
   @override
   void dispose() {
     _effect.dispose();
@@ -353,12 +404,23 @@ class FreeViewState extends State<FreeView>
   @override
   void didUpdateWidget(FreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.model == widget.model &&
+    final miss = widget.explodingCell ?? widget.pendingCell;
+    if (miss != null) {
+      if (widget.explodingCell != oldWidget.explodingCell ||
+          widget.pendingCell != oldWidget.pendingCell) {
+        _target = miss;
+        _effect.duration = widget.explodingCell == null
+            ? placementDuration
+            : blastDuration;
+        _effect.forward(from: 0);
+      }
+    } else if (oldWidget.model == widget.model &&
         widget.placed.length > oldWidget.placed.length) {
       _target = widget.placed.difference(oldWidget.placed).first;
-      _wrong = false;
+      _effect.duration = placementDuration;
       _effect.forward(from: 0);
-    } else if (oldWidget.model != widget.model ||
+    } else if (oldWidget.explodingCell != null ||
+        oldWidget.model != widget.model ||
         widget.placed.length < oldWidget.placed.length) {
       _target = null;
       _effect.value = 1;
@@ -433,8 +495,13 @@ class FreeViewState extends State<FreeView>
                   widget.placed,
                   snapshot.requireData,
                   _effect,
-                  settings.reducedMotion ? null : _target,
-                  _wrong,
+                  _target,
+                  widget.pendingCell != null || widget.explodingCell != null
+                      ? widget.tool
+                      : null,
+                  widget.explodingCell != null,
+                  settings.reducedMotion ||
+                      MediaQuery.disableAnimationsOf(context),
                   settings.placementStyle,
                 ),
               ),

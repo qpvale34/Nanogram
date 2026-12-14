@@ -410,6 +410,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
         Offset shake = Offset.zero;
         if (widget.explosion != null &&
+            !GameSettingsScope.of(context).reducedMotion &&
             !MediaQuery.disableAnimationsOf(context)) {
           final double t = widget.explosion!.progress;
           final double amp = (1.0 - t) * 10.0;

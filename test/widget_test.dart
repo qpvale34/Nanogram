@@ -212,6 +212,7 @@ void main() {
           await tester.tap(find.text('Premium ile aç'));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('premium_code')), findsOneWidget);
+          await tester.ensureVisible(find.text('Kapat'));
           await tester.tap(find.text('Kapat'));
           await tester.pumpAndSettle();
           expect(find.text('Premium ile aç'), findsOneWidget);
@@ -220,6 +221,9 @@ void main() {
           await tester.enterText(
             find.byKey(const ValueKey('premium_code')),
             '123456',
+          );
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('premium_submit')),
           );
           await tester.tap(find.byKey(const ValueKey('premium_submit')));
           await tester.pump();

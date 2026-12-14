@@ -21,89 +21,36 @@ class MenuScreen extends StatelessWidget {
     required this.onContinue,
     required this.onNewGame,
     required this.onFreeMode,
+    this.nanogramHard = false,
+    this.hexHard = false,
+    this.onDifficultyChanged,
   });
 
   final Set<String> solvedIds;
   final bool premium;
   final VoidCallback onPremium;
   final VoidCallback onFreeContinue;
+  final bool nanogramHard;
+  final bool hexHard;
+  final void Function(bool hex, bool hard)? onDifficultyChanged;
+
   Future<void> _choose(BuildContext context, {required bool hex}) async {
     GameFeedback.button(context);
-    const cyan = Color(0xff53dff6);
-    final name = hex ? 'Hekzagram 3D' : 'Nanogram 3D';
-    final thumbnail = hex
-        ? FreeMesh.load(blueprints.first).then((m) => m.full)
-        : GlbLoader.fromAsset(kBuiltInPuzzles.first.glbAssetPath);
-    final fresh = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xff071a2c),
-        insetPadding: const EdgeInsets.all(22),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: cyan),
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  const SizedBox(width: 44),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        name,
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Kapat',
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close_rounded, color: cyan),
-                  ),
-                ],
-              ),
-              SizedBox(
-                height: 126,
-                child: GlbMeshIcon(mesh: thumbnail, zoom: 1.4),
-              ),
-              const SizedBox(height: 12),
-              NeonMenuButton(
-                key: const ValueKey('mode_new_game'),
-                label: 'YENİ OYUN',
-                icon: Icons.add_rounded,
-                highlighted: true,
-                neonColor: cyan,
-                onTap: () => Navigator.pop(ctx, true),
-              ),
-              const SizedBox(height: 10),
-              NeonMenuButton(
-                key: const ValueKey('mode_continue'),
-                label: 'DEVAM ET',
-                icon: Icons.play_arrow_rounded,
-                highlighted: true,
-                neonColor: cyan,
-                onTap: () => Navigator.pop(ctx, false),
-              ),
-            ],
-          ),
+    final result = await Navigator.of(context).push<({bool fresh, bool hard})>(
+      MaterialPageRoute<({bool fresh, bool hard})>(
+        builder: (_) => _ModeSelectScreen(
+          hex: hex,
+          initialHard: hex ? hexHard : nanogramHard,
         ),
       ),
     );
-    if (!context.mounted || fresh == null) return;
+    if (!context.mounted || result == null) return;
     GameFeedback.button(context);
+    onDifficultyChanged?.call(hex, result.hard);
     if (hex) {
-      (fresh ? onFreeMode : onFreeContinue)();
+      (result.fresh ? onFreeMode : onFreeContinue)();
     } else {
-      (fresh ? onNewGame : onContinue)();
+      (result.fresh ? onNewGame : onContinue)();
     }
   }
 
@@ -218,6 +165,201 @@ class MenuScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeSelectScreen extends StatefulWidget {
+  const _ModeSelectScreen({required this.hex, required this.initialHard});
+
+  final bool hex;
+  final bool initialHard;
+
+  @override
+  State<_ModeSelectScreen> createState() => _ModeSelectScreenState();
+}
+
+class _ModeSelectScreenState extends State<_ModeSelectScreen> {
+  static const _cyan = Color(0xFF53DFF6);
+  late bool _hard = widget.initialHard;
+  late final Future<GlbMeshData> _thumbnail = widget.hex
+      ? FreeMesh.load(blueprints.first).then((m) => m.full)
+      : GlbLoader.fromAsset(kBuiltInPuzzles.first.glbAssetPath);
+
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    return Scaffold(
+      backgroundColor: const Color(0xFF020C14),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: _cyan,
+        centerTitle: true,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            name,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFFE4FCFF),
+              shadows: [Shadow(color: _cyan, blurRadius: 12)],
+            ),
+          ),
+        ),
+      ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.5),
+            radius: 1.3,
+            colors: [Color(0xFF133C4E), Color(0xFF051421), Color(0xFF020C14)],
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 24).clamp(0.0, 9999.0),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      height: (constraints.maxHeight * 0.25).clamp(
+                        100.0,
+                        170.0,
+                      ),
+                      child: GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF071A2C),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _cyan.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _DifficultyChip(
+                              key: const ValueKey('difficulty_easy'),
+                              label: 'Kolay',
+                              selected: !_hard,
+                              onTap: () {
+                                GameFeedback.button(context);
+                                setState(() => _hard = false);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _DifficultyChip(
+                              key: const ValueKey('difficulty_hard'),
+                              label: 'Zor',
+                              selected: _hard,
+                              onTap: () {
+                                GameFeedback.button(context);
+                                setState(() => _hard = true);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _hard
+                          ? 'Hata yaparsan bu modele baştan başlarsın.'
+                          : 'Hata yaparsan doğru blokların yerinde kalır.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFFB7DCE8),
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    NeonMenuButton(
+                      key: const ValueKey('mode_new_game'),
+                      label: 'YENİ OYUN',
+                      icon: Icons.add_rounded,
+                      highlighted: true,
+                      neonColor: _cyan,
+                      onTap: () =>
+                          Navigator.pop(context, (fresh: true, hard: _hard)),
+                    ),
+                    const SizedBox(height: 12),
+                    NeonMenuButton(
+                      key: const ValueKey('mode_continue'),
+                      label: 'DEVAM ET',
+                      icon: Icons.play_arrow_rounded,
+                      highlighted: true,
+                      neonColor: _cyan,
+                      onTap: () =>
+                          Navigator.pop(context, (fresh: false, hard: _hard)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DifficultyChip extends StatelessWidget {
+  const _DifficultyChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const cyan = Color(0xFF53DFF6);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? cyan.withValues(alpha: 0.22) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: selected ? Border.all(color: cyan) : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF8AAEC0),
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 15,
+              ),
             ),
           ),
         ),

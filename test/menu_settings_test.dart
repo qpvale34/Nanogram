@@ -153,7 +153,7 @@ void main() {
   });
 
   testWidgets(
-    'Home has no OYUNA DEVAM ET and both mode buttons open dismissible two-action Dialog',
+    'Home has no OYUNA DEVAM ET and both mode buttons open full-screen mode route',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(const Nanogram3DApp());
@@ -164,14 +164,76 @@ void main() {
       for (final key in ['menu_new_game_button', 'free_mode_button']) {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
-        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
         expect(find.byKey(const ValueKey('mode_new_game')), findsOneWidget);
         expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
+        expect(find.byKey(const ValueKey('difficulty_easy')), findsOneWidget);
+        expect(find.byKey(const ValueKey('difficulty_hard')), findsOneWidget);
+        expect(
+          find.text('Hata yaparsan doğru blokların yerinde kalır.'),
+          findsOneWidget,
+        );
 
-        await tester.tapAt(const Offset(10, 10));
+        await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
         await tester.pumpAndSettle();
-        expect(find.byType(Dialog), findsNothing);
+        expect(
+          find.text('Hata yaparsan bu modele baştan başlarsın.'),
+          findsOneWidget,
+        );
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('mode_new_game')), findsNothing);
       }
+    },
+  );
+
+  testWidgets(
+    'Mode route initializes difficulty per mode and calls onDifficultyChanged before game callbacks',
+    (tester) async {
+      final events = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MenuScreen(
+            solvedIds: const {},
+            nanogramHard: false,
+            hexHard: true,
+            onDifficultyChanged: (hex, hard) => events.add('diff:$hex:$hard'),
+            onNewGame: () => events.add('new'),
+            onContinue: () => events.add('continue'),
+            onFreeMode: () => events.add('free_new'),
+            onFreeContinue: () => events.add('free_continue'),
+            onPremium: () {},
+            premium: false,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Hata yaparsan doğru blokların yerinde kalır.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
+      await tester.pumpAndSettle();
+      expect(events, ['diff:false:true', 'new']);
+
+      events.clear();
+      await tester.tap(find.byKey(const ValueKey('free_mode_button')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Hata yaparsan bu modele baştan başlarsın.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('difficulty_easy')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mode_continue')));
+      await tester.pumpAndSettle();
+      expect(events, ['diff:true:false', 'free_continue']);
     },
   );
 }

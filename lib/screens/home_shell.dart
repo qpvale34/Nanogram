@@ -45,6 +45,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted || _started) return;
       _name = prefs.getString('last_player') ?? '';
       _freeName = prefs.getString('free_player');
+      _hexHard = prefs.getBool('difficulty.hex.hard') ?? false;
+      _nanogramHard = prefs.getBool('difficulty.nano.hard') ?? false;
       setState(() => _premium = PremiumAccess.read(prefs));
       final ids = prefs.getStringList(_collectionKey) ?? [];
       if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
@@ -82,6 +84,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   bool _inFree = false;
+  bool _hexHard = false, _nanogramHard = false;
+
+  Future<void> _setDifficulty(bool hex, bool hard) async {
+    setState(() {
+      if (hex) {
+        _hexHard = hard;
+      } else {
+        _nanogramHard = hard;
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(
+        hex ? 'difficulty.hex.hard' : 'difficulty.nano.hard',
+        hard,
+      );
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
   int _hexStage = 1;
   double _hexSpeed = 1;
   void _hexTempo(int stage, double speed) {
@@ -134,6 +159,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             player: player,
             onTempo: _hexTempo,
             fresh: !resume,
+            hard: _hexHard,
             premium: _premium,
             onRequestPremium: _requestPremium,
           ),
@@ -276,6 +302,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           TickerMode(
             enabled: !_inPlay,
             child: MenuScreen(
+              nanogramHard: _nanogramHard,
+              hexHard: _hexHard,
+              onDifficultyChanged: _setDifficulty,
               solvedIds: _solvedIds,
               onContinue: () => _enter(false),
               premium: _premium,
@@ -290,6 +319,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               enabled: _inPlay,
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
+                hard: _nanogramHard,
                 active: _inPlay && !_appPaused,
                 onTempo: _onTempo,
                 playerName: _name,

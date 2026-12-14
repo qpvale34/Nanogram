@@ -23,13 +23,17 @@ class PremiumAccess {
     required bool active,
   }) async {
     if (!active) {
-      final granted = await showDialog<bool>(
-        context: context,
-        builder: (_) => const _UnlockDialog(),
+      final granted = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(builder: (_) => const _UnlockPage()),
       );
       if (granted != true) return false;
       if (!context.mounted) return true;
       GameAudio.play('win_chimes');
+    } else {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const _ActivePremiumPage()),
+      );
+      return true;
     }
     final reduced = GameSettingsScope.of(context).reducedMotion;
     await showDialog<void>(
@@ -106,13 +110,177 @@ class _Frame extends StatelessWidget {
   );
 }
 
-class _UnlockDialog extends StatefulWidget {
-  const _UnlockDialog();
+class _PremiumScaffold extends StatelessWidget {
+  const _PremiumScaffold({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
   @override
-  State<_UnlockDialog> createState() => _UnlockDialogState();
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xff07132c),
+    appBar: AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      foregroundColor: Colors.white,
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2),
+      ),
+    ),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: child,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
-class _UnlockDialogState extends State<_UnlockDialog> {
+class _BenefitsCard extends StatelessWidget {
+  const _BenefitsCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xff0b1c40),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: _gold.withValues(alpha: 0.45)),
+    ),
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Premium Avantajları',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: _gold,
+            letterSpacing: 0.5,
+          ),
+        ),
+        SizedBox(height: 12),
+        _BenefitRow(
+          icon: Icons.block_rounded,
+          title: 'Reklamsız oyun',
+          text: 'Her iki oyunda da reklam gösterilmez.',
+        ),
+        SizedBox(height: 10),
+        _BenefitRow(
+          icon: Icons.grid_on_rounded,
+          title: 'Nanogram 3D',
+          text: '2–5. aşamalarda 12 ek model.',
+        ),
+        SizedBox(height: 10),
+        _BenefitRow(
+          icon: Icons.hexagon_outlined,
+          title: 'Hekzagram 3D',
+          text: '2. ve 3. aşamalarda ilerledikçe 6 ek model açılır.',
+        ),
+      ],
+    ),
+  );
+}
+
+class _BenefitRow extends StatelessWidget {
+  const _BenefitRow({
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+  final String title;
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 20, color: _gold),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xffbad4e8),
+                fontSize: 13,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _ActivePremiumPage extends StatelessWidget {
+  const _ActivePremiumPage();
+
+  @override
+  Widget build(BuildContext context) => _PremiumScaffold(
+    title: 'Premium',
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 112, child: GoldenHeart(autoRotate: false)),
+        const SizedBox(height: 12),
+        const Text(
+          'PREMIUM AKTİF',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: _gold,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tüm premium özellikler bu cihazda açık.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
+        ),
+        const SizedBox(height: 20),
+        const _BenefitsCard(),
+        const SizedBox(height: 24),
+        NeonMenuButton(
+          key: const ValueKey('premium_done'),
+          label: 'TAMAM',
+          icon: Icons.check_rounded,
+          highlighted: true,
+          neonColor: _gold,
+          onTap: () => Navigator.pop(context),
+        ),
+      ],
+    ),
+  );
+}
+
+class _UnlockPage extends StatefulWidget {
+  const _UnlockPage();
+  @override
+  State<_UnlockPage> createState() => _UnlockPageState();
+}
+
+class _UnlockPageState extends State<_UnlockPage> {
   String _code = '';
   String? _error;
   bool _busy = false;
@@ -142,31 +310,33 @@ class _UnlockDialogState extends State<_UnlockDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => _Frame(
+  Widget build(BuildContext context) => _PremiumScaffold(
+    title: 'Premium',
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.diamond_outlined, size: 38, color: _gold),
-        const SizedBox(height: 8),
+        const SizedBox(
+          height: 82,
+          child: TrophyThumbnail(assetPath: 'assets/models/crown_trophy.glb'),
+        ),
+        const SizedBox(height: 12),
         const Text(
-          'Premium',
+          'PREMIUM',
           style: TextStyle(
             color: _gold,
             fontSize: 24,
             fontWeight: FontWeight.w900,
+            letterSpacing: 2,
           ),
         ),
-        const SizedBox(height: 12),
-        const Text(
-          'İlk aşamalar ücretsiz. Premium ile Nanogram’da 12, Hekzagram’da 6 yeni model açılır.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white),
-        ),
         const SizedBox(height: 16),
+        const _BenefitsCard(),
+        const SizedBox(height: 20),
         if (kReleaseMode)
           const Text(
             'Google Play üzerinden satın alma henüz kullanılamıyor.',
             textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70),
           )
         else ...[
           TextField(
@@ -201,6 +371,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
             onTap: _submit,
           ),
         ],
+        const SizedBox(height: 8),
         TextButton(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Kapat'),
