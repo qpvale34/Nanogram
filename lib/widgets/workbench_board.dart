@@ -1,3 +1,5 @@
+import 'stage_controls.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
@@ -126,40 +128,18 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
               height: 40,
               child: Row(
                 children: [
-                  IconButton(
-                    key: const ValueKey('prev_puzzle'),
-                    tooltip: 'Önceki model',
-                    icon: const Icon(Icons.chevron_left),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    onPressed: hasPrev
-                        ? () => widget.onSelectPuzzle(currentIndex - 1)
-                        : null,
-                  ),
                   Expanded(
-                    child: Text(
-                      'Stage ${widget.puzzle.stage} · ${widget.puzzle.level}/3\n${widget.puzzle.title}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    child: StageSelector(
+                      stage: widget.puzzle.stage,
+                      level: widget.puzzle.level,
+                      title: widget.puzzle.title,
+                      previous: hasPrev
+                          ? () => widget.onSelectPuzzle(currentIndex - 1)
+                          : null,
+                      next: hasNext
+                          ? () => widget.onSelectPuzzle(currentIndex + 1)
+                          : null,
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('next_puzzle'),
-                    tooltip: 'Sonraki model',
-                    icon: const Icon(Icons.chevron_right),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    onPressed: hasNext
-                        ? () => widget.onSelectPuzzle(currentIndex + 1)
-                        : null,
                   ),
                   const SizedBox(width: 4),
                   HoldModelPreview(
@@ -184,7 +164,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         key: ValueKey(assetPath),
                         assetPath: assetPath,
                         autoRotate: true,
-                        initialZoom: 1.55,
+                        initialZoom: Glb3DViewer.maxZoom,
                       );
                     },
                   ),

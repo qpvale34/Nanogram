@@ -7,6 +7,25 @@ import 'game_audio.dart';
 class GameFeedback {
   GameFeedback._();
 
+  static void beginPlacement(BuildContext context) {
+    block(context);
+    GameAudio.play('placement_suspense');
+  }
+
+  static void confirmPlacement(BuildContext context) {
+    GameAudio.play('snap');
+    if (GameSettingsScope.of(context).hapticsEnabled) {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  static void rejectPlacement(BuildContext context) {
+    GameAudio.play('fail_explosion');
+    if (GameSettingsScope.of(context).hapticsEnabled) {
+      HapticFeedback.heavyImpact();
+    }
+  }
+
   static Future<void> button(BuildContext context) async {
     final settings = GameSettingsScope.of(context);
     if (settings.menuHapticsEnabled) {

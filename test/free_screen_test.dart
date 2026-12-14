@@ -12,118 +12,137 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('FreeScreen random, front view place, persist, and reset', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'FreeScreen model arrows, rotation, placement, persistence and reset',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.runAsync(() async {
-      await Future.wait(blueprints.map(FreeMesh.load));
-    });
-    await tester.pumpWidget(
-      const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
-    );
-    await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Future.wait(blueprints.map(FreeMesh.load));
+      });
+      await tester.pumpWidget(
+        const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(FreeView), findsOneWidget);
-    final initialView = tester.widget<FreeView>(find.byType(FreeView));
-    final initialModel = initialView.model;
-    expect(initialModel.id, blueprints.first.id);
-    expect(initialView.tool, isNull);
+      expect(find.byType(FreeView), findsOneWidget);
+      final initialView = tester.widget<FreeView>(find.byType(FreeView));
+      final initialModel = initialView.model;
+      expect(initialModel.id, blueprints.first.id);
+      expect(initialView.tool, isNull);
 
-    await tester.tap(find.byKey(const ValueKey('random_model')));
-    await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('random_model')), findsNothing);
+      expect(find.byKey(const ValueKey('hex_stages')), findsNothing);
+      expect(find.byKey(const ValueKey('side_front')), findsNothing);
+      expect(find.byIcon(Icons.restart_alt), findsNothing);
+      expect(find.byKey(const ValueKey('elapsed_time')), findsOneWidget);
 
-    final randomView = tester.widget<FreeView>(find.byType(FreeView));
-    final activeModel = randomView.model;
-    expect(activeModel.id, isNot(initialModel.id));
+      await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<FreeView>(find.byType(FreeView)).rotating, isTrue);
+      expect(find.byIcon(Icons.pause), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
+      await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.byKey(const ValueKey('side_front')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('next_puzzle')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FreeView>(find.byType(FreeView)).rotating, isFalse);
+      expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);
+      final nextModel = tester.widget<FreeView>(find.byType(FreeView)).model;
+      expect(nextModel.id, isNot(initialModel.id));
 
-    final box = tester.renderObject<RenderBox>(find.byType(FreeView));
-    final proj = FreeProjection(
-      activeModel,
-      box.size,
-      ViewSide.front.yaw,
-      ViewSide.front.pitch,
-    );
-    final targetEntry = activeModel.cells.entries.firstWhere(
-      (e) => proj.pick(proj.centerOf(e.key)) == e.key,
-    );
-    final targetCell = targetEntry.key;
-    final targetTool = (targetEntry.value.$1, targetEntry.value.$2);
-    final tapPos = box.localToGlobal(proj.centerOf(targetCell));
+      await tester.tap(find.byKey(const ValueKey('prev_puzzle')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FreeView>(find.byType(FreeView)).model.id,
+        initialModel.id,
+      );
 
-    // Placement requires an explicitly selected tool.
-    await tester.tapAt(tapPos);
-    await tester.pumpAndSettle();
-    expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('next_puzzle')));
+      await tester.pumpAndSettle();
+      final activeModel = tester.widget<FreeView>(find.byType(FreeView)).model;
 
-    expect(tester.widget<FreeView>(find.byType(FreeView)).tool, isNull);
+      final box = tester.renderObject<RenderBox>(find.byType(FreeView));
+      final proj = FreeProjection(activeModel, box.size, 0.52, 0.36);
+      final targetEntry = activeModel.cells.entries.firstWhere(
+        (e) => proj.pick(proj.centerOf(e.key)) == e.key,
+      );
+      final targetCell = targetEntry.key;
+      final targetTool = (targetEntry.value.$1, targetEntry.value.$2);
+      final tapPos = box.localToGlobal(proj.centerOf(targetCell));
 
-    final toolFinder = find.byKey(
-      ValueKey('free_piece_${targetTool.$1.name}_${targetTool.$2.name}'),
-    );
-    await tester.scrollUntilVisible(
-      toolFinder,
-      100.0,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('free_tray')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(toolFinder);
-    await tester.pumpAndSettle();
-    expect(tester.widget<FreeView>(find.byType(FreeView)).tool, targetTool);
+      // Placement requires an explicitly selected tool.
+      await tester.tapAt(tapPos);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
 
-    final wrong = activeModel.cells.entries.firstWhere(
-      (e) =>
-          (e.value.$1, e.value.$2) != targetTool &&
-          proj.pick(proj.centerOf(e.key)) == e.key,
-    );
-    await tester.tapAt(box.localToGlobal(proj.centerOf(wrong.key)));
-    await tester.pump(const Duration(milliseconds: 340));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.text('PATLADI!'), findsOneWidget);
-    await tester.tap(find.text('Tekrar Dene'));
-    await tester.pumpAndSettle();
-    final rejected = tester.widget<FreeView>(find.byType(FreeView));
-    expect(rejected.placed, isEmpty);
-    expect(rejected.tool, targetTool);
+      expect(tester.widget<FreeView>(find.byType(FreeView)).tool, isNull);
 
-    await tester.tapAt(tapPos);
-    await tester.pumpAndSettle();
-    final placedView = tester.widget<FreeView>(find.byType(FreeView));
-    final placedCount = placedView.placed.length;
-    expect(placedView.placed, {targetCell});
-    expect(placedView.tool, targetTool);
+      final toolFinder = find.byKey(
+        ValueKey('free_piece_${targetTool.$1.name}_${targetTool.$2.name}'),
+      );
+      await tester.scrollUntilVisible(
+        toolFinder,
+        100.0,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('free_tray')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(toolFinder);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FreeView>(find.byType(FreeView)).tool, targetTool);
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
+      final wrong = activeModel.cells.entries.firstWhere(
+        (e) =>
+            (e.value.$1, e.value.$2) != targetTool &&
+            proj.pick(proj.centerOf(e.key)) == e.key,
+      );
+      await tester.tapAt(box.localToGlobal(proj.centerOf(wrong.key)));
+      await tester.pump(const Duration(milliseconds: 340));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('PATLADI!'), findsOneWidget);
+      await tester.tap(find.text('Tekrar Dene'));
+      await tester.pumpAndSettle();
+      final rejected = tester.widget<FreeView>(find.byType(FreeView));
+      expect(rejected.placed, isEmpty);
+      expect(rejected.tool, targetTool);
 
-    await tester.pumpWidget(
-      const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
-    );
-    await tester.pumpAndSettle();
+      await tester.tapAt(tapPos);
+      await tester.pumpAndSettle();
+      final placedView = tester.widget<FreeView>(find.byType(FreeView));
+      final placedCount = placedView.placed.length;
+      expect(placedView.placed, {targetCell});
+      expect(placedView.tool, targetTool);
 
-    final reopenedView = tester.widget<FreeView>(find.byType(FreeView));
-    expect(reopenedView.model.id, activeModel.id);
-    expect(reopenedView.placed.length, placedCount);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.restart_alt));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Sıfırdan başla'));
-    await tester.pumpAndSettle();
+      final reopenedView = tester.widget<FreeView>(find.byType(FreeView));
+      expect(reopenedView.model.id, activeModel.id);
+      expect(reopenedView.placed.length, placedCount);
 
-    expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
-  });
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sıfırdan başla'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sıfırdan başla'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
+    },
+  );
 
   testWidgets(
     'FreeScreen trophy_preview_hold shows Glb3DViewer and closes on release',
@@ -151,6 +170,7 @@ void main() {
 
       final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
       expect(viewer.autoRotate, isTrue);
+      expect(viewer.initialZoom, Glb3DViewer.maxZoom);
       expect(viewer.mesh, same((await FreeMesh.load(blueprints.first)).full));
       final drag = await tester.startGesture(
         tester.getCenter(find.byType(Glb3DViewer)),

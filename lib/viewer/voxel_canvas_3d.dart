@@ -1,3 +1,4 @@
+import '../widgets/stage_controls.dart';
 // ignore_for_file: library_private_types_in_public_api
 
 import 'dart:math' as math;
@@ -488,16 +489,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 ),
               ),
             ),
-            Positioned(
-              top: 6,
-              right: 6,
-              child: IconButton.filledTonal(
-                key: const ValueKey('rotation_toggle'),
-                tooltip: _rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
-                onPressed: _toggleRotation,
-                icon: Icon(_rotating ? Icons.pause : Icons.rotate_right),
-              ),
-            ),
+            RotationButton(rotating: _rotating, onTap: _toggleRotation),
           ],
         );
       },

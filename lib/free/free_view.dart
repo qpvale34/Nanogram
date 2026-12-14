@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../viewer/voxel_canvas_3d.dart' show VoxelCanvas3D;
 import '../widgets/placement_result.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
@@ -52,13 +54,35 @@ class _Vec {
 // The same projected cage determines visible geometry and pointer hits.
 class _Cage {
   _Cage(_Camera camera) {
-    const h = .455;
+    const hw = .43;
+    const hh = .44;
     final points = [
       for (var i = 0; i < 8; i++)
         camera.project(
-          _Vec(i.isOdd ? h : -h, i & 2 == 0 ? -h : h, i & 4 == 0 ? -h : h),
+          _Vec(
+            i.isOdd ? hw : -hw,
+            i & 2 == 0 ? -hh : hh,
+            i & 4 == 0 ? -hw : hw,
+          ),
         ),
     ];
+    for (var i = 0; i < 8; i++) {
+      if ((i & 1) == 0) {
+        wire
+          ..moveTo(points[i].dx, points[i].dy)
+          ..lineTo(points[i | 1].dx, points[i | 1].dy);
+      }
+      if ((i & 2) == 0) {
+        wire
+          ..moveTo(points[i].dx, points[i].dy)
+          ..lineTo(points[i | 2].dx, points[i | 2].dy);
+      }
+      if ((i & 4) == 0) {
+        wire
+          ..moveTo(points[i].dx, points[i].dy)
+          ..lineTo(points[i | 4].dx, points[i | 4].dy);
+      }
+    }
     for (final (axis, direction) in [
       (1, camera.eye.x),
       (2, camera.eye.y),
@@ -78,6 +102,7 @@ class _Cage {
       );
     }
   }
+  final wire = Path();
   final faces = <Path>[];
   bool contains(Offset p) => faces.any((f) => f.contains(p));
 }
@@ -249,10 +274,12 @@ class _Scene extends CustomPainter {
     }
     final edge = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = .85 / view.scale;
-    final fill = Paint();
+      ..strokeWidth = 1 / view.scale;
+    final expected = target == null ? null : model.cells[target];
     final attemptedMesh = attempt == null
         ? null
+        : expected?.tool == attempt
+        ? mesh.pieces[expected]
         : mesh.pieces.entries.firstWhere((e) => e.key.tool == attempt).value;
     for (final layer in view._layers) {
       final active = layer.cell == target && t < 1;
@@ -278,17 +305,14 @@ class _Scene extends CustomPainter {
         canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
       } else {
         final error = layer.cell == target && blast;
-        edge.color = error ? const Color(0xffff6347) : const Color(0xbb8eafc6);
-        fill.color = error ? const Color(0xcce84424) : const Color(0xe011283e);
-        for (final face in view._cage.faces) {
-          canvas.drawPath(face, fill);
-          canvas.drawPath(face, edge);
-        }
+        edge.color = error ? const Color(0xffff6347) : const Color(0x887F9AAD);
+        canvas.drawPath(view._cage.wire, edge);
       }
       canvas.restore();
     }
     canvas.restore();
     if (!bursts) return;
+    final fill = Paint();
     final center = view.centerOf(target!);
     final unit = view.scale.clamp(24.0, 65.0);
     final fade = 1 - t;
@@ -365,27 +389,58 @@ class FreeView extends StatefulWidget {
     required this.onCell,
     this.pendingCell,
     this.explodingCell,
+    this.rotating = false,
   });
   final Blueprint model;
   final Set<Cell> placed;
   final Tool? tool;
   final ValueChanged<Cell> onCell;
   final Cell? pendingCell, explodingCell;
+  final bool rotating;
 
   @override
   State<FreeView> createState() => FreeViewState();
 }
 
-class FreeViewState extends State<FreeView>
-    with SingleTickerProviderStateMixin {
+class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   late final _effect = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
+    duration: placementDuration,
     value: 1,
   );
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _lastTick = Duration.zero;
   Cell? _target;
   @override
+  void initState() {
+    super.initState();
+    if (widget.rotating) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    if (VoxelCanvas3D.previewHoldNotifier.value ||
+        widget.pendingCell != null ||
+        widget.explodingCell != null) {
+      _lastTick = elapsed;
+      return;
+    }
+    final delta = ((elapsed - _lastTick).inMicroseconds / 1000000).clamp(
+      0.0,
+      .1,
+    );
+    _lastTick = elapsed;
+    setState(() {
+      _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi);
+      _projection = null;
+    });
+  }
+
+  @override
   void dispose() {
+    _ticker.dispose();
     _effect.dispose();
     super.dispose();
   }
@@ -404,16 +459,27 @@ class FreeViewState extends State<FreeView>
   @override
   void didUpdateWidget(FreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final miss = widget.explodingCell ?? widget.pendingCell;
-    if (miss != null) {
+    if (widget.rotating != oldWidget.rotating) {
+      if (widget.rotating) {
+        _lastTick = Duration.zero;
+        if (!_ticker.isActive) _ticker.start();
+      } else {
+        _ticker.stop();
+      }
+    }
+    final activeCell = widget.explodingCell ?? widget.pendingCell;
+    if (activeCell != null) {
       if (widget.explodingCell != oldWidget.explodingCell ||
           widget.pendingCell != oldWidget.pendingCell) {
-        _target = miss;
+        _target = activeCell;
         _effect.duration = widget.explodingCell == null
             ? placementDuration
             : blastDuration;
         _effect.forward(from: 0);
       }
+    } else if (oldWidget.pendingCell != null) {
+      _target = null;
+      _effect.value = 1;
     } else if (oldWidget.model == widget.model &&
         widget.placed.length > oldWidget.placed.length) {
       _target = widget.placed.difference(oldWidget.placed).first;

@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+
+String gameTime(int seconds) =>
+    "${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}";
+
+class StageTimer extends StatelessWidget {
+  const StageTimer(this.elapsed, {super.key});
+  final ValueNotifier<int> elapsed;
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 10,
+    top: 10,
+    child: IgnorePointer(
+      child: Chip(
+        avatar: const Icon(Icons.timer_outlined, size: 16),
+        label: ValueListenableBuilder<int>(
+          valueListenable: elapsed,
+          builder: (context, value, child) =>
+              Text(gameTime(value), key: const ValueKey('elapsed_time')),
+        ),
+      ),
+    ),
+  );
+}
+
+class RotationButton extends StatelessWidget {
+  const RotationButton({
+    super.key,
+    required this.rotating,
+    required this.onTap,
+  });
+  final bool rotating;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 6,
+    right: 6,
+    child: IconButton.filledTonal(
+      key: const ValueKey('rotation_toggle'),
+      tooltip: rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
+      onPressed: onTap,
+      icon: Icon(rotating ? Icons.pause : Icons.rotate_right),
+    ),
+  );
+}
+
+class StageSelector extends StatelessWidget {
+  const StageSelector({
+    super.key,
+    required this.stage,
+    required this.level,
+    required this.title,
+    required this.previous,
+    required this.next,
+  });
+  final int stage, level;
+  final String title;
+  final VoidCallback? previous, next;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      IconButton(
+        key: const ValueKey('prev_puzzle'),
+        tooltip: 'Önceki model',
+        icon: const Icon(Icons.chevron_left),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        onPressed: previous,
+      ),
+      Expanded(
+        child: Text(
+          'Stage $stage · $level/3\n$title',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      IconButton(
+        key: const ValueKey('next_puzzle'),
+        tooltip: 'Sonraki model',
+        icon: const Icon(Icons.chevron_right),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        onPressed: next,
+      ),
+    ],
+  );
+}
+
+class StageResult extends StatelessWidget {
+  const StageResult({
+    super.key,
+    required this.title,
+    required this.score,
+    required this.best,
+    required this.seconds,
+    required this.correct,
+    required this.errors,
+    required this.accent,
+    required this.onReplay,
+    required this.nextLabel,
+    required this.onNext,
+    this.demo = false,
+    this.replayKey,
+    this.nextKey,
+  });
+  final String title, nextLabel;
+  final int? score, best;
+  final int seconds, correct, errors;
+  final bool demo;
+  final Key? replayKey, nextKey;
+  final Color accent;
+  final VoidCallback onReplay;
+  final VoidCallback? onNext;
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: 8,
+    right: 8,
+    bottom: 10,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xEE141824),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent, width: 1.4),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.auto_awesome_rounded, size: 16, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFFDE68A),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (score != null)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Senin skorun: $score   •   En yüksek skor: $best',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          Text(
+            '${gameTime(seconds)}  ·  $correct doğru  ·  $errors hata${demo ? "  ·  Hızlı çözüm" : ""}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.end,
+            children: <Widget>[
+              OutlinedButton(
+                key: replayKey,
+                onPressed: onReplay,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF93C5FD),
+                  side: const BorderSide(color: Color(0xFF3B82F6)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Tekrar Oyna',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (onNext != null)
+                ElevatedButton(
+                  key: nextKey,
+                  onPressed: onNext,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    nextLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}

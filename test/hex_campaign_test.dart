@@ -97,7 +97,10 @@ void main() {
 
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('00:03'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('hex_stages')));
+    expect(find.byKey(const ValueKey('hex_stages')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('bench_tools')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aşamalar ve kayıtlar'));
     await tester.pumpAndSettle();
 
     final modelTiles = tester.widgetList<ListTile>(
@@ -164,7 +167,9 @@ void main() {
       expect(view.model, blueprints[3]);
       expect(view.tool, isNull);
       expect(find.text('00:00'), findsOneWidget);
-      expect(find.text('0 hata'), findsOneWidget);
+      expect(find.byKey(const ValueKey('elapsed_time')), findsOneWidget);
+      expect(find.textContaining('Stage 2 · 1/3'), findsOneWidget);
+      expect(find.textContaining('Senin skorun'), findsNothing);
     },
   );
 }

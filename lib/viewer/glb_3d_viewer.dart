@@ -808,6 +808,8 @@ class Glb3DViewer extends StatefulWidget {
   final bool showWireframe;
   final void Function(GlbMeshData mesh)? onTelemetry;
 
+  static const double maxZoom = 2.2;
+
   @override
   State<Glb3DViewer> createState() => Glb3DViewerState();
 }
@@ -823,6 +825,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
   double _pitch = 0.42;
   late double _zoom = widget.initialZoom;
   double _baseZoom = 1.0;
+  Offset _pan = Offset.zero;
 
   @override
   void initState() {
@@ -898,12 +901,13 @@ class Glb3DViewerState extends State<Glb3DViewer>
       _yaw = 0.65;
       _pitch = 0.42;
       _zoom = widget.initialZoom;
+      _pan = Offset.zero;
     });
   }
 
   void setZoom(double value) {
     setState(() {
-      _zoom = value.clamp(0.65, 2.2);
+      _zoom = value.clamp(0.65, Glb3DViewer.maxZoom);
     });
   }
 
@@ -953,7 +957,16 @@ class Glb3DViewerState extends State<Glb3DViewer>
                 limit,
               );
             } else {
-              _zoom = (_baseZoom * details.scale).clamp(0.65, 2.2);
+              _zoom = (_baseZoom * details.scale).clamp(
+                0.65,
+                Glb3DViewer.maxZoom,
+              );
+              final offset = _pan + details.focalPointDelta;
+              final size = context.size!;
+              _pan = Offset(
+                offset.dx.clamp(-size.width * .45, size.width * .45),
+                offset.dy.clamp(-size.height * .45, size.height * .45),
+              );
             }
           });
         },
@@ -965,6 +978,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
             yaw: _yaw,
             pitch: _pitch,
             zoom: _zoom,
+            pan: _pan,
             showWireframe: widget.showWireframe,
           ),
           size: Size.infinite,
@@ -1004,6 +1018,7 @@ class _GlbPainter extends CustomPainter {
     required this.yaw,
     required this.pitch,
     required this.zoom,
+    this.pan = Offset.zero,
     required this.showWireframe,
   });
 
@@ -1014,12 +1029,13 @@ class _GlbPainter extends CustomPainter {
   final double yaw;
   final double pitch;
   final double zoom;
+  final Offset pan;
   final bool showWireframe;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double cx = size.width * 0.5;
-    final double cy = size.height * 0.52;
+    final double cx = size.width * 0.5 + pan.dx;
+    final double cy = size.height * 0.52 + pan.dy;
     final double scale = math.min(size.width, size.height) * 0.36 * zoom;
 
     // Soft studio floor shadow ellipse
@@ -1189,6 +1205,7 @@ class _GlbPainter extends CustomPainter {
         oldDelegate.yaw != yaw ||
         oldDelegate.pitch != pitch ||
         oldDelegate.zoom != zoom ||
+        oldDelegate.pan != pan ||
         oldDelegate.showWireframe != showWireframe ||
         oldDelegate.mesh != mesh;
   }

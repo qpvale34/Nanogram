@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
+import '../widgets/stage_controls.dart';
 
 import '../widgets/placement_result.dart';
 
@@ -27,6 +27,8 @@ import 'free_view.dart';
 const _ice = Color(0xff68e7ff);
 const _deep = Color(0xff071424);
 
+enum _ToolAction { library, resetCamera, restart }
+
 class FreeScreen extends StatefulWidget {
   const FreeScreen({
     super.key,
@@ -49,7 +51,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   late final _store = FreeStore(widget.player);
   final _camera = GlobalKey<FreeViewState>();
   final _scroll = ScrollController();
-  final _random = math.Random();
+  bool _rotating = false;
   final _history = <Cell>[];
   final _runs = <String, HexRun>{};
   HexRun get run => _runs[model.id]!;
@@ -91,7 +93,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _startClock() {
     _clock?.cancel();
     _clock = null;
-    if (_current == null || _paused || _modal || _missInProgress) return;
+    if (_current == null || _paused || _modal || _busy) return;
     _elapsed.value = run.seconds;
     widget.onTempo?.call(_stage, complete ? 1 : musicTempo(run.seconds));
     if (complete || _showCup) return;
@@ -122,7 +124,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _paused = state != AppLifecycleState.resumed;
+    if (_paused == (state != AppLifecycleState.resumed)) return;
+    setState(() => _paused = state != AppLifecycleState.resumed);
     if (_paused) {
       _stopClock();
     } else {
@@ -138,14 +141,24 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _startClock();
   }
 
-  Future<void> _pauseFor(Future<void> Function() show) async {
-    _modal = true;
+  void _pauseMenu() {
+    if (_modal) return;
+    setState(() => _modal = true);
     _stopClock();
+  }
+
+  void _resumeMenu() {
+    if (!mounted || !_modal) return;
+    setState(() => _modal = false);
+    _startClock();
+  }
+
+  Future<void> _pauseFor(Future<void> Function() show) async {
+    _pauseMenu();
     try {
       await show();
     } finally {
-      _modal = false;
-      if (mounted) _startClock();
+      _resumeMenu();
     }
   }
 
@@ -173,7 +186,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopClock();
-    _missTimer?.cancel();
+    _placementTimer?.cancel();
+    _blast.cancel();
     _elapsed.dispose();
     _scroll.dispose();
     super.dispose();
@@ -237,6 +251,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _showCup = false;
 
     setState(() {
+      _rotating = false;
       _current = next;
       if (_scroll.hasClients) _scroll.jumpTo(0);
       _celebrate = false;
@@ -251,59 +266,30 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _startClock();
   }
 
-  void _shuffle() {
-    GameFeedback.button(context);
-    final choices = blueprints
-        .where((b) => b != model && _unlocked(b))
-        .toList();
-    final unfinished = choices.where((b) => !_runs[b.id]!.won).toList();
-    final pool = unfinished.isEmpty ? choices : unfinished;
-    _open(pool[_random.nextInt(pool.length)]);
-  }
-
   Cell? _pendingCell, _explodingCell;
-  Timer? _missTimer;
+  Timer? _placementTimer;
+  final _blast = BlastSequence();
   bool _retryVisible = false;
-  bool get _missInProgress => _pendingCell != null || _explodingCell != null;
+  bool get _busy => _pendingCell != null || _explodingCell != null;
 
-  void _miss(Cell cell) {
-    _clock?.cancel();
-    _clock = null;
+  void _explode(Cell cell) {
     setState(() {
-      _message = null;
-      _pendingCell = cell;
+      _pendingCell = null;
+      _explodingCell = cell;
     });
-    GameFeedback.block(context);
-    GameAudio.play('placement_suspense');
-    // Persist the penalty before the animation so leaving the app cannot undo it.
-    run.errors++;
-    _track(
-      _store.save(
-        model,
-        widget.hard ? <Cell>{} : placed,
-        seconds: run.seconds,
-        errors: run.errors,
-      ),
-    );
-    _missTimer = Timer(placementDuration, () {
-      if (!mounted) return;
-      setState(() {
-        _pendingCell = null;
-        _explodingCell = cell;
+    GameFeedback.rejectPlacement(context);
+    _blast.start(
+      onBlastEnd: () {
         if (widget.hard) {
-          _history.clear();
-          run.placed = {};
-          _updateTools();
+          setState(() {
+            _history.clear();
+            run.placed = {};
+            _updateTools();
+          });
         }
-      });
-      GameAudio.play('fail_explosion');
-      if (GameSettingsScope.of(context).hapticsEnabled) {
-        HapticFeedback.heavyImpact();
-      }
-      _missTimer = Timer(retryDelay, () {
-        if (mounted) setState(() => _retryVisible = true);
-      });
-    });
+      },
+      onRetryReady: () => setState(() => _retryVisible = true),
+    );
   }
 
   String get _missDetail {
@@ -321,7 +307,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   }
 
   void _tap(Cell cell) {
-    if (complete || _missInProgress) return;
+    if (complete || _busy) return;
     if (_selected == null) {
       setState(() => _message = 'Önce tepsiden bir blok seç.');
       return;
@@ -330,12 +316,39 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       setState(() => _message = 'Bu yuva dolu. Modeli çevirebilirsin.');
       return;
     }
-    if (model.cells[cell]!.tool != _selected) {
-      _miss(cell);
-      return;
-    }
-    GameFeedback.block(context);
+    final wrong = model.cells[cell]!.tool != _selected;
     setState(() {
+      _pendingCell = cell;
+      _message = null;
+    });
+    GameFeedback.beginPlacement(context);
+    if (wrong) {
+      _clock?.cancel();
+      _clock = null;
+      run.errors++;
+      // Save the penalty immediately, but keep the blocks visible until blast end.
+      _track(
+        _store.save(
+          model,
+          widget.hard ? <Cell>{} : placed,
+          seconds: run.seconds,
+          errors: run.errors,
+        ),
+      );
+    }
+    _placementTimer = Timer(placementDuration, () {
+      if (wrong) {
+        _explode(cell);
+      } else {
+        _confirm(cell);
+      }
+    });
+  }
+
+  void _confirm(Cell cell) {
+    GameFeedback.confirmPlacement(context);
+    setState(() {
+      _pendingCell = null;
       _history.add(cell);
       run.placed = {...placed, cell};
       _message = null;
@@ -348,7 +361,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         _startClock();
       }
     });
-    GameAudio.play(complete ? 'win_chimes' : 'snap');
+    if (complete) GameAudio.play('win_chimes');
+    if (!complete && _clock == null) _startClock();
     _track(_save());
   }
 
@@ -555,98 +569,131 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (mounted && after != null) await after!();
   }
 
-  Widget _stats() => ValueListenableBuilder<int>(
-    valueListenable: _elapsed,
-    builder: (context, seconds, _) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 5),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          children: [
-            const Icon(Icons.timer_outlined, size: 15, color: _ice),
-            const SizedBox(width: 4),
-            Text(
-              "${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}",
-              key: const ValueKey('hex_time'),
-            ),
-            const SizedBox(width: 16),
-            Text(
-              'Stage $_stage · ${_index % 3 + 1}/3',
-              style: const TextStyle(color: _ice, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(width: 16),
-            Text('${run.errors} hata'),
-            const SizedBox(width: 16),
-            Text(
-              run.legacyWin && complete && run.best == null
-                  ? 'Tamamlandı'
-                  : '${run.score} puan',
-              style: const TextStyle(
-                color: Colors.amber,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
+  Widget _result(Color accent) {
+    final next = _next;
+    final newStage =
+        next != null && blueprints.indexOf(next) ~/ 3 > _index ~/ 3;
+    return StageResult(
+      title: _wonAll
+          ? 'Hekzagram 3D · Altın Kupa'
+          : newStage
+          ? 'Stage $_stage tamamlandı!'
+          : 'Yapı tamamlandı!',
+      score: run.best == null ? null : run.score,
+      best: run.best,
+      correct: placed.length,
+      errors: run.errors,
+      seconds: run.seconds,
+      accent: accent,
+      replayKey: const ValueKey('hex_replay'),
+      nextKey: const ValueKey('hex_next'),
+      onReplay: () {
+        run.restart();
+        _open(model);
+        _track(_save());
+      },
+      onNext: () => next == null
+          ? _pauseFor(_library)
+          : _pauseFor(() => _chooseModel(next)),
+      nextLabel: next == null
+          ? 'Aşamalar'
+          : _paid(next)
+          ? 'Premium ile aç'
+          : newStage
+          ? 'Sonraki Stage'
+          : 'Sonraki Model',
+    );
+  }
+
+  Widget _preview() => FutureBuilder<FreeMesh>(
+    key: ValueKey(model),
+    future: FreeMesh.load(model),
+    builder: (context, snapshot) {
+      if (!snapshot.hasData) return const SizedBox(width: 48, height: 40);
+      final mesh = snapshot.requireData.full;
+      return HoldModelPreview(
+        key: const ValueKey('trophy_preview_hold'),
+        thumbnail: Semantics(
+          label: 'Örnek modeli görmek için basılı tut',
+          image: true,
+          child: SizedBox(
+            width: 48,
+            height: 40,
+            child: GlbMeshIcon(mesh: Future.value(mesh), zoom: 1.55),
+          ),
         ),
-      ),
-    ),
+        buildViewer: () => Glb3DViewer.fromMesh(
+          mesh: mesh,
+          autoRotate: true,
+          initialZoom: Glb3DViewer.maxZoom,
+        ),
+      );
+    },
   );
 
-  Widget _result() {
-    final next = _next;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _toolbar() {
+    final prev = _index > 0 ? blueprints[_index - 1] : null;
+    final next = _index + 1 < blueprints.length ? blueprints[_index + 1] : null;
+    return Row(
       children: [
-        Text(
-          _wonAll
-              ? 'Hekzagram 3D · Altın Kupa'
-              : next != null && blueprints.indexOf(next) ~/ 3 > _index ~/ 3
-              ? 'Stage $_stage tamamlandı!'
-              : 'Yapı tamamlandı!',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+        Expanded(
+          child: StageSelector(
+            stage: _stage,
+            level: _index % 3 + 1,
+            title: model.title,
+            previous: prev == null || !_eligible(prev)
+                ? null
+                : () => _pauseFor(() => _chooseModel(prev)),
+            next: next == null || !_eligible(next)
+                ? null
+                : () => _pauseFor(() => _chooseModel(next)),
           ),
         ),
-        if (run.best != null)
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'Senin skorun: ${run.score}   •   En yüksek skor: ${run.best}',
-              style: const TextStyle(color: Colors.white),
-            ),
+        _preview(),
+        if (!complete && !_showCup)
+          IconButton(
+            tooltip: 'Geri al',
+            onPressed: _history.isEmpty ? null : _undo,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 40),
+            icon: const Icon(Icons.undo_rounded),
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            TextButton(
-              key: const ValueKey('hex_replay'),
-              onPressed: () {
-                run.restart();
-                _open(model);
-                _track(_save());
-              },
-              child: const Text(
-                'Tekrar Oyna',
-                style: TextStyle(color: Colors.white),
-              ),
+        PopupMenuButton<_ToolAction>(
+          key: const ValueKey('bench_tools'),
+          tooltip: 'Masa araçları',
+          onOpened: _pauseMenu,
+          onCanceled: _resumeMenu,
+          onSelected: (action) {
+            switch (action) {
+              case _ToolAction.library:
+                _pauseFor(_library);
+              case _ToolAction.resetCamera:
+                _camera.currentState?.orient();
+                _resumeMenu();
+              case _ToolAction.restart:
+                _pauseFor(() => _erase(model, restart: true));
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: _ToolAction.library,
+              child: Text('Aşamalar ve kayıtlar'),
             ),
-            FilledButton(
-              key: const ValueKey('hex_next'),
-              onPressed: () => next == null
-                  ? _pauseFor(_library)
-                  : _pauseFor(() => _chooseModel(next)),
-              child: Text(
-                next == null
-                    ? 'Aşamalar'
-                    : _paid(next)
-                    ? 'Premium ile aç'
-                    : blueprints.indexOf(next) ~/ 3 > _index ~/ 3
-                    ? 'Sonraki Stage'
-                    : 'Sonraki Model',
+            if (!_showCup)
+              const PopupMenuItem(
+                value: _ToolAction.resetCamera,
+                child: Text('Kamerayı Sıfırla'),
               ),
+            PopupMenuItem(
+              value: _ToolAction.restart,
+              enabled: placed.isNotEmpty || run.errors > 0,
+              child: const Text('Sıfırdan başla'),
             ),
           ],
+          child: const Padding(
+            padding: EdgeInsets.all(8),
+            child: Icon(Icons.more_horiz),
+          ),
         ),
       ],
     );
@@ -674,7 +721,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     return PopScope(
       canPop: _pendingCell == null,
       child: PlacementResult(
-        busy: _missInProgress,
+        busy: _busy,
         showRetry: _retryVisible,
         detail: _retryVisible ? _missDetail : '',
         reset: widget.hard,
@@ -702,25 +749,17 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     color: Colors.amber,
                   ),
                 ),
-              IconButton(
-                key: const ValueKey('random_model'),
-                tooltip: 'Rastgele model',
-                onPressed: _shuffle,
-                icon: const Icon(Icons.casino_outlined, color: _ice),
-              ),
-              IconButton(
-                key: const ValueKey('hex_stages'),
-                tooltip: 'Aşamalar ve kayıtlar',
-                onPressed: () => _pauseFor(_library),
-                icon: const Icon(Icons.layers_outlined),
-              ),
-              IconButton(
-                tooltip: 'Sıfırdan başla',
-                onPressed: placed.isEmpty && run.errors == 0
-                    ? null
-                    : () => _pauseFor(() => _erase(model, restart: true)),
-                icon: const Icon(Icons.restart_alt),
-              ),
+              if (_saveFailed)
+                IconButton(
+                  tooltip: 'Yeniden kaydet',
+                  icon: const Icon(Icons.sync_problem, color: Colors.orange),
+                  onPressed: () => _track(_save()),
+                )
+              else if (_saving)
+                const Padding(
+                  padding: EdgeInsets.only(right: 12),
+                  child: Icon(Icons.sync, size: 16, color: _ice),
+                ),
             ],
           ),
           body: SafeArea(
@@ -730,277 +769,149 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                 final compact = c.maxHeight < 510;
                 return Column(
                   children: [
-                    _stats(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _showCup ? 'Altın Kupa' : model.title,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (_saveFailed)
-                            IconButton(
-                              tooltip: 'Yeniden kaydet',
-                              icon: const Icon(
-                                Icons.sync_problem,
-                                color: Colors.orange,
-                              ),
-                              onPressed: () => _track(_save()),
-                            )
-                          else
-                            Icon(
-                              _saving ? Icons.sync : Icons.save_outlined,
-                              size: 16,
-                              color: _ice,
-                            ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${placed.length} / ${model.cells.length}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: _ice,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: LinearProgressIndicator(
-                        value: placed.length / model.cells.length,
-                        color: accent,
-                        backgroundColor: const Color(0xff1a3450),
-                        minHeight: 3,
-                      ),
-                    ),
                     Expanded(
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: RadialGradient(
-                            colors: [Color(0xff193c53), _deep],
-                            radius: .69,
-                          ),
-                        ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (_showCup)
-                              FutureBuilder<FreeMesh>(
-                                future: FreeMesh.load(hexCup),
-                                builder: (context, snap) => snap.hasData
-                                    ? Glb3DViewer.fromMesh(
-                                        mesh: snap.requireData.full,
-                                        initialZoom: 1.30,
-                                        autoRotate: !GameSettingsScope.of(
-                                          context,
-                                        ).reducedMotion,
-                                      )
-                                    : const Center(
-                                        child: Icon(
-                                          Icons.emoji_events,
-                                          color: Colors.amber,
-                                          size: 86,
-                                        ),
-                                      ),
-                              )
-                            else
-                              FreeView(
-                                key: _camera,
-                                model: model,
-                                placed: placed,
-                                tool: _selected,
-                                onCell: _tap,
-                                pendingCell: _pendingCell,
-                                explodingCell: _explodingCell,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              gradient: RadialGradient(
+                                colors: [Color(0xff193c53), _deep],
+                                radius: .69,
                               ),
-                            if (_celebrate &&
-                                !GameSettingsScope.of(context).reducedMotion)
-                              const ConfettiOverlay(),
-                          ],
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (_showCup)
+                                  FutureBuilder<FreeMesh>(
+                                    future: FreeMesh.load(hexCup),
+                                    builder: (context, snap) => snap.hasData
+                                        ? Glb3DViewer.fromMesh(
+                                            mesh: snap.requireData.full,
+                                            initialZoom: 1.30,
+                                            autoRotate: !GameSettingsScope.of(
+                                              context,
+                                            ).reducedMotion,
+                                          )
+                                        : const Center(
+                                            child: Icon(
+                                              Icons.emoji_events,
+                                              color: Colors.amber,
+                                              size: 86,
+                                            ),
+                                          ),
+                                  )
+                                else
+                                  FreeView(
+                                    key: _camera,
+                                    model: model,
+                                    placed: placed,
+                                    tool: _selected,
+                                    onCell: _tap,
+                                    rotating: _rotating && !_paused && !_modal,
+                                    pendingCell: _pendingCell,
+                                    explodingCell: _explodingCell,
+                                  ),
+                                if (_celebrate &&
+                                    !GameSettingsScope.of(context)
+                                        .reducedMotion)
+                                  const ConfettiOverlay(),
+
+                                StageTimer(_elapsed),
+                                if (!_showCup)
+                                  RotationButton(
+                                    rotating: _rotating,
+                                    onTap: () =>
+                                        setState(() => _rotating = !_rotating),
+                                  ),
+                                if (complete)
+                                  _result(accent)
+                                else if (!_showCup && _message != null)
+                                  Positioned(
+                                    bottom: 12,
+                                    left: 8,
+                                    right: 8,
+                                    child: IgnorePointer(
+                                      child: Center(
+                                        child: Chip(label: Text(_message!)),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                     CustomPaint(
+                      key: const ValueKey('workbench'),
                       painter: EsdMatSurfacePainter(),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (_showCup)
-                            TextButton.icon(
-                              onPressed: _toggleCup,
-                              icon: const Icon(
-                                Icons.view_in_ar,
-                                color: Colors.white,
-                              ),
-                              label: Text(
-                                model.title,
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: Row(
-                                children: [
-                                  for (final side in ViewSide.values)
-                                    Expanded(
-                                      child: TextButton(
-                                        key: ValueKey('side_${side.name}'),
-                                        style: TextButton.styleFrom(
-                                          padding: EdgeInsets.zero,
-                                          foregroundColor: _ice,
-                                        ),
-                                        onPressed: () =>
-                                            _camera.currentState?.orient(side),
-                                        child: Text(side.label),
-                                      ),
-                                    ),
-                                  IconButton(
-                                    tooltip: 'Çapraz bakış',
-                                    onPressed: () =>
-                                        _camera.currentState?.orient(),
-                                    icon: const Icon(
-                                      Icons.view_in_ar,
-                                      color: _ice,
-                                    ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _toolbar(),
+                            if (!complete && !_showCup) ...[
+                              const SizedBox(height: 6),
+                              SizedBox(
+                                height: compact ? 72 : 92,
+                                child: ListView.builder(
+                                  key: const ValueKey('free_tray'),
+                                  controller: _scroll,
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 5,
                                   ),
-                                ],
-                              ),
-                            ),
-                          if (complete)
-                            _result()
-                          else if (!_showCup) ...[
-                            Row(
-                              children: [
-                                IconButton(
-                                  tooltip: 'Geri al',
-                                  onPressed: _history.isEmpty ? null : _undo,
-                                  icon: const Icon(Icons.undo_rounded),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    _message ??
-                                        (_selected == null
-                                            ? 'Blok seç · Modeli sürükleyerek çevir'
-                                            : '${_selected!.$1.label} · ${_selected!.$2.label}  ·  ${_counts[_selected] ?? 0} kaldı'),
-                                    maxLines: 2,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                FutureBuilder<FreeMesh>(
-                                  key: ValueKey(model),
-                                  future: FreeMesh.load(model),
-                                  builder: (context, snapshot) {
-                                    if (!snapshot.hasData) {
-                                      return const SizedBox(
-                                        width: 76,
-                                        height: 46,
-                                      );
-                                    }
-                                    final mesh = snapshot.requireData.full;
-                                    return HoldModelPreview(
-                                      key: const ValueKey(
-                                        'trophy_preview_hold',
+                                  itemExtent: 76,
+                                  itemCount: _tools.length,
+                                  itemBuilder: (context, index) {
+                                    final tool = _tools[index];
+                                    final (ore, shape) = tool;
+                                    final count = _counts[tool] ?? 0;
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 3,
                                       ),
-                                      thumbnail: Semantics(
-                                        label: 'Örnek modeli görmek için basılı tut',
-                                        image: true,
-                                        child: SizedBox(
-                                          width: 76,
-                                          height: 46,
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: GlbMeshIcon(
-                                                  mesh: Future.value(mesh),
-                                                  zoom: 1.55,
-                                                ),
-                                              ),
-                                              const Icon(
-                                                Icons.touch_app_outlined,
-                                                size: 18,
-                                                color: Colors.white,
-                                              ),
-                                              const SizedBox(width: 8),
-                                            ],
+                                      child: Opacity(
+                                        opacity: count == 0 ? 0.48 : 1,
+                                        child: MoldedOreTray(
+                                          trayKey: ValueKey(
+                                            'free_piece_${ore.name}_${shape.name}',
                                           ),
+                                          puzzleId: 'robot',
+                                          ore: ore,
+                                          label:
+                                              '${ore.label} · ${shape.label}',
+                                          count: count,
+                                          selected: tool == _selected,
+                                          icon: GlbMeshIcon(
+                                            mesh: FreeMesh.icon(tool),
+                                            zoom: 1.45,
+                                          ),
+                                          onTap: () {
+                                            GameFeedback.block(context);
+                                            GameAudio.play('ore_select');
+                                            setState(() {
+                                              _selected = tool;
+                                              _message = null;
+                                            });
+                                          },
                                         ),
-                                      ),
-                                      buildViewer: () => Glb3DViewer.fromMesh(
-                                        mesh: mesh,
-                                        autoRotate: true,
-                                        initialZoom: 1.30,
                                       ),
                                     );
                                   },
                                 ),
-                              ],
-                            ),
-                            SizedBox(
-                              height: compact ? 72 : 92,
-                              child: ListView.builder(
-                                key: const ValueKey('free_tray'),
-                                controller: _scroll,
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 5,
-                                ),
-                                itemExtent: 76,
-                                itemCount: _tools.length,
-                                itemBuilder: (context, index) {
-                                  final tool = _tools[index];
-                                  final (ore, shape) = tool;
-                                  final count = _counts[tool] ?? 0;
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 3,
-                                    ),
-                                    child: Opacity(
-                                      opacity: count == 0 ? 0.48 : 1,
-                                      child: MoldedOreTray(
-                                        trayKey: ValueKey(
-                                          'free_piece_${ore.name}_${shape.name}',
-                                        ),
-                                        puzzleId: 'robot',
-                                        ore: ore,
-                                        label: '${ore.label} · ${shape.label}',
-                                        count: count,
-                                        selected: tool == _selected,
-                                        icon: GlbMeshIcon(
-                                          mesh: FreeMesh.icon(tool),
-                                          zoom: 1.45,
-                                        ),
-                                        onTap: () {
-                                          GameFeedback.block(context);
-                                          GameAudio.play('ore_select');
-                                          setState(() {
-                                            _selected = tool;
-                                            _message = null;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  );
-                                },
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ],

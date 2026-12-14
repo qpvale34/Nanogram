@@ -1,8 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 const placementDuration = Duration(milliseconds: 340);
 const blastDuration = Duration(milliseconds: 950);
 const retryDelay = Duration(seconds: 1);
+
+/// The model stays visible through the last frame of the blast.
+/// Keep a short gap between clearing the board and showing the retry panel.
+class BlastSequence {
+  Timer? _timer;
+
+  void start({
+    required VoidCallback onBlastEnd,
+    required VoidCallback onRetryReady,
+  }) {
+    cancel();
+    _timer = Timer(blastDuration, () {
+      onBlastEnd();
+      _timer = Timer(retryDelay - blastDuration, onRetryReady);
+    });
+  }
+
+  void cancel() => _timer?.cancel();
+}
 
 class PlacementResult extends StatelessWidget {
   const PlacementResult({

@@ -1,5 +1,6 @@
 import 'package:reklam_getirisi_uygulamasi/models/puzzle_checkpoint.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
@@ -29,6 +30,14 @@ void main() {
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
       FreeView board() => tester.widget(find.byType(FreeView));
+      const channel = MethodChannel('com.nanogram3d.app/game_audio');
+      final cues = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'play') cues.add(call.arguments['cue'] as String);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final first = model.cells.entries.first;
       final tool = first.value;
       final wrong = model.cells.entries.firstWhere(
@@ -39,6 +48,11 @@ void main() {
       );
       await tester.pump();
       board().onCell(first.key);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 339));
+      expect(cues, ['ore_select', 'placement_suspense']);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(cues.last, 'snap');
       await tester.pumpAndSettle();
       expect(board().placed, {first.key});
       board().onCell(wrong.key);
@@ -48,7 +62,18 @@ void main() {
       expect(board().explodingCell, isNull);
       await tester.pump(const Duration(milliseconds: 1));
       expect(board().explodingCell, wrong.key);
-      await tester.pump(const Duration(milliseconds: 999));
+      expect(cues, [
+        'ore_select',
+        'placement_suspense',
+        'snap',
+        'placement_suspense',
+        'fail_explosion',
+      ]);
+      await tester.pump(const Duration(milliseconds: 949));
+      expect(board().placed, {first.key});
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(board().placed, hard ? isEmpty : equals({first.key}));
+      await tester.pump(const Duration(milliseconds: 49));
       expect(find.text('Tekrar Dene'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.text('PATLADI!'), findsOneWidget);
@@ -94,7 +119,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(board().explosion, isNotNull);
+    expect(board().placed[0][2], OreType.ruby);
+    await tester.pump(const Duration(milliseconds: 949));
+    expect(board().placed[0][2], OreType.ruby);
+    await tester.pump(const Duration(milliseconds: 1));
     expect(board().placed[0][2], isNull);
+    expect(find.text('Tekrar Dene'), findsNothing);
     final saved = PuzzleCheckpoint.tryDecode(checkpoint, puzzle)!;
     expect(saved.correct, 0);
     expect(saved.errors, 1);
