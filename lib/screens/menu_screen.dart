@@ -1,6 +1,6 @@
-import '../widgets/gold_cup.dart';
 import '../free/blueprints.dart';
 import '../free/free_mesh.dart';
+import '../l10n/language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -117,27 +117,23 @@ class MenuScreen extends StatelessWidget {
                     ),
                     SizedBox(
                       height: heroHeight,
-                      child:
-                          kBuiltInPuzzles.every((p) => solvedIds.contains(p.id))
-                          ? const GoldCup()
-                          : ClipRect(
-                              child: Center(
-                                child: AspectRatio(
-                                  aspectRatio: 1,
-                                  // The pedestal projects farther below the pivot
-                                  // than the heart extends above it.
-                                  child: FractionalTranslation(
-                                    translation: const Offset(0, -.15),
-                                    child: Glb3DViewer(
-                                      assetPath:
-                                          kBuiltInPuzzles.first.glbAssetPath,
-                                      initialZoom: 1.65,
-                                      materialStyle: MaterialStyle.metal,
-                                    ),
-                                  ),
-                                ),
+                      child: ClipRect(
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            // The pedestal projects farther below the pivot
+                            // than the heart extends above it.
+                            child: FractionalTranslation(
+                              translation: const Offset(0, -.15),
+                              child: Glb3DViewer(
+                                assetPath: kBuiltInPuzzles.first.glbAssetPath,
+                                initialZoom: 1.65,
+                                materialStyle: MaterialStyle.metal,
                               ),
                             ),
+                          ),
+                        ),
+                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -164,7 +160,9 @@ class MenuScreen extends StatelessWidget {
                           const SizedBox(height: 10),
                           NeonMenuButton(
                             key: const ValueKey('menu_premium'),
-                            label: premium ? 'PREMIUM AKTİF' : 'PREMIUM',
+                            label: premium
+                                ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
+                                : 'PREMIUM',
                             icon: premium
                                 ? Icons.workspace_premium_rounded
                                 : Icons.diamond_outlined,
@@ -178,7 +176,7 @@ class MenuScreen extends StatelessWidget {
                           const SizedBox(height: 10),
                           NeonMenuButton(
                             key: const ValueKey('menu_settings_button'),
-                            label: 'AYARLAR',
+                            label: context.tr('AYARLAR', 'SETTINGS'),
                             icon: Icons.settings_rounded,
                             highlighted: true,
                             neonColor: cyan,
@@ -203,9 +201,12 @@ class MenuScreen extends StatelessWidget {
                                 ),
                               );
                             },
-                            child: const Text(
-                              'Gizlilik ve kullanım sözleşmesi',
-                              style: TextStyle(
+                            child: Text(
+                              context.tr(
+                                'Gizlilik ve kullanım sözleşmesi',
+                                'Privacy and terms of use',
+                              ),
+                              style: const TextStyle(
                                 color: Color(0xFF9DBAC7),
                                 fontSize: 11,
                               ),
@@ -307,7 +308,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                           Expanded(
                             child: _DifficultyChip(
                               key: const ValueKey('difficulty_easy'),
-                              label: 'Kolay',
+                              label: context.tr('Kolay', 'Easy'),
                               selected: !_hard,
                               onTap: () {
                                 GameFeedback.button(context);
@@ -319,7 +320,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                           Expanded(
                             child: _DifficultyChip(
                               key: const ValueKey('difficulty_hard'),
-                              label: 'Zor',
+                              label: context.tr('Zor', 'Hard'),
                               selected: _hard,
                               onTap: () {
                                 GameFeedback.button(context);
@@ -333,8 +334,14 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                     const SizedBox(height: 10),
                     Text(
                       _hard
-                          ? 'Hata yaparsan bu modele baştan başlarsın.'
-                          : 'Hata yaparsan doğru blokların yerinde kalır.',
+                          ? context.tr(
+                              'Hata yaparsan bu modele baştan başlarsın.',
+                              'If you make a mistake, you restart this model.',
+                            )
+                          : context.tr(
+                              'Hata yaparsan doğru blokların yerinde kalır.',
+                              'If you make a mistake, your correct blocks stay in place.',
+                            ),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFFB7DCE8),
@@ -345,7 +352,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                     const SizedBox(height: 20),
                     NeonMenuButton(
                       key: const ValueKey('mode_new_game'),
-                      label: 'YENİ OYUN',
+                      label: context.tr('YENİ OYUN', 'NEW GAME'),
                       icon: Icons.add_rounded,
                       highlighted: true,
                       neonColor: _cyan,
@@ -355,7 +362,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                     const SizedBox(height: 12),
                     NeonMenuButton(
                       key: const ValueKey('mode_continue'),
-                      label: 'DEVAM ET',
+                      label: context.tr('DEVAM ET', 'CONTINUE'),
                       icon: Icons.play_arrow_rounded,
                       highlighted: true,
                       neonColor: _cyan,

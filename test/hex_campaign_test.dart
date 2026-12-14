@@ -207,6 +207,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hex_next')));
       await tester.pumpAndSettle();
       expect(requests, 2);
+      expect(find.byKey(const ValueKey('new_blocks_popup')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('new_blocks_done')));
+      await tester.pumpAndSettle();
       final view = tester.widget<FreeView>(find.byType(FreeView));
       expect(view.model, blueprints[3]);
       expect(view.tool, isNull);

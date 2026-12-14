@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/language.dart';
 import '../services/game_audio.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
@@ -55,24 +56,27 @@ class PremiumAccess {
                   ),
                 ),
                 SizedBox(height: 196, child: GoldenHeart(autoRotate: !reduced)),
-                const Text(
-                  'Altın Kalp',
-                  style: TextStyle(
+                Text(
+                  ctx.tr('Altın Kalp', 'Golden Heart'),
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 22,
                     color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'İki oyunda da tüm aşamalara erişebilirsin.',
+                Text(
+                  ctx.tr(
+                    'İki oyunda da tüm aşamalara erişebilirsin.',
+                    'You can access all stages in both games.',
+                  ),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xffc4dceb)),
+                  style: const TextStyle(color: Color(0xffc4dceb)),
                 ),
                 const SizedBox(height: 20),
                 NeonMenuButton(
                   key: const ValueKey('premium_done'),
-                  label: 'TAMAM',
+                  label: ctx.tr('TAMAM', 'OK'),
                   icon: Icons.check_rounded,
                   highlighted: true,
                   neonColor: _gold,
@@ -153,35 +157,44 @@ class _BenefitsCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: _gold.withValues(alpha: 0.45)),
     ),
-    child: const Column(
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Premium Avantajları',
-          style: TextStyle(
+          context.tr('Premium Avantajları', 'Premium Benefits'),
+          style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: _gold,
             letterSpacing: 0.5,
           ),
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         _BenefitRow(
           icon: Icons.block_rounded,
-          title: 'Reklamsız oyun',
-          text: 'Her iki oyunda da reklam gösterilmez.',
+          title: context.tr('Reklamsız oyun', 'Ad-free gameplay'),
+          text: context.tr(
+            'Her iki oyunda da reklam gösterilmez.',
+            'No ads are shown in either game.',
+          ),
         ),
-        SizedBox(height: 10),
+        const SizedBox(height: 10),
         _BenefitRow(
           icon: Icons.grid_on_rounded,
           title: 'Nanogram 3D',
-          text: '2–5. aşamalarda 12 ek model.',
+          text: context.tr(
+            '2–5. aşamalarda 12 ek model.',
+            '12 extra models across stages 2–5.',
+          ),
         ),
-        SizedBox(height: 10),
+        const SizedBox(height: 10),
         _BenefitRow(
           icon: Icons.hexagon_outlined,
           title: 'Hekzagram 3D',
-          text: '2–5. aşamalarda ilerledikçe 12 ek model açılır.',
+          text: context.tr(
+            '2–5. aşamalarda ilerledikçe 12 ek model açılır.',
+            '12 extra models unlock as you progress through stages 2–5.',
+          ),
         ),
       ],
     ),
@@ -243,9 +256,9 @@ class _ActivePremiumPage extends StatelessWidget {
       children: [
         const SizedBox(height: 112, child: GoldenHeart(autoRotate: false)),
         const SizedBox(height: 12),
-        const Text(
-          'PREMIUM AKTİF',
-          style: TextStyle(
+        Text(
+          context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE'),
+          style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w900,
             color: _gold,
@@ -253,17 +266,20 @@ class _ActivePremiumPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Tüm premium özellikler bu cihazda açık.',
+        Text(
+          context.tr(
+            'Tüm premium özellikler bu cihazda açık.',
+            'All premium features are unlocked on this device.',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70),
+          style: const TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 20),
         const _BenefitsCard(),
         const SizedBox(height: 24),
         NeonMenuButton(
           key: const ValueKey('premium_done'),
-          label: 'TAMAM',
+          label: context.tr('TAMAM', 'OK'),
           icon: Icons.check_rounded,
           highlighted: true,
           neonColor: _gold,
@@ -288,7 +304,12 @@ class _UnlockPageState extends State<_UnlockPage> {
     if (kReleaseMode || _busy) return;
     GameFeedback.button(context);
     if (_code != '123456') {
-      setState(() => _error = 'Kod hatalı. Tekrar dene.');
+      setState(
+        () => _error = context.tr(
+          'Kod hatalı. Tekrar dene.',
+          'Invalid code. Try again.',
+        ),
+      );
       return;
     }
     _busy = true;
@@ -304,7 +325,7 @@ class _UnlockPageState extends State<_UnlockPage> {
     if (mounted) {
       setState(() {
         _busy = false;
-        _error = 'Kod kaydedilemedi.';
+        _error = context.tr('Kod kaydedilemedi.', 'Could not save code.');
       });
     }
   }
@@ -333,10 +354,13 @@ class _UnlockPageState extends State<_UnlockPage> {
         const _BenefitsCard(),
         const SizedBox(height: 20),
         if (kReleaseMode)
-          const Text(
-            'Google Play üzerinden satın alma henüz kullanılamıyor.',
+          Text(
+            context.tr(
+              'Google Play üzerinden satın alma henüz kullanılamıyor.',
+              'Purchases via Google Play are not available yet.',
+            ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70),
+            style: const TextStyle(color: Colors.white70),
           )
         else ...[
           TextField(
@@ -354,7 +378,7 @@ class _UnlockPageState extends State<_UnlockPage> {
               color: Colors.white,
             ),
             decoration: InputDecoration(
-              labelText: 'Geliştirme kodu',
+              labelText: context.tr('Geliştirme kodu', 'Development code'),
               errorText: _error,
               border: const OutlineInputBorder(),
             ),
@@ -364,7 +388,7 @@ class _UnlockPageState extends State<_UnlockPage> {
           const SizedBox(height: 16),
           NeonMenuButton(
             key: const ValueKey('premium_submit'),
-            label: 'PREMIUM’U AÇ',
+            label: context.tr('PREMIUM’U AÇ', 'UNLOCK PREMIUM'),
             icon: Icons.lock_open_rounded,
             highlighted: true,
             neonColor: _gold,
@@ -374,7 +398,7 @@ class _UnlockPageState extends State<_UnlockPage> {
         const SizedBox(height: 8),
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Kapat'),
+          child: Text(context.tr('Kapat', 'Close')),
         ),
       ],
     ),

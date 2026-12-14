@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
@@ -22,9 +23,12 @@ class SettingsScreen extends StatelessWidget {
     final totalCount = kBuiltInPuzzles.length;
     await SharePlus.instance.share(
       ShareParams(
-        text:
-            'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
-            'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
+        text: context.tr(
+          'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
+              'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
+          'I completed $solvedCount/$totalCount trophies in Nanogram 3D! '
+              'Build your own trophy: https://github.com/qpvale34/Nanogram',
+        ),
         subject: 'Nanogram 3D',
       ),
     );
@@ -43,9 +47,9 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Ayarlar',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Ayarlar', 'Settings'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: <Widget>[
           TextButton(
@@ -54,7 +58,7 @@ class SettingsScreen extends StatelessWidget {
               controller.resetDefaults();
             },
             child: Text(
-              'Sıfırla',
+              context.tr('Sıfırla', 'Reset'),
               style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
           ),
@@ -64,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: <Widget>[
           NeonMenuButton(
-            label: 'Ses ve Ortam',
+            label: context.tr('Ses ve Ortam', 'Sound & Audio'),
             icon: Icons.volume_up_rounded,
             highlighted: true,
             neonColor: accent,
@@ -72,7 +76,10 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'Etkileşim ve Erişilebilirlik',
+            label: context.tr(
+              'Etkileşim ve Erişilebilirlik',
+              'Interaction & Accessibility',
+            ),
             icon: Icons.touch_app_rounded,
             highlighted: true,
             neonColor: accent,
@@ -81,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'En Yüksek 10 Puan',
+            label: context.tr('En Yüksek 10 Puan', 'Top 10 Scores'),
             icon: Icons.leaderboard_rounded,
             highlighted: true,
             neonColor: accent,
@@ -89,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'Blok Animasyonu',
+            label: context.tr('Blok Animasyonu', 'Block Animation'),
             icon: Icons.animation,
             highlighted: true,
             neonColor: accent,
@@ -97,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'Renkler',
+            label: context.tr('Renkler', 'Colors'),
             icon: Icons.palette_rounded,
             highlighted: true,
             neonColor: accent,
@@ -105,7 +112,19 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'Hakkında Yasal ve Destek',
+            key: const ValueKey('language_settings'),
+            label: 'Dil / Language',
+            icon: Icons.language_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _LanguageSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            label: context.tr(
+              'Hakkında Yasal ve Destek',
+              'About, Legal & Support',
+            ),
             icon: Icons.gavel_rounded,
             highlighted: true,
             neonColor: accent,
@@ -113,7 +132,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: 'Paylaş',
+            label: context.tr('Paylaş', 'Share'),
             icon: Icons.share_rounded,
             highlighted: true,
             neonColor: accent,
@@ -136,21 +155,21 @@ class _AudioSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Ses ve Ortam',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Ses ve Ortam', 'Sound & Audio'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: <Widget>[
           _SectionCard(
-            title: 'Ses ve Ortam',
+            title: context.tr('Ses ve Ortam', 'Sound & Audio'),
             accent: accent,
             children: <Widget>[
               _VolumeSliderTile(
                 icon: Icons.volume_up_rounded,
-                title: 'Efekt Ses Seviyesi',
+                title: context.tr('Efekt Ses Seviyesi', 'Effects Volume'),
                 value: settings.effectsVolume,
                 accent: accent,
                 onChanged: controller.setEffectsVolume,
@@ -158,7 +177,7 @@ class _AudioSettingsPage extends StatelessWidget {
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               _VolumeSliderTile(
                 icon: Icons.library_music_rounded,
-                title: 'Menü Müziği',
+                title: context.tr('Menü Müziği', 'Menu Music'),
                 value: settings.menuMusicVolume,
                 accent: accent,
                 onChanged: controller.setMenuMusicVolume,
@@ -166,7 +185,7 @@ class _AudioSettingsPage extends StatelessWidget {
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               _VolumeSliderTile(
                 icon: Icons.music_note_rounded,
-                title: 'Oyun Müziği',
+                title: context.tr('Oyun Müziği', 'Game Music'),
                 value: settings.musicVolume,
                 accent: accent,
                 onChanged: controller.setMusicVolume,
@@ -190,27 +209,36 @@ class _InteractionSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Etkileşim ve Erişilebilirlik',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr(
+            'Etkileşim ve Erişilebilirlik',
+            'Interaction & Accessibility',
+          ),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: <Widget>[
           _SectionCard(
-            title: 'Etkileşim ve Erişilebilirlik',
+            title: context.tr(
+              'Etkileşim ve Erişilebilirlik',
+              'Interaction & Accessibility',
+            ),
             accent: accent,
             children: <Widget>[
               SwitchListTile.adaptive(
                 secondary: Icon(Icons.touch_app_rounded, color: accent),
-                title: const Text(
-                  'Menü Dokunsal Geri Bildirimi',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  context.tr('Menü Dokunsal Geri Bildirimi', 'Menu Haptics'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'Menü ve düğme dokunuşlarında hafif titreşim',
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                subtitle: Text(
+                  context.tr(
+                    'Menü ve düğme dokunuşlarında hafif titreşim',
+                    'Subtle vibration on menu and button taps',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 value: settings.menuHapticsEnabled,
                 activeThumbColor: accent,
@@ -222,13 +250,16 @@ class _InteractionSettingsPage extends StatelessWidget {
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               SwitchListTile.adaptive(
                 secondary: Icon(Icons.vibration_rounded, color: accent),
-                title: const Text(
-                  'Oyun Dokunsal Geri Bildirimi',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  context.tr('Oyun Dokunsal Geri Bildirimi', 'Game Haptics'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'Blok yerleştirme ve kupa tamamlamada titreşim',
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                subtitle: Text(
+                  context.tr(
+                    'Blok yerleştirme ve kupa tamamlamada titreşim',
+                    'Vibration on block placement and trophy completion',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 value: settings.hapticsEnabled,
                 activeThumbColor: accent,
@@ -240,13 +271,16 @@ class _InteractionSettingsPage extends StatelessWidget {
               const Divider(height: 1, color: Color(0x14FFFFFF)),
               SwitchListTile.adaptive(
                 secondary: Icon(Icons.motion_photos_off_rounded, color: accent),
-                title: const Text(
-                  'Azaltılmış Hareket',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  context.tr('Azaltılmış Hareket', 'Reduced Motion'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'Geçiş animasyonlarını ve görsel efektleri sadeleştirir',
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                subtitle: Text(
+                  context.tr(
+                    'Geçiş animasyonlarını ve görsel efektleri sadeleştirir',
+                    'Simplifies transition animations and visual effects',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 value: settings.reducedMotion,
                 activeThumbColor: accent,
@@ -273,9 +307,9 @@ class _ColorsSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Renkler',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Renkler', 'Colors'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -288,7 +322,7 @@ class _ColorsSettingsPage extends StatelessWidget {
                 final option = GameAccent.values[i];
                 final selected = option == settings.accent;
                 return NeonMenuButton(
-                  label: option.label,
+                  label: context.localized(option.label),
                   icon: selected
                       ? Icons.check_circle_rounded
                       : Icons.palette_rounded,
@@ -308,6 +342,59 @@ class _ColorsSettingsPage extends StatelessWidget {
   }
 }
 
+class _LanguageSettingsPage extends StatelessWidget {
+  const _LanguageSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = GameSettingsScope.of(context).accent.color;
+    final isEnglish = context.isEnglish;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Dil / Language',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: <Widget>[
+          NeonMenuButton(
+            key: const ValueKey('language_tr'),
+            label: 'Türkçe',
+            icon: !isEnglish
+                ? Icons.check_circle_rounded
+                : Icons.language_rounded,
+            highlighted: !isEnglish,
+            neonColor: accent,
+            onTap: () {
+              GameFeedback.button(context);
+              GameSettingsScope.controllerOf(context).setEnglish(false);
+              Navigator.of(context).pop();
+            },
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            key: const ValueKey('language_en'),
+            label: 'English',
+            icon: isEnglish
+                ? Icons.check_circle_rounded
+                : Icons.language_rounded,
+            highlighted: isEnglish,
+            neonColor: accent,
+            onTap: () {
+              GameFeedback.button(context);
+              GameSettingsScope.controllerOf(context).setEnglish(true);
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AboutLegalSupportPage extends StatelessWidget {
   const _AboutLegalSupportPage();
 
@@ -316,8 +403,13 @@ class _AboutLegalSupportPage extends StatelessWidget {
     await Clipboard.setData(const ClipboardData(text: _kRepoIssuesUrl));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Destek bağlantısı panoya kopyalandı: $_kRepoIssuesUrl'),
+      SnackBar(
+        content: Text(
+          context.tr(
+            'Destek bağlantısı panoya kopyalandı: $_kRepoIssuesUrl',
+            'Support link copied to clipboard: $_kRepoIssuesUrl',
+          ),
+        ),
       ),
     );
   }
@@ -328,27 +420,30 @@ class _AboutLegalSupportPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Hakkında Yasal ve Destek',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Hakkında Yasal ve Destek', 'About, Legal & Support'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: <Widget>[
           _SectionCard(
-            title: 'Bilgi ve Yasal',
+            title: context.tr('Bilgi ve Yasal', 'Info & Legal'),
             accent: accent,
             children: <Widget>[
               ListTile(
                 leading: Icon(Icons.gavel_rounded, color: accent),
-                title: const Text(
-                  'Hakkında ve Yasal',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  context.tr('Hakkında ve Yasal', 'About & Legal'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'Gizlilik politikası, kullanım koşulları ve sürüm bilgileri',
-                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                subtitle: Text(
+                  context.tr(
+                    'Gizlilik politikası, kullanım koşulları ve sürüm bilgileri',
+                    'Privacy policy, terms of use, and version info',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 trailing: const Icon(
                   Icons.chevron_right_rounded,
@@ -367,21 +462,27 @@ class _AboutLegalSupportPage extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _SectionCard(
-            title: 'Destek ve Hata Bildirimi',
+            title: context.tr(
+              'Destek ve Hata Bildirimi',
+              'Support & Bug Reports',
+            ),
             accent: accent,
             children: <Widget>[
               ListTile(
                 leading: Icon(Icons.bug_report_rounded, color: accent),
-                title: const Text(
-                  'GitHub Issues ile Destek',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  context.tr(
+                    'GitHub Issues ile Destek',
+                    'Support via GitHub Issues',
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: const Text(
                   _kRepoIssuesUrl,
                   style: TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 trailing: IconButton(
-                  tooltip: 'Bağlantıyı Kopyala',
+                  tooltip: context.tr('Bağlantıyı Kopyala', 'Copy Link'),
                   icon: Icon(Icons.copy_rounded, color: accent),
                   onPressed: () => _copySupportUrl(context),
                 ),
@@ -496,12 +597,6 @@ class _VolumeSliderTile extends StatelessWidget {
 class _PlacementPage extends StatelessWidget {
   const _PlacementPage();
 
-  static const List<String> _labels = <String>[
-    'Yukarıdan düşme',
-    'Yerinde büyüme',
-    'Spiral dönüş',
-  ];
-
   static const List<IconData> _icons = <IconData>[
     Icons.vertical_align_bottom,
     Icons.zoom_out_map,
@@ -512,12 +607,17 @@ class _PlacementPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = GameSettingsScope.of(context);
     final accent = settings.accent.color;
+    final labels = <String>[
+      context.tr('Yukarıdan düşme', 'Drop from above'),
+      context.tr('Yerinde büyüme', 'Scale in place'),
+      context.tr('Spiral dönüş', 'Spiral spin'),
+    ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Blok Animasyonu',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Blok Animasyonu', 'Block Animation'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -530,7 +630,7 @@ class _PlacementPage extends StatelessWidget {
                 final style = PlacementStyle.values[i];
                 final selected = settings.placementStyle == style;
                 return NeonMenuButton(
-                  label: _labels[style.index],
+                  label: labels[style.index],
                   icon: selected
                       ? Icons.check_circle_rounded
                       : _icons[style.index],
@@ -547,11 +647,14 @@ class _PlacementPage extends StatelessWidget {
           ],
           if (settings.reducedMotion) ...[
             const SizedBox(height: 16),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
-                'Hareket azaltma açıkken animasyonlar sınırlıdır.',
-                style: TextStyle(color: Colors.white60, fontSize: 13),
+                context.tr(
+                  'Hareket azaltma açıkken animasyonlar sınırlıdır.',
+                  'Animations are limited while reduced motion is on.',
+                ),
+                style: const TextStyle(color: Colors.white60, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/language.dart';
 import '../settings/game_settings.dart';
 
 class LegalScreen extends StatelessWidget {
@@ -11,9 +12,9 @@ class LegalScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Hakkında ve Yasal',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          context.tr('Hakkında ve Yasal', 'About & Legal'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -22,27 +23,40 @@ class LegalScreen extends StatelessWidget {
           _LegalCard(
             icon: Icons.shield_outlined,
             accent: accent,
-            title: 'Gizlilik Politikası',
-            body:
-                'Nanogram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
-                'ilerlemeniz, puanlarınız, kupalarınız ve tercihleriniz cihazda '
-                'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
-                've puanlarınızı görebilir.\n\n'
-                'Uygulama bu kayıtları bir sunucuya göndermez. Paylaş düğmesi seçtiğiniz '
-                'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.',
+            title: context.tr('Gizlilik Politikası', 'Privacy Policy'),
+            body: context.tr(
+              'Nanogram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
+                  'ilerlemeniz, puanlarınız, kupalarınız ve tercihleriniz cihazda '
+                  'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
+                  've puanlarınızı görebilir.\n\n'
+                  'Uygulama bu kayıtları bir sunucuya göndermez. Paylaş düğmesi seçtiğiniz '
+                  'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.',
+              'Nanogram 3D and Hekzagram 3D are played offline. Your player name, '
+                  'progress, scores, trophies, and preferences are stored on your device. '
+                  'Other players on the same device can see your name and scores on the '
+                  'leaderboard.\n\n'
+                  'The app does not send these records to a server. The Share button '
+                  'sends the game link and your trophy count to the app you choose.',
+            ),
           ),
           const SizedBox(height: 14),
           _LegalCard(
             icon: Icons.description_outlined,
             accent: accent,
-            title: 'Kullanım Sözleşmesi',
-            body:
-                'Nanogram 3D, kişisel ve ticari olmayan eğlence amaçlı '
-                'sunulmaktadır. Oyun içi 3B kupa modelleri, bulmaca '
-                'tasarımları ve arayüz öğeleri uygulama kapsamında sağlanır.\n\n'
-                'Uygulama "olduğu gibi" sunulmaktadır; yerel ilerleme ve '
-                'tercih verileri cihazınızdaki uygulama verileri temizlendiğinde '
-                'sıfırlanabilir.',
+            title: context.tr('Kullanım Sözleşmesi', 'Terms of Use'),
+            body: context.tr(
+              'Nanogram 3D, kişisel ve ticari olmayan eğlence amaçlı '
+                  'sunulmaktadır. Oyun içi 3B kupa modelleri, bulmaca '
+                  'tasarımları ve arayüz öğeleri uygulama kapsamında sağlanır.\n\n'
+                  'Uygulama "olduğu gibi" sunulmaktadır; yerel ilerleme ve '
+                  'tercih verileri cihazınızdaki uygulama verileri temizlendiğinde '
+                  'sıfırlanabilir.',
+              'Nanogram 3D is provided for personal, non-commercial entertainment. '
+                  'In-game 3D trophy models, puzzle designs, and UI elements are '
+                  'provided as part of the app.\n\n'
+                  'The app is provided "as is"; local progress and preference data may '
+                  'be reset when app data is cleared on your device.',
+            ),
           ),
         ],
       ),

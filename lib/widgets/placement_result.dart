@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/language.dart';
+
 const placementDuration = Duration(milliseconds: 340);
 const blastDuration = Duration(milliseconds: 950);
 const retryDelay = Duration(seconds: 1);
@@ -60,9 +62,9 @@ class PlacementResult extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      const Text(
-                        'PATLADI!',
-                        style: TextStyle(
+                      Text(
+                        context.tr('PATLADI!', 'EXPLODED!'),
+                        style: const TextStyle(
                           color: Color(0xFFFCA5A5),
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
@@ -80,8 +82,14 @@ class PlacementResult extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         reset
-                            ? 'Zor mod · Bu model sıfırlandı.'
-                            : 'Kolay mod · Blokların korundu.',
+                            ? context.tr(
+                                'Zor mod · Bu model sıfırlandı.',
+                                'Hard mode · This model was reset.',
+                              )
+                            : context.tr(
+                                'Kolay mod · Blokların korundu.',
+                                'Easy mode · Your blocks were kept.',
+                              ),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: Color(0xffb2d9ed)),
                       ),
@@ -97,7 +105,7 @@ class PlacementResult extends StatelessWidget {
                               backgroundColor: const Color(0xffbd392e),
                               foregroundColor: Colors.white,
                             ),
-                            child: const Text('Tekrar Dene'),
+                            child: Text(context.tr('Tekrar Dene', 'Try Again')),
                           ),
                         ],
                       ),

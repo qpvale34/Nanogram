@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/language.dart';
+
 String gameTime(int seconds) =>
     "${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}";
 
@@ -37,7 +39,9 @@ class RotationButton extends StatelessWidget {
     right: 6,
     child: IconButton.filledTonal(
       key: const ValueKey('rotation_toggle'),
-      tooltip: rotating ? 'Döndürmeyi durdur' : 'Döndürmeyi başlat',
+      tooltip: rotating
+          ? context.tr('Döndürmeyi durdur', 'Stop rotation')
+          : context.tr('Döndürmeyi başlat', 'Start rotation'),
       onPressed: onTap,
       icon: Icon(rotating ? Icons.pause : Icons.rotate_right),
     ),
@@ -61,7 +65,7 @@ class StageSelector extends StatelessWidget {
     children: [
       IconButton(
         key: const ValueKey('prev_puzzle'),
-        tooltip: 'Önceki model',
+        tooltip: context.tr('Önceki model', 'Previous model'),
         icon: const Icon(Icons.chevron_left),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -69,7 +73,7 @@ class StageSelector extends StatelessWidget {
       ),
       Expanded(
         child: Text(
-          'Stage $stage · $level/3\n$title',
+          'Stage $stage · $level/3\n${context.localized(title)}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -78,7 +82,7 @@ class StageSelector extends StatelessWidget {
       ),
       IconButton(
         key: const ValueKey('next_puzzle'),
-        tooltip: 'Sonraki model',
+        tooltip: context.tr('Sonraki model', 'Next model'),
         icon: const Icon(Icons.chevron_right),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -152,7 +156,10 @@ class StageResult extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                'Senin skorun: $score   •   En yüksek skor: $best',
+                context.tr(
+                  'Senin skorun: $score   •   En yüksek skor: $best',
+                  'Your score: $score   •   Best score: $best',
+                ),
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
@@ -161,8 +168,8 @@ class StageResult extends StatelessWidget {
             ),
           Text(
             demo
-                ? '${gameTime(seconds)}  ·  Hızlı çözüm'
-                : '${gameTime(seconds)}  ·  $correct doğru  ·  $errors hata',
+                ? '${gameTime(seconds)}  ·  ${context.tr('Hızlı çözüm', 'Quick solve')}'
+                : '${gameTime(seconds)}  ·  ${context.tr('$correct doğru', '$correct correct')}  ·  ${context.tr('$errors hata', '$errors errors')}',
             style: const TextStyle(fontSize: 12),
           ),
           Wrap(
@@ -183,9 +190,12 @@ class StageResult extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text(
-                  'Tekrar Oyna',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                child: Text(
+                  context.tr('Tekrar Oyna', 'Play Again'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               if (onNext != null)

@@ -53,6 +53,9 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('next_puzzle')));
       await tester.pumpAndSettle();
+      expect(find.text('Yeni bloklar eklendi'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('new_blocks_done')));
+      await tester.pumpAndSettle();
       expect(tester.widget<FreeView>(find.byType(FreeView)).rotating, isFalse);
       expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);
       final nextModel = tester.widget<FreeView>(find.byType(FreeView)).model;
@@ -68,6 +71,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('next_puzzle')));
       await tester.pumpAndSettle();
       final activeModel = tester.widget<FreeView>(find.byType(FreeView)).model;
+      expect(find.byKey(const ValueKey('new_blocks_popup')), findsNothing);
 
       final box = tester.renderObject<RenderBox>(find.byType(FreeView));
       final proj = FreeProjection(activeModel, box.size, 0.52, 0.36);

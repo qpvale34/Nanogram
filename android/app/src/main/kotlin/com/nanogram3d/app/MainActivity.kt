@@ -36,9 +36,7 @@ class MainActivity : FlutterActivity() {
 
     private var effectsVolume: Float = 1.0f
     private var ambienceVolume: Float = 0.5f
-    private var ambienceSpeed: Float = 1.0f
     private var appliedAmbienceVolume: Float = -1.0f
-    private var appliedAmbienceSpeed: Float = 1.0f
     private var resumed = false
     private var isPlayingDesired: Boolean = false
 
@@ -61,8 +59,7 @@ class MainActivity : FlutterActivity() {
                         val ambience = call.argument<Double>("ambience")?.toFloat() ?: ambienceVolume
                         val playing = call.argument<Boolean>("playing") ?: isPlayingDesired
                         val track = call.argument<String>("track") ?: (currentTrack ?: "game")
-                        val speed = call.argument<Double>("speed")?.toFloat() ?: ambienceSpeed
-                        configureAudio(effects, ambience, playing, track, speed)
+                        configureAudio(effects, ambience, playing, track)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -111,12 +108,10 @@ class MainActivity : FlutterActivity() {
         effects: Float,
         ambience: Float,
         playing: Boolean,
-        track: String,
-        speed: Float
+        track: String
     ) {
         effectsVolume = effects.coerceIn(0f, 1f)
         ambienceVolume = ambience.coerceIn(0f, 1f)
-        ambienceSpeed = speed.coerceIn(1.0f, 1.12f)
         isPlayingDesired = playing
         if (track != currentTrack) {
             releaseAmbiencePlayer()
@@ -144,24 +139,6 @@ class MainActivity : FlutterActivity() {
         }
         ambienceTrack = null
         appliedAmbienceVolume = -1.0f
-        appliedAmbienceSpeed = 1.0f
-    }
-
-    private fun applyAmbienceSpeed(track: AudioTrack) {
-        // Coalesce tiny one-second updates. Always apply a reset or the final cap.
-        if (appliedAmbienceSpeed == ambienceSpeed) return
-        if (ambienceSpeed > 1f && ambienceSpeed < 1.12f &&
-            kotlin.math.abs(appliedAmbienceSpeed - ambienceSpeed) < 0.0049f) return
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val params = track.playbackParams
-                track.playbackParams = params.setSpeed(ambienceSpeed).setPitch(1.0f)
-            } else {
-                track.setPlaybackRate((ambienceSampleRate * ambienceSpeed).toInt())
-            }
-            appliedAmbienceSpeed = ambienceSpeed
-        } catch (_: Exception) {
-        }
     }
 
     private fun applyAmbienceVolume(track: AudioTrack) {
@@ -373,10 +350,8 @@ class MainActivity : FlutterActivity() {
                 ambienceSampleRate = decoded.sampleRate
                 ambienceTrack = audioTrack
                 appliedAmbienceVolume = -1.0f
-                appliedAmbienceSpeed = 1.0f
                 applyAmbienceVolume(audioTrack)
                 if (resumed && isPlayingDesired && ambienceVolume > 0f) {
-                    applyAmbienceSpeed(audioTrack)
                     audioTrack.play()
                 }
             }
@@ -389,7 +364,6 @@ class MainActivity : FlutterActivity() {
             val existing = ambienceTrack
             if (existing != null) {
                 applyAmbienceVolume(existing)
-                applyAmbienceSpeed(existing)
                 if (existing.playState != AudioTrack.PLAYSTATE_PLAYING) {
                     existing.play()
                 }

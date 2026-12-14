@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/language.dart';
 import '../services/game_feedback.dart';
 
 class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -33,10 +34,10 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     ),
     actions: [
       ?trophyAction,
-      Text('$solved/$total kupa'),
+      Text('$solved/$total ${context.tr('kupa', 'trophies')}'),
       IconButton(
         key: const ValueKey('home_menu_button'),
-        tooltip: 'Ana menü',
+        tooltip: context.tr('Ana menü', 'Main menu'),
         icon: const Icon(Icons.home_rounded),
         onPressed: () {
           GameFeedback.button(context);

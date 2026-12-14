@@ -17,12 +17,13 @@ import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
-import '../models/game_score.dart';
-import 'hex_cup.dart';
+import '../widgets/gold_cup.dart';
+import '../widgets/new_blocks.dart';
 import 'blueprints.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
 import 'free_store.dart';
+import '../l10n/language.dart';
 import 'free_view.dart';
 
 const _ice = Color(0xff68e7ff);
@@ -32,7 +33,7 @@ class FreeScreen extends StatefulWidget {
   const FreeScreen({
     super.key,
     required this.player,
-    this.onTempo,
+    this.onStageChanged,
     this.fresh = false,
     this.hard = false,
     this.premium = false,
@@ -40,7 +41,7 @@ class FreeScreen extends StatefulWidget {
   });
   final bool fresh, premium, hard;
   final Future<bool> Function()? onRequestPremium;
-  final void Function(int, double)? onTempo;
+  final ValueChanged<int>? onStageChanged;
   final String player;
   @override
   State<FreeScreen> createState() => _FreeScreenState();
@@ -67,7 +68,14 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     }
     if (!_eligible(b)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Önceki aşamadaki modelleri tamamla.')),
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Önceki aşamadaki modelleri tamamla.',
+              'Complete the models in the previous stage first.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -99,13 +107,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _clock = null;
     if (_current == null || _paused || _modal || _busy) return;
     _elapsed.value = run.seconds;
-    widget.onTempo?.call(_stage, complete ? 1 : musicTempo(run.seconds));
+    widget.onStageChanged?.call(_stage);
     if (complete || _showCup) return;
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       _elapsed.value = ++run.seconds;
-      if (run.seconds <= 120) {
-        widget.onTempo?.call(_stage, musicTempo(run.seconds));
-      }
       if (run.seconds % 15 == 0) _track(_save());
     });
   }
@@ -247,6 +252,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   void _open(Blueprint next) {
     if (!_unlocked(next)) return;
+    final resuming = _current == null;
+    final changed = _current != next;
     _stopClock();
     _showCup = false;
 
@@ -262,6 +269,19 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     });
     _camera.currentState?.orient();
     _track(_store.select(next));
+    if (changed) {
+      announceBlocks(
+        context,
+        player: widget.player,
+        hex: true,
+        tools: _tools,
+        initial: blueprints.first.cells.values.map((piece) => piece.tool),
+        restored: resuming || run.won || placed.isNotEmpty || run.seconds > 0,
+        visible: () => _current == next && !_paused && !_busy && !_showCup,
+        pause: _pauseMenu,
+        resume: _resumeMenu,
+      );
+    }
     _startClock();
   }
 
@@ -286,8 +306,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   String get _missDetail {
     final expected = model.cells[_explodingCell]!.tool;
-    String label(Tool t) => '${t.$1.label} · ${t.$2.label}';
-    return 'Seçilen: ${label(_selected!)}\nBeklenen: ${label(expected)}';
+    String label(Tool t) =>
+        '${context.localized(t.$1.label)} · ${context.localized(t.$2.label)}';
+    return context.tr(
+      'Seçilen: ${label(_selected!)}\nBeklenen: ${label(expected)}',
+      'Selected: ${label(_selected!)}\nExpected: ${label(expected)}',
+    );
   }
 
   void _retry() {
@@ -301,11 +325,21 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _tap(Cell cell) {
     if (complete || _busy) return;
     if (_selected == null) {
-      setState(() => _message = 'Önce tepsiden bir blok seç.');
+      setState(
+        () => _message = context.tr(
+          'Önce tepsiden bir blok seç.',
+          'Select a block from the tray first.',
+        ),
+      );
       return;
     }
     if (placed.contains(cell)) {
-      setState(() => _message = 'Bu yuva dolu. Modeli çevirebilirsin.');
+      setState(
+        () => _message = context.tr(
+          'Bu yuva dolu. Modeli çevirebilirsin.',
+          'This slot is full. You can rotate the model.',
+        ),
+      );
       return;
     }
     final wrong = model.cells[cell]!.tool != _selected;
@@ -379,23 +413,29 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   Future<void> _erase(Blueprint? target, {bool restart = false}) async {
     final all = target == null;
     final label = restart
-        ? 'Sıfırdan başla'
+        ? context.tr('Sıfırdan başla', 'Start over')
         : all
-        ? 'Tüm kayıtları sil'
-        : 'Kaydı sil';
+        ? context.tr('Tüm kayıtları sil', 'Delete all saves')
+        : context.tr('Kaydı sil', 'Delete save');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(label),
         content: Text(
           all
-              ? '${widget.player} için tüm Hekzagram 3D kayıtları, rekorları ve kupa silinecek.'
-              : '${target.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+              ? context.tr(
+                  '${widget.player} için tüm Hekzagram 3D kayıtları, rekorları ve kupa silinecek.',
+                  'All Hekzagram 3D saves, records, and the trophy for ${widget.player} will be deleted.',
+                )
+              : context.tr(
+                  '${context.localized(target.title)} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+                  '${context.localized(target.title)} progress will be deleted. Records and rewards will be kept.',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Vazgeç'),
+            child: Text(context.tr('Vazgeç', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -413,8 +453,13 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Kayıt silinemedi.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr('Kayıt silinemedi.', 'Could not delete save.'),
+            ),
+          ),
+        );
       }
       return;
     }
@@ -455,12 +500,18 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 6),
               Text(
-                '${_runs.values.where((r) => r.won).length}/${blueprints.length} yapı  ·  ${_runs.values.fold<int>(0, (n, r) => n + (r.best ?? 0))} puan',
+                context.tr(
+                  '${_runs.values.where((r) => r.won).length}/${blueprints.length} yapı  ·  ${_runs.values.fold<int>(0, (n, r) => n + (r.best ?? 0))} puan',
+                  '${_runs.values.where((r) => r.won).length}/${blueprints.length} structures  ·  ${_runs.values.fold<int>(0, (n, r) => n + (r.best ?? 0))} pts',
+                ),
                 style: const TextStyle(color: _ice),
               ),
-              const Text(
-                'Doğru +100   ·   Hata −50   ·   Saniye −2',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+              Text(
+                context.tr(
+                  'Doğru +100   ·   Hata −50   ·   Saniye −2',
+                  'Correct +100   ·   Error −50   ·   Second −2',
+                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
               for (int i = 0; i < blueprints.length; i += 3) ...[
                 Padding(
@@ -497,7 +548,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                             ),
                     ),
                     title: Text(
-                      b.title,
+                      context.localized(b.title),
                       style: TextStyle(
                         color: b == model ? _ice : null,
                         fontWeight: FontWeight.w700,
@@ -505,10 +556,16 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     ),
                     subtitle: Text(
                       !_eligible(b)
-                          ? 'Önceki aşamayı tamamla'
+                          ? context.tr(
+                              'Önceki aşamayı tamamla',
+                              'Complete the previous stage',
+                            )
                           : _paid(b)
-                          ? 'Premium ile aç'
-                          : '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
+                          ? context.tr('Premium ile aç', 'Unlock with Premium')
+                          : context.tr(
+                              '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
+                              '${_runs[b.id]!.placed.length}/${b.cells.length} blocks${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} pts"}',
+                            ),
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -529,7 +586,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                           ),
                         if (_runs[b.id]!.placed.isNotEmpty)
                           IconButton(
-                            tooltip: 'Kaydı sil',
+                            tooltip: context.tr('Kaydı sil', 'Delete save'),
                             onPressed: () {
                               after = () => _erase(b);
                               Navigator.pop(ctx);
@@ -556,7 +613,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                       }
                     : null,
                 icon: const Icon(Icons.delete_sweep_outlined),
-                label: const Text('Tüm Hekzagram 3D kayıtlarını sil'),
+                label: Text(
+                  context.tr(
+                    'Tüm Hekzagram 3D kayıtlarını sil',
+                    'Delete all Hekzagram 3D saves',
+                  ),
+                ),
               ),
             ],
           ),
@@ -572,10 +634,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         next != null && blueprints.indexOf(next) ~/ 3 > _index ~/ 3;
     return StageResult(
       title: _wonAll
-          ? 'Hekzagram 3D · Altın Kupa'
+          ? context.tr('Hekzagram 3D · Altın Kupa', 'Hekzagram 3D · Gold Cup')
           : newStage
-          ? 'Stage $_stage tamamlandı!'
-          : 'Yapı tamamlandı!',
+          ? context.tr('Stage $_stage tamamlandı!', 'Stage $_stage complete!')
+          : context.tr('Yapı tamamlandı!', 'Structure complete!'),
       score: run.best == null && !run.demo ? null : run.score,
       demo: run.demo,
       best: run.best ?? 0,
@@ -594,12 +656,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ? _pauseFor(_library)
           : _pauseFor(() => _chooseModel(next)),
       nextLabel: next == null
-          ? 'Aşamalar'
+          ? context.tr('Aşamalar', 'Stages')
           : _paid(next)
-          ? 'Premium ile aç'
+          ? context.tr('Premium ile aç', 'Unlock with Premium')
           : newStage
-          ? 'Sonraki Stage'
-          : 'Sonraki Model',
+          ? context.tr('Sonraki Stage', 'Next Stage')
+          : context.tr('Sonraki Model', 'Next Model'),
     );
   }
 
@@ -612,7 +674,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       return HoldModelPreview(
         key: const ValueKey('trophy_preview_hold'),
         thumbnail: Semantics(
-          label: 'Örnek modeli görmek için basılı tut',
+          label: context.tr(
+            'Örnek modeli görmek için basılı tut',
+            'Hold to view the sample model',
+          ),
           image: true,
           child: SizedBox(
             width: 48,
@@ -668,7 +733,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     trophyAction: _current != null && _wonAll
         ? IconButton(
             key: const ValueKey('hex_cup'),
-            tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
+            tooltip: _showCup
+                ? context.tr('Yapıyı göster', 'Show structure')
+                : context.tr('Altın kupam', 'My golden trophy'),
             onPressed: _toggleCup,
             icon: Icon(
               _showCup ? Icons.view_in_ar : Icons.emoji_events,
@@ -690,7 +757,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     setState(() => _loadFailed = false);
                     _load();
                   },
-                  child: const Text('Kayıtları yeniden yükle'),
+                  child: Text(
+                    context.tr('Kayıtları yeniden yükle', 'Reload saves'),
+                  ),
                 )
               : const CircularProgressIndicator(),
         ),
@@ -731,24 +800,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                               fit: StackFit.expand,
                               children: [
                                 if (_showCup)
-                                  FutureBuilder<FreeMesh>(
-                                    future: FreeMesh.load(hexCup),
-                                    builder: (context, snap) => snap.hasData
-                                        ? Glb3DViewer.fromMesh(
-                                            mesh: snap.requireData.full,
-                                            initialZoom: 1.30,
-                                            autoRotate: !GameSettingsScope.of(
-                                              context,
-                                            ).reducedMotion,
-                                          )
-                                        : const Center(
-                                            child: Icon(
-                                              Icons.emoji_events,
-                                              color: Colors.amber,
-                                              size: 86,
-                                            ),
-                                          ),
-                                  )
+                                  const GoldCup()
                                 else
                                   FreeView(
                                     key: _camera,
@@ -771,7 +823,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                     bottom: 8,
                                     left: 8,
                                     child: IconButton.filledTonal(
-                                      tooltip: 'Yeniden kaydet',
+                                      tooltip: context.tr(
+                                        'Yeniden kaydet',
+                                        'Save again',
+                                      ),
                                       icon: const Icon(
                                         Icons.sync_problem,
                                         color: Colors.orange,
@@ -847,7 +902,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                           puzzleId: 'robot',
                                           ore: ore,
                                           label:
-                                              '${ore.label} · ${shape.label}',
+                                              '${context.localized(ore.label)} · ${context.localized(shape.label)}',
                                           count: count,
                                           selected: tool == _selected,
                                           icon: GlbMeshIcon(

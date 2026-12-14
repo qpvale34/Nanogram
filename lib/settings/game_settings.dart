@@ -18,6 +18,7 @@ enum PlacementStyle { drop, grow, spiral }
 @immutable
 class GameSettings {
   const GameSettings({
+    this.english = false,
     this.effectsVolume = 0.8,
     this.menuMusicVolume = 0.45,
     this.musicVolume = 0.5,
@@ -28,6 +29,7 @@ class GameSettings {
     this.accent = GameAccent.gold,
   });
 
+  final bool english;
   final double effectsVolume;
   final double menuMusicVolume;
   final double musicVolume;
@@ -38,6 +40,7 @@ class GameSettings {
   final GameAccent accent;
 
   GameSettings copyWith({
+    bool? english,
     double? effectsVolume,
     double? menuMusicVolume,
     double? musicVolume,
@@ -48,6 +51,7 @@ class GameSettings {
     GameAccent? accent,
   }) {
     return GameSettings(
+      english: english ?? this.english,
       effectsVolume: effectsVolume ?? this.effectsVolume,
       menuMusicVolume: menuMusicVolume ?? this.menuMusicVolume,
       musicVolume: musicVolume ?? this.musicVolume,
@@ -63,6 +67,7 @@ class GameSettings {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is GameSettings &&
+        other.english == english &&
         other.effectsVolume == effectsVolume &&
         other.menuMusicVolume == menuMusicVolume &&
         other.musicVolume == musicVolume &&
@@ -75,6 +80,7 @@ class GameSettings {
 
   @override
   int get hashCode => Object.hash(
+    english,
     effectsVolume,
     menuMusicVolume,
     musicVolume,
@@ -113,6 +119,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       );
 
       value = value.copyWith(
+        english: prefs.getString('settings_language') == 'en',
         effectsVolume: effects?.clamp(0.0, 1.0),
         menuMusicVolume: menuMusic?.clamp(0.0, 1.0),
         musicVolume: music?.clamp(0.0, 1.0),
@@ -132,6 +139,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('settings_language', value.english ? 'en' : 'tr');
       await prefs.setDouble(_kEffectsVolumeKey, value.effectsVolume);
       await prefs.setDouble(_kMenuMusicVolumeKey, value.menuMusicVolume);
       await prefs.setDouble(_kMusicVolumeKey, value.musicVolume);
@@ -143,6 +151,12 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
     } catch (_) {
       // Ignore storage errors in restricted/test environments.
     }
+  }
+
+  void setEnglish(bool enabled) {
+    if (enabled == value.english) return;
+    value = value.copyWith(english: enabled);
+    _save();
   }
 
   void setEffectsVolume(double volume) {

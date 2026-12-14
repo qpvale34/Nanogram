@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../free/blueprints.dart';
+import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_feedback.dart';
 import '../viewer/glb_3d_viewer.dart';
@@ -38,6 +39,35 @@ const List<String> _kTurkishAlphabet = <String>[
   'Z',
 ];
 
+const List<String> _kEnglishAlphabet = <String>[
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'F',
+  'G',
+  'H',
+  'I',
+  'J',
+  'K',
+  'L',
+  'M',
+  'N',
+  'O',
+  'P',
+  'Q',
+  'R',
+  'S',
+  'T',
+  'U',
+  'V',
+  'W',
+  'X',
+  'Y',
+  'Z',
+];
+
 String _toTurkishUpper(String input) {
   final buffer = StringBuffer();
   for (final rune in input.runes) {
@@ -53,23 +83,29 @@ String _toTurkishUpper(String input) {
   return buffer.toString();
 }
 
-String _normalizeInitialName(String previous) {
-  final upper = _toTurkishUpper(previous.trim());
+String _normalizeInitialName(String previous, {bool isEnglish = false}) {
+  final upper = isEnglish
+      ? previous.trim().toUpperCase()
+      : _toTurkishUpper(previous.trim());
+  // Changing the keyboard must not change a returning player's save key.
+  final alphabet = {..._kEnglishAlphabet, ..._kTurkishAlphabet};
   final filtered = upper.runes
       .map(String.fromCharCode)
-      .where(_kTurkishAlphabet.contains)
+      .where(alphabet.contains)
       .take(5)
       .join();
   return filtered;
 }
 
 Future<String?> askPlayerName(BuildContext context, {String previous = ''}) {
+  final isEnglish = context.isEnglish;
   return showDialog<String>(
     context: context,
     barrierDismissible: true,
     barrierColor: const Color(0xCC020C14),
-    builder: (dialogContext) =>
-        _PlayerNameDialog(initialName: _normalizeInitialName(previous)),
+    builder: (dialogContext) => _PlayerNameDialog(
+      initialName: _normalizeInitialName(previous, isEnglish: isEnglish),
+    ),
   );
 }
 
@@ -147,10 +183,10 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'OYUNCU ADI',
-                        style: TextStyle(
+                        context.tr('OYUNCU ADI', 'PLAYER NAME'),
+                        style: const TextStyle(
                           color: Color(0xFFE4FCFF),
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
@@ -166,14 +202,17 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                       },
                       icon: const Icon(Icons.close, color: Color(0xFF8ECAD8)),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Kapat',
+                      tooltip: context.tr('Kapat', 'Close'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  '3–5 harfli adını küplerle yaz',
-                  style: TextStyle(
+                Text(
+                  context.tr(
+                    '3–5 harfli adını küplerle yaz',
+                    'Spell your 3–5 letter name with cubes',
+                  ),
+                  style: const TextStyle(
                     color: Color(0xFF9EDAE6),
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -201,21 +240,28 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                   alignment: WrapAlignment.center,
                   spacing: 6,
                   runSpacing: 6,
-                  children: _kTurkishAlphabet.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final letter = entry.value;
-                    return InkWell(
-                      key: ValueKey<String>('letter_$letter'),
-                      onTap: () => _onLetterTap(letter),
-                      borderRadius: BorderRadius.circular(10),
-                      child: _OreLetterCube(
-                        letter: letter,
-                        puzzleId: _puzzleIdForIndex(index),
-                        size: 42,
-                        filled: true,
-                      ),
-                    );
-                  }).toList(),
+                  children:
+                      (context.isEnglish
+                              ? _kEnglishAlphabet
+                              : _kTurkishAlphabet)
+                          .asMap()
+                          .entries
+                          .map((entry) {
+                            final index = entry.key;
+                            final letter = entry.value;
+                            return InkWell(
+                              key: ValueKey<String>('letter_$letter'),
+                              onTap: () => _onLetterTap(letter),
+                              borderRadius: BorderRadius.circular(10),
+                              child: _OreLetterCube(
+                                letter: letter,
+                                puzzleId: _puzzleIdForIndex(index),
+                                size: 42,
+                                filled: true,
+                              ),
+                            );
+                          })
+                          .toList(),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -232,9 +278,9 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                           ),
                         ),
                         icon: const Icon(Icons.backspace_outlined, size: 18),
-                        label: const Text(
-                          'SİL',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                        label: Text(
+                          context.tr('SİL', 'DEL'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -255,9 +301,9 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                           ),
                         ),
                         icon: const Icon(Icons.check_rounded, size: 18),
-                        label: const Text(
-                          'ONAYLA',
-                          style: TextStyle(fontWeight: FontWeight.w900),
+                        label: Text(
+                          context.tr('ONAYLA', 'CONFIRM'),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
                       ),
                     ),
@@ -433,7 +479,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
-  Widget _buildBoardList(List<_LeaderboardEntry> entries, Color cyan) {
+  Widget _buildBoardList(
+    BuildContext context,
+    List<_LeaderboardEntry> entries,
+    Color cyan,
+  ) {
     if (entries.isEmpty) {
       return Center(
         child: Padding(
@@ -447,20 +497,23 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 color: cyan.withValues(alpha: 0.6),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Henüz kayıtlı skor yok',
+              Text(
+                context.tr('Henüz kayıtlı skor yok', 'No saved scores yet'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFFE4FCFF),
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Bulmacaları tamamlayarak en yüksek 10 skora adını yazdır.',
+              Text(
+                context.tr(
+                  'Bulmacaları tamamlayarak en yüksek 10 skora adını yazdır.',
+                  'Complete puzzles to get your name on the top 10 scores.',
+                ),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF9EDAE6), fontSize: 13),
+                style: const TextStyle(color: Color(0xFF9EDAE6), fontSize: 13),
               ),
             ],
           ),
@@ -533,7 +586,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      entry.puzzleTitle,
+                      context.localized(entry.puzzleTitle),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -592,13 +645,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           Icons.arrow_back_ios_new_rounded,
                           color: Color(0xFFE4FCFF),
                         ),
-                        tooltip: 'Geri',
+                        tooltip: context.tr('Geri', 'Back'),
                       ),
                       const SizedBox(width: 4),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'LİDERLİK TABLOSU',
-                          style: TextStyle(
+                          context.tr('LİDERLİK TABLOSU', 'LEADERBOARD'),
+                          style: const TextStyle(
                             color: Color(0xFFE4FCFF),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
@@ -650,8 +703,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                               );
                           return TabBarView(
                             children: [
-                              _buildBoardList(data.nanogram, cyan),
-                              _buildBoardList(data.hekzagram, cyan),
+                              _buildBoardList(context, data.nanogram, cyan),
+                              _buildBoardList(context, data.hekzagram, cyan),
                             ],
                           );
                         },

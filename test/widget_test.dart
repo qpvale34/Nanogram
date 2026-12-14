@@ -257,10 +257,30 @@ void main() {
           await tester.tap(find.text('Sonraki Model'));
         }
         await tester.pumpAndSettle();
+        final popup = find.byKey(const ValueKey('new_blocks_popup'));
+        if (i == 8) {
+          expect(popup, findsOneWidget);
+          expect(
+            find.descendant(of: popup, matching: find.text('Ametist')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('new_blocks_done')));
+          await tester.pumpAndSettle();
+        } else {
+          expect(popup, findsNothing);
+        }
       }
     }
-    expect(find.text('Tüm Stage’ler Tamamlandı!'), findsOneWidget);
+    expect(find.text('Nanogram 3D · Altın Kupa'), findsOneWidget);
     expect(find.byType(GoldCup), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoldCup, skipOffstage: false), findsNothing);
+    expect(find.byType(Glb3DViewer), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mode_continue')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tekrar Oyna'));
     await tester.pump();
     expect(find.byType(ConfettiOverlay), findsNothing);

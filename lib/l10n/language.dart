@@ -1,0 +1,71 @@
+import 'package:flutter/widgets.dart';
+
+import '../settings/game_settings.dart';
+
+extension GameLanguage on BuildContext {
+  bool get isEnglish => GameSettingsScope.of(this).english;
+  String tr(String turkish, String english) => isEnglish ? english : turkish;
+  String localized(String name) => isEnglish ? _names[name] ?? name : name;
+}
+
+// Display names only. Saved IDs and player names stay language-independent.
+const _names = {
+  'Yakut': 'Ruby',
+  'Altın': 'Gold',
+  'Zümrüt': 'Emerald',
+  'Safir': 'Sapphire',
+  'Obsidyen': 'Obsidian',
+  'Obsid.': 'Obsid.',
+  'Ametist': 'Amethyst',
+  'Kehribar': 'Amber',
+  'Kehrib.': 'Amber',
+  'Turkuaz': 'Turquoise',
+  'İnci': 'Pearl',
+  'Pembe Kuvars': 'Rose quartz',
+  'Kuvars': 'Quartz',
+  'Bakır': 'Copper',
+  'Yeşim': 'Jade',
+  'Gümüş': 'Silver',
+  'Lal': 'Garnet',
+  'Küp': 'Cube',
+  'Üçgen': 'Wedge',
+  'Silindir': 'Cylinder',
+  'Halka': 'Ring',
+  'Yıldız': 'Star',
+  'Tuğla': 'Brick',
+  'Piramit': 'Pyramid',
+  'Altıgen': 'Hexagon',
+  'Kristal': 'Crystal',
+  'Kubbe': 'Dome',
+  'Sütun': 'Column',
+  'Yakut Kalp': 'Ruby Heart',
+  'Zümrüt Elmas': 'Emerald Diamond',
+  'Altın Taç': 'Golden Crown',
+  'Yelkenli': 'Sailboat',
+  'Zümrüt Ağaç': 'Emerald Tree',
+  'Kristal Ev': 'Crystal House',
+  'Deniz Feneri': 'Lighthouse',
+  'Cam Roket': 'Glass Rocket',
+  'Kristal Kelebek': 'Crystal Butterfly',
+  'Anka Kuşu': 'Phoenix',
+  'Kristal Kale': 'Crystal Castle',
+  'Piksel Robot': 'Pixel Robot',
+  'Ejderha': 'Dragon',
+  'Lokomotif': 'Locomotive',
+  'Baykuş': 'Owl',
+  'Beşik Çatılı Ev': 'Gabled Cottage',
+  'Taş Kale': 'Stone Castle',
+  'Kıyı Feneri': 'Coastal Lighthouse',
+  'Yeşim Pagoda': 'Jade Pagoda',
+  'Çayır Yel Değirmeni': 'Meadow Windmill',
+  'Viking Gemisi': 'Viking Ship',
+  'Fırlatma Rampalı Roket': 'Rocket on a Launchpad',
+  'Süslü Saat Kulesi': 'Ornate Clock Tower',
+  'Katlı Saray': 'Tiered Palace',
+  'Korsan Sandığı': 'Pirate Chest',
+  'Yeşim Serası': 'Jade Greenhouse',
+  'Dalgıç Miğferi': 'Diving Helmet',
+  'Çift Bacalı Vapur': 'Twin-Funnel Steamer',
+  'Gece Baykuşu': 'Night Owl',
+  'Gök Kubbe Sarayı': 'Sky Dome Palace',
+};

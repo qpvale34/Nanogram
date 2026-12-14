@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_shell.dart';
 import 'settings/game_settings.dart';
@@ -33,6 +34,9 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     child: ValueListenableBuilder<GameSettings>(
       valueListenable: _controller,
       builder: (context, settings, _) => MaterialApp(
+        locale: Locale(settings.english ? 'en' : 'tr'),
+        supportedLocales: const [Locale('tr'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) {
           final media = MediaQuery.of(context);
           return MediaQuery(

@@ -1,3 +1,6 @@
+import '../l10n/language.dart';
+import '../free/free_model.dart';
+import '../widgets/new_blocks.dart';
 import '../viewer/glb_3d_viewer.dart' show TrophyThumbnail;
 import '../widgets/stage_controls.dart';
 import '../models/game_score.dart';
@@ -29,7 +32,9 @@ class PuzzleScreen extends StatefulWidget {
     this.onPuzzleSolved,
     this.playerName = 'OYU',
     this.active = true,
-    this.onTempo,
+    this.onStageChanged,
+    this.showCup = false,
+    this.onHideCup,
     this.checkpoint,
     this.onCheckpoint,
     this.savedRuns = const {},
@@ -41,7 +46,9 @@ class PuzzleScreen extends StatefulWidget {
 
   final String playerName;
   final bool active;
-  final void Function(int stage, double speed)? onTempo;
+  final ValueChanged<int>? onStageChanged;
+  final bool showCup;
+  final VoidCallback? onHideCup;
   final NonogramPuzzle? puzzle;
   final int? initialPuzzleIndex;
   final List<NonogramPuzzle>? puzzles;
@@ -84,23 +91,22 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _best = 0,
       _hints = 0;
   bool _demo = false;
-  void _tempo() =>
-      widget.onTempo?.call(_activePuzzle.stage, musicTempo(_seconds));
+
   bool _isLocked(NonogramPuzzle puzzle) => puzzle.stage > 1 && !widget.premium;
 
   void _runClock() {
     _clock?.cancel();
     if (_menuOpen ||
+        widget.showCup ||
         !widget.active ||
         _exploded ||
         _puzzleCompleted ||
         _isLocked(_activePuzzle)) {
       return;
     }
-    _tempo();
+    widget.onStageChanged?.call(_activePuzzle.stage);
     _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
       _elapsed.value = ++_seconds;
-      if (_seconds <= 120) _tempo();
     });
   }
 
@@ -186,6 +192,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           });
 
     _initPuzzleState(restoreCheckpoint: true);
+    _notifyNewBlocks();
     if (_isLocked(_activePuzzle)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_requestUnlockForActivePuzzle());
@@ -214,6 +221,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void didUpdateWidget(covariant PuzzleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.showCup != widget.showCup) _runClock();
     if (oldWidget.active != widget.active) {
       if (!widget.active) _saveCheckpoint();
       _runClock();
@@ -323,7 +331,31 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     return counts;
   }
 
+  void _notifyNewBlocks() {
+    final puzzle = _activePuzzle;
+    if (widget.puzzle != null || puzzle.stage < 4 || _isLocked(puzzle)) return;
+    announceBlocks(
+      context,
+      player: widget.playerName,
+      hex: false,
+      initial: nanogramOres.take(5).map((o) => (o, BlockShape.cube)),
+      tools: nanogramOres.map((o) => (o, BlockShape.cube)),
+      restored:
+          _correct > 0 ||
+          _seconds > 0 ||
+          (widget.solvedIds?.contains(puzzle.id) ?? false),
+      visible: () =>
+          widget.active &&
+          _activePuzzle == puzzle &&
+          !widget.showCup &&
+          !_puzzleCompleted,
+      pause: _pauseMenu,
+      resume: _resumeMenu,
+    );
+  }
+
   Future<void> _selectPuzzle(int index) async {
+    widget.onHideCup?.call();
     if (index == _puzzleIndex) return;
     final target = widget._puzzles[index];
     if (_isLocked(target)) {
@@ -341,6 +373,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _initPuzzleState(restoreCheckpoint: true);
     });
     _saveCheckpoint();
+    _notifyNewBlocks();
   }
 
   void _onCellTap(int row, int col) {
@@ -437,18 +470,23 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _pauseMenu();
     final puzzle = widget._puzzles[index];
     final active = index == _puzzleIndex;
-    final label = active ? 'Sıfırdan başla' : 'Kaydı sil';
+    final label = active
+        ? context.tr('Sıfırdan başla', 'Start over')
+        : context.tr('Kaydı sil', 'Delete save');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(label),
         content: Text(
-          '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+          context.tr(
+            '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+            'Delete progress for ${context.localized(puzzle.title)}? Your high scores and awards will be kept.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Vazgeç'),
+            child: Text(context.tr('Vazgeç', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -460,6 +498,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (!mounted) return;
     if (confirmed == true) {
       if (active) {
+        widget.onHideCup?.call();
         setState(_initPuzzleState);
         _saveCheckpoint();
       } else {
@@ -484,7 +523,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           child: Column(
             children: [
               Text(
-                'Aşamalar ve kayıtlar',
+                context.tr('Aşamalar ve kayıtlar', 'Stages and saves'),
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
@@ -497,10 +536,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     final locked = _isLocked(p);
                     final won = widget.solvedIds?.contains(p.id) ?? false;
                     final progress = saved != null
-                        ? '${saved.correct}/${p.totalTargetCells} blok · ${gameTime(saved.seconds)}'
+                        ? '${saved.correct}/${p.totalTargetCells} ${context.tr("blok", "blocks")} · ${gameTime(saved.seconds)}'
                         : won
-                        ? 'Tamamlandı'
-                        : 'Başlanmadı';
+                        ? context.tr('Tamamlandı', 'Completed')
+                        : context.tr('Başlanmadı', 'Not started');
                     return ListTile(
                       key: ValueKey('nano_model_${p.id}'),
                       selected: i == _puzzleIndex,
@@ -510,13 +549,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             ? const Icon(Icons.lock_outline)
                             : TrophyThumbnail(assetPath: p.glbAssetPath),
                       ),
-                      title: Text(p.title),
+                      title: Text(context.localized(p.title)),
                       subtitle: Text(
-                        'Stage ${p.stage} · ${p.level}/3 · ${locked ? "Premium ile aç" : progress}',
+                        'Stage ${p.stage} · ${p.level}/3 · ${locked ? context.tr('Premium ile aç', 'Unlock with Premium') : progress}',
                       ),
                       trailing: saved != null && !locked
                           ? IconButton(
-                              tooltip: 'Kaydı sil',
+                              tooltip: context.tr('Kaydı sil', 'Delete save'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () =>
                                   Navigator.pop(ctx, (index: i, delete: true)),
@@ -545,7 +584,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _quickSolve() {
     _resumeMenu();
-    if (_exploded || _puzzleCompleted || _pendingCell != null) return;
+    if (widget.showCup ||
+        _exploded ||
+        _puzzleCompleted ||
+        _pendingCell != null) {
+      return;
+    }
     _demo = true;
     _placed = [for (final slice in _activePuzzle.layers) List.of(slice.single)];
     _onPuzzleCompleted();
@@ -553,12 +597,17 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   String _explosionDetailText() {
     final VoxelExplosionState? exp = _explosion;
-    if (exp == null) {
-      return 'Yanlış cevher yerleştirildi ve TNT patladı!';
-    }
-    final String actualLabel = exp.attemptedOre?.label ?? 'İşaret';
-    final String expectedLabel = exp.expectedOre?.label ?? 'Boş';
-    return 'Seçilen: $actualLabel · Beklenen: $expectedLabel';
+    if (exp == null) return context.tr('Yanlış cevher!', 'Wrong ore!');
+    final actual = exp.attemptedOre == null
+        ? context.tr('İşaret', 'Mark')
+        : context.localized(exp.attemptedOre!.label);
+    final expected = exp.expectedOre == null
+        ? context.tr('Boş', 'Empty')
+        : context.localized(exp.expectedOre!.label);
+    return context.tr(
+      'Seçilen: $actual · Beklenen: $expected',
+      'Selected: $actual · Expected: $expected',
+    );
   }
 
   void _onPuzzleCompleted() {
@@ -582,7 +631,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   String get _completionTitle {
-    if (widget.puzzle != null) return '${_activePuzzle.title} Tamamlandı!';
+    final title = context.tr(
+      '${_activePuzzle.title} Tamamlandı!',
+      '${context.localized(_activePuzzle.title)} complete!',
+    );
+    if (widget.puzzle != null) return title;
     final stage = _activePuzzle.stage;
     final complete = widget._puzzles
         .where((p) => p.stage == stage)
@@ -591,10 +644,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               p.id == _activePuzzle.id ||
               (widget.solvedIds?.contains(p.id) ?? false),
         );
-    if (_nextModelIndex == null) return 'Tüm Stage’ler Tamamlandı!';
+    if (_nextModelIndex == null) {
+      return context.tr('Nanogram 3D · Altın Kupa', 'Nanogram 3D · Gold Cup');
+    }
     return complete
-        ? 'Stage $stage Tamamlandı!'
-        : '${_activePuzzle.title} Tamamlandı!';
+        ? context.tr('Stage $stage Tamamlandı!', 'Stage $stage complete!')
+        : title;
   }
 
   int? get _nextModelIndex {
@@ -612,7 +667,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   Widget build(BuildContext context) {
     if (_isLocked(_activePuzzle)) {
-      return const Center(child: Text('Premium gerekli'));
+      return Center(
+        child: Text(context.tr('Premium gerekli', 'Premium required')),
+      );
     }
     final nextModel = _nextModelIndex;
     final List<NonogramPuzzle> puzzles = widget._puzzles;
@@ -637,39 +694,27 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     borderRadius: BorderRadius.circular(16),
                     child: Stack(
                       children: <Widget>[
-                        RepaintBoundary(
-                          child: AnimatedBuilder(
-                            animation: _placementController,
-                            builder: (context, child) => VoxelCanvas3D(
-                              key: _canvasKey,
-                              puzzle: _activePuzzle,
-                              placed: _placed,
-                              pendingCell: _pendingCell,
-                              pendingOre: _pendingOre,
-                              placementProgress: _placementController.value,
-                              completed: _puzzleCompleted,
-                              explosion: _explosion,
-                              onPlatformCellTap: _onCellTap,
-                            ),
-                          ),
-                        ),
-                        StageTimer(_elapsed),
-                        if (_puzzleCompleted &&
-                            widget.puzzle == null &&
-                            nextModel == null &&
-                            widget._puzzles.length == kBuiltInPuzzles.length)
-                          const Positioned.fill(
-                            bottom: 126,
-                            child: IgnorePointer(
-                              child: Center(
-                                child: FractionallySizedBox(
-                                  widthFactor: 0.7,
-                                  heightFactor: 0.85,
-                                  child: GoldCup(),
-                                ),
+                        if (widget.showCup && widget.active)
+                          const Positioned.fill(child: GoldCup())
+                        else
+                          RepaintBoundary(
+                            child: AnimatedBuilder(
+                              animation: _placementController,
+                              builder: (context, child) => VoxelCanvas3D(
+                                key: _canvasKey,
+                                puzzle: _activePuzzle,
+                                placed: _placed,
+                                pendingCell: _pendingCell,
+                                pendingOre: _pendingOre,
+                                placementProgress: _placementController.value,
+                                completed: _puzzleCompleted,
+                                explosion: _explosion,
+                                onPlatformCellTap: _onCellTap,
                               ),
                             ),
                           ),
+                        StageTimer(_elapsed),
+
                         if (_puzzleCompleted &&
                             !MediaQuery.disableAnimationsOf(context))
                           const Positioned.fill(child: ConfettiOverlay()),
@@ -683,14 +728,24 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             errors: _errors,
                             demo: _demo,
                             accent: _activePuzzle.accentColor,
-                            onReplay: () => setState(_initPuzzleState),
+                            onReplay: () {
+                              widget.onHideCup?.call();
+                              setState(_initPuzzleState);
+                            },
                             nextLabel:
                                 nextModel != null &&
                                     _isLocked(puzzles[nextModel])
-                                ? 'Premium ile aç'
-                                : 'Sonraki Model',
+                                ? context.tr(
+                                    'Premium ile aç',
+                                    'Unlock with Premium',
+                                  )
+                                : nextModel == null
+                                ? context.tr('Aşamalar', 'Stages')
+                                : context.tr('Sonraki Model', 'Next model'),
                             onNext: widget.puzzle == null && nextModel != null
                                 ? () => _selectPuzzle(nextModel)
+                                : widget.puzzle == null
+                                ? _library
                                 : null,
                           ),
                       ],

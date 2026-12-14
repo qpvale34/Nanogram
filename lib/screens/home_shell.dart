@@ -1,3 +1,4 @@
+import '../l10n/language.dart';
 import '../free/free_screen.dart';
 import 'player_screen.dart';
 import 'premium_access.dart';
@@ -70,9 +71,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  bool get _wonAll =>
+      _premium && kBuiltInPuzzles.every((p) => _solvedIds.contains(p.id));
+
   void _onPuzzleSolved(String id) {
     if (_solvedIds.contains(id)) return;
-    setState(() => _solvedIds.add(id));
+    setState(() {
+      _solvedIds.add(id);
+      _showCup = _wonAll;
+    });
     unawaited(_saveCollection());
   }
 
@@ -108,11 +115,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   int _hexStage = 1;
-  double _hexSpeed = 1;
-  void _hexTempo(int stage, double speed) {
+  bool _showCup = false;
+  void _hexStageChanged(int stage) {
     if (!mounted || !_inFree) return;
     _hexStage = stage;
-    _hexSpeed = speed;
+
     _syncAudio();
   }
 
@@ -167,7 +174,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _freeName = player;
 
     _hexStage = 1;
-    _hexSpeed = 1;
+
     _inFree = true;
     _syncAudio();
     try {
@@ -175,7 +182,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         MaterialPageRoute<void>(
           builder: (_) => FreeScreen(
             player: player,
-            onTempo: _hexTempo,
+            onStageChanged: _hexStageChanged,
             fresh: !resume,
             hard: _hexHard,
             premium: _premium,
@@ -190,10 +197,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   int _stage = 1;
-  double _speed = 1;
-  void _onTempo(int stage, double speed) {
+
+  void _onStageChanged(int stage) {
     _stage = stage;
-    _speed = speed;
+
     _syncAudio();
   }
 
@@ -209,11 +216,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           : _inPlay
           ? (_stage == 1 ? 'game' : 'game$_stage')
           : 'menu',
-      speed: _inFree
-          ? _hexSpeed
-          : _inPlay
-          ? _speed
-          : 1,
     ),
   );
 
@@ -233,6 +235,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _showGame(bool show) {
     setState(() {
       _inPlay = show;
+      if (!show) _showCup = false;
       _started |= show;
     });
     _syncAudio();
@@ -282,6 +285,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _name = name;
       _fresh = fresh;
       _slots = slots;
+      _showCup = false;
       _runNumber++;
       _solvedIds
         ..clear()
@@ -312,6 +316,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solved: _solvedIds.length,
               total: kBuiltInPuzzles.length,
               onHome: () => _showGame(false),
+              trophyAction: _wonAll
+                  ? IconButton(
+                      key: const ValueKey('nano_cup'),
+                      tooltip: _showCup
+                          ? context.tr('Yapıyı göster', 'Show model')
+                          : context.tr('Altın kupam', 'My gold cup'),
+                      icon: Icon(
+                        _showCup ? Icons.view_in_ar : Icons.emoji_events,
+                        color: Colors.amber,
+                      ),
+                      onPressed: () => setState(() => _showCup = !_showCup),
+                    )
+                  : null,
             )
           : null,
       body: IndexedStack(
@@ -339,8 +356,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 key: ValueKey(_runNumber),
                 hard: _nanogramHard,
                 active: _inPlay && !_appPaused,
-                onTempo: _onTempo,
+                onStageChanged: _onStageChanged,
                 playerName: _name,
+                showCup: _showCup,
+                onHideCup: () {
+                  if (_showCup) setState(() => _showCup = false);
+                },
                 checkpoint: _checkpoint,
                 savedRuns: _slots,
                 onRunChanged: (id, data) => _saveSlot(_name, id, data),

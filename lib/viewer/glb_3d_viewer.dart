@@ -1,3 +1,5 @@
+import '../l10n/language.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -920,7 +922,10 @@ class Glb3DViewerState extends State<Glb3DViewer>
     if (_error != null) {
       return Center(
         child: Text(
-          'GLB Yükleme Hatası:\n$_error',
+          context.tr(
+            'GLB Yükleme Hatası:\n$_error',
+            'GLB loading error:\n$_error',
+          ),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 12),
         ),

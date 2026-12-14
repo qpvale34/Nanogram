@@ -2,6 +2,7 @@ import 'stage_controls.dart';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart';
@@ -41,19 +42,22 @@ class BenchTools extends StatelessWidget {
             onQuickSolve();
         }
       },
-      itemBuilder: (_) => const [
+      itemBuilder: (_) => [
         PopupMenuItem(
           value: _BenchAction.library,
-          child: Text('Aşamalar ve kayıtlar'),
+          child: Text(context.tr('Aşamalar ve kayıtlar', 'Stages & saves')),
         ),
         PopupMenuItem(
           value: _BenchAction.restart,
-          child: Text('Sıfırdan başla'),
+          child: Text(context.tr('Sıfırdan başla', 'Start over')),
         ),
-        PopupMenuItem(value: _BenchAction.quickSolve, child: Text('Hızlı Çöz')),
+        PopupMenuItem(
+          value: _BenchAction.quickSolve,
+          child: Text(context.tr('Hızlı Çöz', 'Quick Solve')),
+        ),
       ],
       child: Semantics(
-        label: 'Masa araçları',
+        label: context.tr('Masa araçları', 'Workbench tools'),
         child: const Padding(
           padding: EdgeInsets.all(6),
           child: Icon(Icons.more_horiz),
@@ -206,7 +210,10 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                     ),
                     thumbnail: Semantics(
                       key: const ValueKey('trophy_preview_hold'),
-                      label: 'Örnek modeli görmek için basılı tut',
+                      label: context.tr(
+                        'Örnek modeli görmek için basılı tut',
+                        'Hold to preview sample model',
+                      ),
                       image: true,
                       child: SizedBox(
                         width: 48,
@@ -250,7 +257,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                             puzzleId: widget.puzzle.id,
                             trayKey: ValueKey('ore_tray_${ore.name}'),
                             ore: ore,
-                            label: ore.shortLabel,
+                            label: context.localized(ore.shortLabel),
                             count: widget.remainingCounts[ore] ?? 0,
                             selected: widget.selectedOre == ore,
                             onTap: () => widget.onSelectOre(ore),
@@ -284,7 +291,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                                     puzzleId: widget.puzzle.id,
                                     trayKey: ValueKey('ore_tray_${ore.name}'),
                                     ore: ore,
-                                    label: ore.shortLabel,
+                                    label: context.localized(ore.shortLabel),
                                     count: widget.remainingCounts[ore] ?? 0,
                                     selected: widget.selectedOre == ore,
                                     onTap: () => widget.onSelectOre(ore),

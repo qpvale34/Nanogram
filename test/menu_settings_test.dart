@@ -9,6 +9,49 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
+  testWidgets(
+    'Language applies immediately, survives restart and switches back',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      Future<void> tapKey(String name) async {
+        final item = find.byKey(ValueKey(name));
+        await tester.ensureVisible(item);
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pumpAndSettle();
+      await tapKey('menu_settings_button');
+      await tapKey('language_settings');
+      await tapKey('language_en');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('SETTINGS'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pumpAndSettle();
+      expect(find.text('SETTINGS'), findsOneWidget);
+      await tapKey('menu_new_game_button');
+      expect(find.text('Hard'), findsOneWidget);
+      await tapKey('mode_new_game');
+      expect(find.byKey(const ValueKey('letter_W')), findsOneWidget);
+      for (final ch in ['W', 'A', 'X']) {
+        await tapKey('letter_$ch');
+      }
+      await tapKey('player_submit');
+      expect(find.textContaining('Ruby Heart'), findsOneWidget);
+      await tapKey('home_menu_button');
+      await tapKey('menu_settings_button');
+      await tapKey('language_settings');
+      await tapKey('language_tr');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('AYARLAR'), findsOneWidget);
+    },
+  );
   testWidgets('Landing controls anchor below the enlarged heart', (
     tester,
   ) async {
@@ -60,9 +103,9 @@ void main() {
       final slider = tester.widget<Slider>(find.byType(Slider).first);
       slider.onChanged!(0.25);
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
       await tester.pumpAndSettle();
@@ -79,7 +122,7 @@ void main() {
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'game');
       await tester.pump(const Duration(seconds: 125));
-      expect(updates.last['speed'], closeTo(1.12, 0.0001));
+      expect(updates.last.containsKey('speed'), isFalse);
       final clock = find.byKey(const ValueKey('elapsed_time'));
       final before = tester.widget<Text>(clock).data;
       expect(before, startsWith('02:'));
@@ -101,7 +144,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 30));
-      expect(updates.last['speed'], 1.0);
+      expect(updates.last.containsKey('speed'), isFalse);
       expect(updates.last['playing'], true);
       expect(updates.last['track'], 'menu');
       await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
@@ -210,7 +253,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.pageBack();
+        await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('mode_new_game')), findsNothing);
       }
