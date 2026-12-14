@@ -29,6 +29,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(FreeView), findsOneWidget);
+      expect(find.text('Hekzagram 3D · TestPlayer'), findsOneWidget);
+      expect(find.text('0/9 kupa'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_menu_button')), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
       final initialView = tester.widget<FreeView>(find.byType(FreeView));
       final initialModel = initialView.model;
       expect(initialModel.id, blueprints.first.id);
@@ -133,6 +137,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('bench_tools')));
       await tester.pumpAndSettle();
+      expect(find.text('Aşamalar ve kayıtlar'), findsOneWidget);
+      expect(find.text('Sıfırdan başla'), findsOneWidget);
+      expect(find.text('Hızlı Çöz'), findsOneWidget);
+      expect(find.text('İpucu'), findsNothing);
+      expect(find.text('Kamerayı sıfırla'), findsNothing);
       await tester.tap(find.text('Sıfırdan başla'));
       await tester.pumpAndSettle();
 

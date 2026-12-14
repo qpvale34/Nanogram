@@ -6,7 +6,62 @@ import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart';
 
-enum _BenchAction { hint, resetCamera, quickSolve }
+enum _BenchAction { library, restart, quickSolve }
+
+class BenchTools extends StatelessWidget {
+  const BenchTools({
+    super.key,
+    required this.onLibrary,
+    required this.onRestart,
+    required this.onQuickSolve,
+    this.onOpened,
+    this.onCanceled,
+  });
+
+  final VoidCallback onLibrary;
+  final VoidCallback onRestart;
+  final VoidCallback onQuickSolve;
+  final VoidCallback? onOpened;
+  final VoidCallback? onCanceled;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_BenchAction>(
+      key: const ValueKey('bench_tools'),
+      tooltip: '',
+      onOpened: onOpened,
+      onCanceled: onCanceled,
+      onSelected: (action) {
+        switch (action) {
+          case _BenchAction.library:
+            onLibrary();
+          case _BenchAction.restart:
+            onRestart();
+          case _BenchAction.quickSolve:
+            onQuickSolve();
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _BenchAction.library,
+          child: Text('Aşamalar ve kayıtlar'),
+        ),
+        PopupMenuItem(
+          value: _BenchAction.restart,
+          child: Text('Sıfırdan başla'),
+        ),
+        PopupMenuItem(value: _BenchAction.quickSolve, child: Text('Hızlı Çöz')),
+      ],
+      child: Semantics(
+        label: 'Masa araçları',
+        child: const Padding(
+          padding: EdgeInsets.all(6),
+          child: Icon(Icons.more_horiz),
+        ),
+      ),
+    );
+  }
+}
 
 class HoldModelPreview extends StatefulWidget {
   const HoldModelPreview({
@@ -89,8 +144,10 @@ class ElectronicsWorkbench extends StatefulWidget {
     required this.remainingCounts,
     required this.onSelectOre,
     required this.onSelectPuzzle,
-    required this.onHint,
-    required this.onResetCamera,
+    this.onOpened,
+    this.onCanceled,
+    required this.onLibrary,
+    required this.onRestart,
     required this.onQuickSolve,
   });
 
@@ -100,8 +157,9 @@ class ElectronicsWorkbench extends StatefulWidget {
   final Map<OreType, int> remainingCounts;
   final ValueChanged<OreType> onSelectOre;
   final ValueChanged<int> onSelectPuzzle;
-  final VoidCallback onHint;
-  final VoidCallback onResetCamera;
+  final VoidCallback? onOpened, onCanceled;
+  final VoidCallback onLibrary;
+  final VoidCallback onRestart;
   final VoidCallback onQuickSolve;
 
   @override
@@ -168,40 +226,12 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       );
                     },
                   ),
-                  PopupMenuButton<_BenchAction>(
-                    key: const ValueKey('bench_tools'),
-                    tooltip: '',
-                    onSelected: (action) {
-                      switch (action) {
-                        case _BenchAction.hint:
-                          widget.onHint();
-                        case _BenchAction.resetCamera:
-                          widget.onResetCamera();
-                        case _BenchAction.quickSolve:
-                          widget.onQuickSolve();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: _BenchAction.hint,
-                        child: Text('İpucu'),
-                      ),
-                      PopupMenuItem(
-                        value: _BenchAction.resetCamera,
-                        child: Text('Kamerayı Sıfırla'),
-                      ),
-                      PopupMenuItem(
-                        value: _BenchAction.quickSolve,
-                        child: Text('Hızlı Çöz'),
-                      ),
-                    ],
-                    child: Semantics(
-                      label: 'Masa araçları',
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(Icons.more_horiz),
-                      ),
-                    ),
+                  BenchTools(
+                    onOpened: widget.onOpened,
+                    onCanceled: widget.onCanceled,
+                    onLibrary: widget.onLibrary,
+                    onRestart: widget.onRestart,
+                    onQuickSolve: widget.onQuickSolve,
                   ),
                 ],
               ),

@@ -160,7 +160,9 @@ class StageResult extends StatelessWidget {
               ),
             ),
           Text(
-            '${gameTime(seconds)}  ·  $correct doğru  ·  $errors hata${demo ? "  ·  Hızlı çözüm" : ""}',
+            demo
+                ? '${gameTime(seconds)}  ·  Hızlı çözüm'
+                : '${gameTime(seconds)}  ·  $correct doğru  ·  $errors hata',
             style: const TextStyle(fontSize: 12),
           ),
           Wrap(

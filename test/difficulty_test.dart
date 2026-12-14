@@ -62,6 +62,7 @@ void main() {
       expect(board().explodingCell, isNull);
       await tester.pump(const Duration(milliseconds: 1));
       expect(board().explodingCell, wrong.key);
+      expect(board().placed, hard ? isEmpty : equals({first.key}));
       expect(cues, [
         'ore_select',
         'placement_suspense',
@@ -69,11 +70,7 @@ void main() {
         'placement_suspense',
         'fail_explosion',
       ]);
-      await tester.pump(const Duration(milliseconds: 949));
-      expect(board().placed, {first.key});
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(board().placed, hard ? isEmpty : equals({first.key}));
-      await tester.pump(const Duration(milliseconds: 49));
+      await tester.pump(const Duration(milliseconds: 999));
       expect(find.text('Tekrar Dene'), findsNothing);
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.text('PATLADI!'), findsOneWidget);
@@ -119,10 +116,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(board().explosion, isNotNull);
-    expect(board().placed[0][2], OreType.ruby);
-    await tester.pump(const Duration(milliseconds: 949));
-    expect(board().placed[0][2], OreType.ruby);
-    await tester.pump(const Duration(milliseconds: 1));
     expect(board().placed[0][2], isNull);
     expect(find.text('Tekrar Dene'), findsNothing);
     final saved = PuzzleCheckpoint.tryDecode(checkpoint, puzzle)!;

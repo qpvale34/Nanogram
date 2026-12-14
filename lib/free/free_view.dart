@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
-import '../viewer/voxel_canvas_3d.dart' show VoxelCanvas3D;
+import '../viewer/voxel_canvas_3d.dart' show VoxelCanvas3D, VoxelExplosionState;
 import '../widgets/placement_result.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
@@ -54,8 +54,8 @@ class _Vec {
 // The same projected cage determines visible geometry and pointer hits.
 class _Cage {
   _Cage(_Camera camera) {
-    const hw = .43;
-    const hh = .44;
+    const hw = .455;
+    const hh = .455;
     final points = [
       for (var i = 0; i < 8; i++)
         camera.project(
@@ -66,23 +66,6 @@ class _Cage {
           ),
         ),
     ];
-    for (var i = 0; i < 8; i++) {
-      if ((i & 1) == 0) {
-        wire
-          ..moveTo(points[i].dx, points[i].dy)
-          ..lineTo(points[i | 1].dx, points[i | 1].dy);
-      }
-      if ((i & 2) == 0) {
-        wire
-          ..moveTo(points[i].dx, points[i].dy)
-          ..lineTo(points[i | 2].dx, points[i | 2].dy);
-      }
-      if ((i & 4) == 0) {
-        wire
-          ..moveTo(points[i].dx, points[i].dy)
-          ..lineTo(points[i | 4].dx, points[i | 4].dy);
-      }
-    }
     for (final (axis, direction) in [
       (1, camera.eye.x),
       (2, camera.eye.y),
@@ -102,7 +85,6 @@ class _Cage {
       );
     }
   }
-  final wire = Path();
   final faces = <Path>[];
   bool contains(Offset p) => faces.any((f) => f.contains(p));
 }
@@ -239,7 +221,7 @@ class _Scene extends CustomPainter {
     this.effect,
     this.target,
     this.attempt,
-    this.blast,
+    this.explosion,
     this.reduced,
     this.style,
   ) : super(repaint: effect);
@@ -250,18 +232,20 @@ class _Scene extends CustomPainter {
   final Animation<double> effect;
   final Cell? target;
   final Tool? attempt;
-  final bool blast, reduced;
+  final VoxelExplosionState? explosion;
+  final bool reduced;
   final PlacementStyle style;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     final t = effect.value;
-    final bursts = blast && !reduced && t < 1 && target != null;
-    if (bursts) {
-      final amp = (1 - t) * 10;
-      canvas.translate(math.sin(t * 58) * amp, math.cos(t * 47) * amp * .7);
+    final event = explosion?.copyWith(progress: t);
+    if (event != null && !reduced) {
+      final shake = event.shake;
+      canvas.translate(shake.dx, shake.dy);
     }
+    canvas.save();
     canvas.translate(view.origin.dx, view.origin.dy);
     canvas.scale(view.scale);
     final batchPaint = Paint()..isAntiAlias = false;
@@ -274,7 +258,8 @@ class _Scene extends CustomPainter {
     }
     final edge = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1 / view.scale;
+      ..strokeWidth = .85 / view.scale;
+    final fill = Paint();
     final expected = target == null ? null : model.cells[target];
     final attemptedMesh = attempt == null
         ? null
@@ -285,7 +270,8 @@ class _Scene extends CustomPainter {
       final active = layer.cell == target && t < 1;
       canvas.save();
       canvas.translate(layer.center.dx, layer.center.dy);
-      final preview = layer.cell == target && !blast && attemptedMesh != null;
+      final preview =
+          layer.cell == target && event == null && attemptedMesh != null;
       if (placed.contains(layer.cell) || preview) {
         if (active && !reduced) {
           final left = 1 - Curves.easeOutCubic.transform(t);
@@ -304,67 +290,28 @@ class _Scene extends CustomPainter {
             : mesh.pieces[model.cells[layer.cell]!]!;
         canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
       } else {
-        final error = layer.cell == target && blast;
-        edge.color = error ? const Color(0xffff6347) : const Color(0x887F9AAD);
-        canvas.drawPath(view._cage.wire, edge);
+        edge.color = const Color(0xbb8eafc6);
+        fill.color = const Color(0xe011283e);
+        for (final face in view._cage.faces) {
+          canvas.drawPath(face, fill);
+          canvas.drawPath(face, edge);
+        }
       }
       canvas.restore();
     }
     canvas.restore();
-    if (!bursts) return;
-    final fill = Paint();
-    final center = view.centerOf(target!);
-    final unit = view.scale.clamp(24.0, 65.0);
-    final fade = 1 - t;
-    final ring = unit * (0.45 + 2.3 * (1 - fade * fade));
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.drawCircle(
-      center,
-      ring,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.white.withValues(alpha: fade * fade),
-            Colors.orange.withValues(alpha: fade * .82),
-            const Color(0x00ff4510),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: ring)),
-    );
-    edge
-      ..color = const Color(0xffffd680).withValues(alpha: fade)
-      ..strokeWidth = 3 * fade;
-    canvas.drawCircle(center, ring, edge);
-    // Stable launch directions, with gravity and a shrinking angular silhouette.
-    for (int i = 0; i < 18; i++) {
-      final direction = i * 2.39996;
-      final velocity = Offset.fromDirection(direction, 2.6 + (i % 5) * .8);
-      final point = center + (velocity * t + Offset(0, 4 * t * t - t)) * unit;
-      final radius = unit * (.07 + .018 * (i % 4)) * fade;
-      canvas.save();
-      canvas.translate(point.dx, point.dy);
-      canvas.rotate(direction + t * (i.isEven ? 7 : -9));
-      fill.color = i % 3 == 0 ? const Color(0xffffb32e) : attempt!.$1.baseColor;
-      canvas.drawRect(Rect.fromLTRB(-radius, -radius, radius, radius), fill);
-      fill.color = const Color(0xffffe6af);
-      canvas.drawRect(
-        Rect.fromLTRB(-radius, -radius, radius, -radius * .54),
-        fill,
+    if (event != null && t < 1) {
+      final eye = view._camera.eye;
+      final right = view._camera.right;
+      event.paintOrthographic(
+        canvas,
+        size,
+        origin: view.origin,
+        scale: view.scale,
+        eye: (eye.x, eye.y, eye.z),
+        right: (right.x, right.y, right.z),
       );
-      canvas.restore();
     }
-    final bounds = Offset.zero & size;
-    canvas.drawRect(
-      bounds,
-      Paint()
-        ..shader = RadialGradient(
-          radius: .8,
-          colors: [
-            Colors.transparent,
-            Colors.red.withValues(alpha: fade * .4),
-          ],
-        ).createShader(bounds),
-    );
     canvas.restore();
   }
 
@@ -375,7 +322,7 @@ class _Scene extends CustomPainter {
       old.target != target ||
       old.mesh != mesh ||
       old.attempt != attempt ||
-      old.blast != blast ||
+      old.explosion != explosion ||
       old.style != style ||
       old.reduced != reduced;
 }
@@ -411,6 +358,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   Duration _lastTick = Duration.zero;
   Cell? _target;
+  VoxelExplosionState? _explosion;
   @override
   void initState() {
     super.initState();
@@ -467,6 +415,21 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
         _ticker.stop();
       }
     }
+    if (widget.explodingCell != oldWidget.explodingCell) {
+      final cell = widget.explodingCell;
+      _explosion = cell == null
+          ? null
+          : VoxelExplosionState.create(
+              col: cell.$1,
+              layer: cell.$2,
+              row: cell.$3,
+              puzzleSize: 1,
+              puzzleDepth: 1,
+              progress: 0,
+              attemptedOre: widget.tool?.$1,
+              expectedOre: widget.model.cells[cell]?.$1,
+            );
+    }
     final activeCell = widget.explodingCell ?? widget.pendingCell;
     if (activeCell != null) {
       if (widget.explodingCell != oldWidget.explodingCell ||
@@ -481,7 +444,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
       _target = null;
       _effect.value = 1;
     } else if (oldWidget.model == widget.model &&
-        widget.placed.length > oldWidget.placed.length) {
+        widget.placed.length == oldWidget.placed.length + 1) {
       _target = widget.placed.difference(oldWidget.placed).first;
       _effect.duration = placementDuration;
       _effect.forward(from: 0);
@@ -565,7 +528,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                   widget.pendingCell != null || widget.explodingCell != null
                       ? widget.tool
                       : null,
-                  widget.explodingCell != null,
+                  _explosion,
                   settings.reducedMotion ||
                       MediaQuery.disableAnimationsOf(context),
                   settings.placementStyle,

@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../services/game_audio.dart';
-import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
+import '../widgets/game_app_bar.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
 
@@ -119,6 +119,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   String? _freeName;
   bool _premium = false;
   String? _checkpoint;
+  Map<String, String> _slots = {};
+
+  Future<void> _saveSlot(String player, String id, String? value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'nanogram_slot:$player:$id';
+      if (value == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, value);
+      }
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
+
   Future<bool> _requestPremium() async {
     final ok = await PremiumAccess.request(context, active: _premium);
     if (ok && mounted) setState(() => _premium = true);
@@ -230,6 +248,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         : await askPlayerName(context, previous: _name);
     if (name == null || !mounted) return;
     final ids = <String>{};
+    final slots = <String, String>{};
+    _checkpoint = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       final key = 'completed_trophies:$name';
@@ -245,6 +265,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await prefs.setString('last_player', name);
       if (fresh) {
         await prefs.remove('nanogram_run:$name');
+        await prefs.remove('nanogram_slot:$name:${kBuiltInPuzzles.first.id}');
+      }
+      for (final p in kBuiltInPuzzles) {
+        final data = prefs.getString('nanogram_slot:$name:${p.id}');
+        if (data != null) slots[p.id] = data;
       }
       _checkpoint = fresh ? null : prefs.getString('nanogram_run:$name');
     } on MissingPluginException {
@@ -256,6 +281,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     setState(() {
       _name = name;
       _fresh = fresh;
+      _slots = slots;
       _runNumber++;
       _solvedIds
         ..clear()
@@ -280,20 +306,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     },
     child: Scaffold(
       appBar: _inPlay
-          ? AppBar(
-              title: FittedBox(child: Text('Nanogram 3D · $_name')),
-              actions: [
-                Text('${_solvedIds.length}/${kBuiltInPuzzles.length} kupa'),
-                IconButton(
-                  key: const ValueKey('home_menu_button'),
-                  tooltip: 'Ana menü',
-                  icon: const Icon(Icons.home_rounded),
-                  onPressed: () {
-                    GameFeedback.button(context);
-                    _showGame(false);
-                  },
-                ),
-              ],
+          ? GameAppBar(
+              title: 'Nanogram 3D',
+              player: _name,
+              solved: _solvedIds.length,
+              total: kBuiltInPuzzles.length,
+              onHome: () => _showGame(false),
             )
           : null,
       body: IndexedStack(
@@ -324,6 +342,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onTempo: _onTempo,
                 playerName: _name,
                 checkpoint: _checkpoint,
+                savedRuns: _slots,
+                onRunChanged: (id, data) => _saveSlot(_name, id, data),
                 onCheckpoint: (data) => _saveCheckpoint(_name, data),
                 premium: _premium,
                 onRequestPremium: _requestPremium,

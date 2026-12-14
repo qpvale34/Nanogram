@@ -3,6 +3,7 @@ import 'dart:async';
 import '../widgets/stage_controls.dart';
 
 import '../widgets/placement_result.dart';
+import '../widgets/game_app_bar.dart';
 
 import 'dart:math' as math;
 
@@ -26,8 +27,6 @@ import 'free_view.dart';
 
 const _ice = Color(0xff68e7ff);
 const _deep = Color(0xff071424);
-
-enum _ToolAction { library, resetCamera, restart }
 
 class FreeScreen extends StatefulWidget {
   const FreeScreen({
@@ -67,7 +66,13 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       if (!mounted || !ok) return;
       setState(() => _premium = true);
     }
-    if (b != model && _eligible(b)) _open(b);
+    if (!_eligible(b)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Önceki aşamadaki modelleri tamamla.')),
+      );
+      return;
+    }
+    if (b != model) _open(b);
   }
 
   bool _eligible(Blueprint b) {
@@ -106,8 +111,13 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _save() =>
-      _store.save(model, placed, seconds: run.seconds, errors: run.errors);
+  Future<void> _save() => _store.save(
+    model,
+    placed,
+    seconds: run.seconds,
+    errors: run.errors,
+    demo: run.demo,
+  );
 
   void _stopClock() {
     if (_clock == null) return;
@@ -166,10 +176,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   Blueprint get model => _current!;
   Set<Cell> get placed => run.placed;
   bool get complete => placed.length == model.cells.length;
-  bool _celebrate = false,
-      _loadFailed = false,
-      _saving = false,
-      _saveFailed = false;
+  bool _celebrate = false, _loadFailed = false, _saveFailed = false;
   int _revision = 0;
   String? _message;
   Tool? _selected;
@@ -217,18 +224,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   void _track(Future<void> operation) {
     final revision = ++_revision;
-    setState(() {
-      _saving = true;
-      _saveFailed = false;
-    });
+    if (_saveFailed) setState(() => _saveFailed = false);
     operation.then(
-      (_) {
-        if (mounted && revision == _revision) setState(() => _saving = false);
-      },
+      (_) {},
       onError: (Object error) {
         if (mounted && revision == _revision) {
           setState(() {
-            _saving = false;
             _saveFailed = true;
           });
         }
@@ -276,20 +277,14 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     setState(() {
       _pendingCell = null;
       _explodingCell = cell;
+      if (widget.hard) {
+        _history.clear();
+        run.placed = {};
+        _updateTools();
+      }
     });
     GameFeedback.rejectPlacement(context);
-    _blast.start(
-      onBlastEnd: () {
-        if (widget.hard) {
-          setState(() {
-            _history.clear();
-            run.placed = {};
-            _updateTools();
-          });
-        }
-      },
-      onRetryReady: () => setState(() => _retryVisible = true),
-    );
+    _blast.start(onRetryReady: () => setState(() => _retryVisible = true));
   }
 
   String get _missDetail {
@@ -326,7 +321,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       _clock?.cancel();
       _clock = null;
       run.errors++;
-      // Save the penalty immediately, but keep the blocks visible until blast end.
+      // Persist the penalty now. Clear visible blocks when the blast starts.
       _track(
         _store.save(
           model,
@@ -345,18 +340,38 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _quickSolve() {
+    _resumeMenu();
+    if (_busy || complete || _showCup) return;
+    _finishMove(null);
+  }
+
   void _confirm(Cell cell) {
     GameFeedback.confirmPlacement(context);
+    _finishMove(cell);
+  }
+
+  void _finishMove(Cell? cell) {
     setState(() {
       _pendingCell = null;
-      _history.add(cell);
-      run.placed = {...placed, cell};
+      if (cell == null) {
+        run.demo = true;
+        run.placed = model.cells.keys.toSet();
+        _history.clear();
+      } else {
+        _history.add(cell);
+        run.placed = {...placed, cell};
+      }
       _message = null;
       _updateTools();
       _celebrate = complete;
       if (complete) {
         final earned = !_wonAll;
-        run.best = math.max(run.score, run.best ?? 0);
+        if (run.demo) {
+          run.legacyWin = true;
+        } else {
+          run.best = math.max(run.score, run.best ?? 0);
+        }
         _showCup = earned && _wonAll;
         _startClock();
       }
@@ -579,8 +594,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           : newStage
           ? 'Stage $_stage tamamlandı!'
           : 'Yapı tamamlandı!',
-      score: run.best == null ? null : run.score,
-      best: run.best,
+      score: run.best == null && !run.demo ? null : run.score,
+      demo: run.demo,
+      best: run.best ?? 0,
       correct: placed.length,
       errors: run.errors,
       seconds: run.seconds,
@@ -644,7 +660,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
             previous: prev == null || !_eligible(prev)
                 ? null
                 : () => _pauseFor(() => _chooseModel(prev)),
-            next: next == null || !_eligible(next)
+            next: next == null || (!_paid(next) && !_eligible(next))
                 ? null
                 : () => _pauseFor(() => _chooseModel(next)),
           ),
@@ -658,52 +674,41 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
             constraints: const BoxConstraints(minWidth: 34, minHeight: 40),
             icon: const Icon(Icons.undo_rounded),
           ),
-        PopupMenuButton<_ToolAction>(
-          key: const ValueKey('bench_tools'),
-          tooltip: 'Masa araçları',
+        BenchTools(
           onOpened: _pauseMenu,
           onCanceled: _resumeMenu,
-          onSelected: (action) {
-            switch (action) {
-              case _ToolAction.library:
-                _pauseFor(_library);
-              case _ToolAction.resetCamera:
-                _camera.currentState?.orient();
-                _resumeMenu();
-              case _ToolAction.restart:
-                _pauseFor(() => _erase(model, restart: true));
-            }
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(
-              value: _ToolAction.library,
-              child: Text('Aşamalar ve kayıtlar'),
-            ),
-            if (!_showCup)
-              const PopupMenuItem(
-                value: _ToolAction.resetCamera,
-                child: Text('Kamerayı Sıfırla'),
-              ),
-            PopupMenuItem(
-              value: _ToolAction.restart,
-              enabled: placed.isNotEmpty || run.errors > 0,
-              child: const Text('Sıfırdan başla'),
-            ),
-          ],
-          child: const Padding(
-            padding: EdgeInsets.all(8),
-            child: Icon(Icons.more_horiz),
-          ),
+          onLibrary: () => _pauseFor(_library),
+          onRestart: () => _pauseFor(() => _erase(model, restart: true)),
+          onQuickSolve: _quickSolve,
         ),
       ],
     );
   }
 
+  GameAppBar _header() => GameAppBar(
+    title: 'Hekzagram 3D',
+    player: widget.player,
+    solved: _runs.values.where((r) => r.won).length,
+    total: blueprints.length,
+    onHome: () => Navigator.of(context).maybePop(),
+    trophyAction: _current != null && _wonAll
+        ? IconButton(
+            key: const ValueKey('hex_cup'),
+            tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
+            onPressed: _toggleCup,
+            icon: Icon(
+              _showCup ? Icons.view_in_ar : Icons.emoji_events,
+              color: Colors.amber,
+            ),
+          )
+        : null,
+  );
+
   @override
   Widget build(BuildContext context) {
     if (_current == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Hekzagram 3D')),
+        appBar: _header(),
         body: Center(
           child: _loadFailed
               ? TextButton(
@@ -728,40 +733,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         onRetry: _retry,
         child: Scaffold(
           backgroundColor: _deep,
-          appBar: AppBar(
-            backgroundColor: _deep,
-            titleSpacing: 0,
-            title: const FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'Hekzagram 3D',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-            actions: [
-              if (_wonAll)
-                IconButton(
-                  key: const ValueKey('hex_cup'),
-                  tooltip: _showCup ? 'Yapıyı göster' : 'Altın kupam',
-                  onPressed: _toggleCup,
-                  icon: Icon(
-                    _showCup ? Icons.view_in_ar : Icons.emoji_events,
-                    color: Colors.amber,
-                  ),
-                ),
-              if (_saveFailed)
-                IconButton(
-                  tooltip: 'Yeniden kaydet',
-                  icon: const Icon(Icons.sync_problem, color: Colors.orange),
-                  onPressed: () => _track(_save()),
-                )
-              else if (_saving)
-                const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Icon(Icons.sync, size: 16, color: _ice),
-                ),
-            ],
-          ),
+          appBar: _header(),
           body: SafeArea(
             top: false,
             child: LayoutBuilder(
@@ -820,6 +792,19 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                   const ConfettiOverlay(),
 
                                 StageTimer(_elapsed),
+                                if (_saveFailed)
+                                  Positioned(
+                                    bottom: 8,
+                                    left: 8,
+                                    child: IconButton.filledTonal(
+                                      tooltip: 'Yeniden kaydet',
+                                      icon: const Icon(
+                                        Icons.sync_problem,
+                                        color: Colors.orange,
+                                      ),
+                                      onPressed: () => _track(_save()),
+                                    ),
+                                  ),
                                 if (!_showCup)
                                   RotationButton(
                                     rotating: _rotating,

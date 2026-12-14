@@ -132,6 +132,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(Glb3DViewer), findsNothing);
       }
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aşamalar ve kayıtlar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('nano_model_heart')));
+      await tester.pumpAndSettle();
+      final restored = tester.widget<VoxelCanvas3D>(find.byType(VoxelCanvas3D));
+      expect(restored.placed[0][2], OreType.ruby);
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sıfırdan başla'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sıfırdan başla'));
+      await tester.pumpAndSettle();
+      final reset = tester.widget<VoxelCanvas3D>(find.byType(VoxelCanvas3D));
+      expect(reset.placed[0][2], isNull);
     },
   );
 
@@ -203,6 +219,13 @@ void main() {
     for (int i = 0; i < kBuiltInPuzzles.length; i++) {
       await tester.tap(find.byKey(const ValueKey('bench_tools')));
       await tester.pumpAndSettle();
+      if (i == 0) {
+        expect(find.text('Aşamalar ve kayıtlar'), findsOneWidget);
+        expect(find.text('Sıfırdan başla'), findsOneWidget);
+        expect(find.text('Hızlı Çöz'), findsOneWidget);
+        expect(find.text('İpucu'), findsNothing);
+        expect(find.text('Kamerayı sıfırla'), findsNothing);
+      }
       await tester.tap(find.text('Hızlı Çöz'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));

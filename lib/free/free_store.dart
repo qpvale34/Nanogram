@@ -10,11 +10,14 @@ class HexRun {
   int seconds = 0, errors = 0;
   int? best;
   bool legacyWin = false;
+  bool demo = false;
   bool get won => best != null || legacyWin;
-  int get score =>
-      gameScore(correct: placed.length, errors: errors, seconds: seconds);
+  int get score => demo
+      ? 0
+      : gameScore(correct: placed.length, errors: errors, seconds: seconds);
   void restart() {
     placed = {};
+    demo = false;
     seconds = errors = 0;
   }
 }
@@ -87,11 +90,12 @@ class FreeStore {
         }
       }
       if (data is Map) {
+        run.demo = data['demo'] == true && run.placed.length == b.cells.length;
         if (data['seconds'] case int n when n >= 0) run.seconds = n;
         if (data['errors'] case int n when n >= 0) run.errors = n;
       }
       if (run.placed.length == b.cells.length && b.cells.isNotEmpty) {
-        if (data is List) {
+        if (data is List || run.demo) {
           if (!run.legacyWin) {
             await _persist(prefs.setBool(_legacyKey(b.id), true));
           }
@@ -111,6 +115,7 @@ class FreeStore {
     Set<Cell> placed, {
     int seconds = 0,
     int errors = 0,
+    bool demo = false,
   }) {
     final cells = placed
         .where(model.cells.containsKey)
@@ -122,9 +127,15 @@ class FreeStore {
         'cells': cells,
         'seconds': seconds,
         'errors': errors,
+        if (demo) 'demo': true,
       });
       await _persist(prefs.setString(_modelKey(model.id), encoded));
       if (cells.isNotEmpty && cells.length == model.cells.length) {
+        if (demo) {
+          // Keep the trophy across replays, without creating a ranking entry.
+          await _persist(prefs.setBool(_legacyKey(model.id), true));
+          return;
+        }
         final key = _recordKey(model.id);
         final score = gameScore(
           correct: cells.length,

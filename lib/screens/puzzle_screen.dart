@@ -1,3 +1,4 @@
+import '../viewer/glb_3d_viewer.dart' show TrophyThumbnail;
 import '../widgets/stage_controls.dart';
 import '../models/game_score.dart';
 import '../models/puzzle_checkpoint.dart';
@@ -31,6 +32,8 @@ class PuzzleScreen extends StatefulWidget {
     this.onTempo,
     this.checkpoint,
     this.onCheckpoint,
+    this.savedRuns = const {},
+    this.onRunChanged,
     this.onRequestPremium,
     this.premium = false,
     this.hard = false,
@@ -45,6 +48,8 @@ class PuzzleScreen extends StatefulWidget {
   final Set<String>? solvedIds;
   final ValueChanged<String>? onPuzzleSolved;
   final String? checkpoint;
+  final Map<String, String> savedRuns;
+  final void Function(String id, String? data)? onRunChanged;
   final ValueChanged<String?>? onCheckpoint;
   final Future<bool> Function()? onRequestPremium;
   final bool premium, hard;
@@ -67,6 +72,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   final GlobalKey<VoxelCanvas3DState> _canvasKey =
       GlobalKey<VoxelCanvas3DState>();
 
+  final _slots = <String, String>{};
+  bool _menuOpen = false;
   int _puzzleIndex = 0;
   Timer? _clock;
   final _elapsed = ValueNotifier<int>(0);
@@ -83,7 +90,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _runClock() {
     _clock?.cancel();
-    if (!widget.active ||
+    if (_menuOpen ||
+        !widget.active ||
         _exploded ||
         _puzzleCompleted ||
         _isLocked(_activePuzzle)) {
@@ -137,6 +145,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _slots.addAll(widget.savedRuns);
+    final activeId = PuzzleCheckpoint.extractPuzzleId(widget.checkpoint);
+    if (activeId != null && widget.checkpoint != null) {
+      _slots[activeId] = widget.checkpoint!;
+    }
     final next = widget._puzzles.indexWhere(
       (p) => !(widget.solvedIds?.contains(p.id) ?? false) && !_isLocked(p),
     );
@@ -150,13 +163,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _puzzleIndex = clamped;
       }
     }
-    if (widget.puzzle == null && widget.checkpoint != null) {
-      final savedId = PuzzleCheckpoint.extractPuzzleId(widget.checkpoint);
-      if (savedId != null) {
-        final savedIndex = widget._puzzles.indexWhere((p) => p.id == savedId);
-        if (savedIndex >= 0 && !_isLocked(widget._puzzles[savedIndex])) {
-          _puzzleIndex = savedIndex;
-        }
+    if (widget.puzzle == null && activeId != null) {
+      final savedIndex = widget._puzzles.indexWhere((p) => p.id == activeId);
+      if (savedIndex >= 0 && !_isLocked(widget._puzzles[savedIndex])) {
+        _puzzleIndex = savedIndex;
       }
     }
     _placementController =
@@ -237,7 +247,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
     if (restoreCheckpoint && !_isLocked(_activePuzzle)) {
       final restored = PuzzleCheckpoint.tryDecode(
-        widget.checkpoint,
+        _slots[_activePuzzle.id],
         _activePuzzle,
       );
       if (restored != null) {
@@ -250,7 +260,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _elapsed.value = _seconds;
       }
     } else if (!restoreCheckpoint) {
-      widget.onCheckpoint?.call(null);
+      _writeCheckpoint(null);
     }
     _runClock();
   }
@@ -260,6 +270,17 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     (_) => List<OreType?>.filled(_activePuzzle.size, null),
   );
 
+  void _writeCheckpoint(String? data) {
+    final id = _activePuzzle.id;
+    if (data == null) {
+      _slots.remove(id);
+    } else {
+      _slots[id] = data;
+    }
+    widget.onRunChanged?.call(id, data);
+    widget.onCheckpoint?.call(data);
+  }
+
   void _saveCheckpoint() {
     if (_puzzleCompleted || _demo || _isLocked(_activePuzzle)) return;
     // A paused ticker may not finish the placement before the app is closed.
@@ -268,7 +289,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         cell != null &&
         _activePuzzle.layers[cell.$1].single[cell.$2] != _pendingOre;
     final reset = (miss || _exploded) && _resetOnMiss;
-    widget.onCheckpoint?.call(
+    _writeCheckpoint(
       PuzzleCheckpoint(
         puzzleId: _activePuzzle.id,
         placed: reset ? _emptyBoard() : _placed,
@@ -314,9 +335,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         return;
       }
     }
+    _saveCheckpoint();
     setState(() {
       _puzzleIndex = index;
-      _initPuzzleState();
+      _initPuzzleState(restoreCheckpoint: true);
     });
     _saveCheckpoint();
   }
@@ -368,6 +390,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     GameFeedback.rejectPlacement(context);
     setState(() {
       _exploded = true;
+      if (_resetOnMiss) {
+        _correct = 0;
+        _placed = _emptyBoard();
+      }
       _showExplosionPopup = false;
       _explosion = VoxelExplosionState.create(
         layer: row,
@@ -382,14 +408,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     });
     _explosionController.forward(from: 0);
     _blast.start(
-      onBlastEnd: () {
-        if (_resetOnMiss) {
-          setState(() {
-            _correct = 0;
-            _placed = _emptyBoard();
-          });
-        }
-      },
       onRetryReady: () => setState(() => _showExplosionPopup = true),
     );
   }
@@ -404,22 +422,129 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _runClock();
   }
 
-  void _useHint() {
-    if (_exploded || _puzzleCompleted || _pendingCell != null) return;
-    for (int y = 0; y < _activePuzzle.height; y++) {
-      for (int c = 0; c < _activePuzzle.size; c++) {
-        final ore = _activePuzzle.layers[y].single[c];
-        if (ore != null && _placed[y][c] == null) {
-          _selectedOre = ore;
-          _hints++;
-          _onCellTap(y, c);
-          return;
-        }
+  void _pauseMenu() {
+    _menuOpen = true;
+    _clock?.cancel();
+  }
+
+  void _resumeMenu() {
+    if (!mounted) return;
+    _menuOpen = false;
+    _runClock();
+  }
+
+  Future<void> _restart(int index) async {
+    _pauseMenu();
+    final puzzle = widget._puzzles[index];
+    final active = index == _puzzleIndex;
+    final label = active ? 'Sıfırdan başla' : 'Kaydı sil';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(label),
+        content: Text(
+          '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(label),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed == true) {
+      if (active) {
+        setState(_initPuzzleState);
+        _saveCheckpoint();
+      } else {
+        _slots.remove(puzzle.id);
+        widget.onRunChanged?.call(puzzle.id, null);
       }
     }
+    _resumeMenu();
+  }
+
+  Future<void> _library() async {
+    _pauseMenu();
+    _saveCheckpoint();
+    final puzzles = widget._puzzles;
+    final result = await showModalBottomSheet<({int index, bool delete})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * .72,
+          child: Column(
+            children: [
+              Text(
+                'Aşamalar ve kayıtlar',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: puzzles.length,
+                  itemBuilder: (context, i) {
+                    final p = puzzles[i];
+                    final saved = PuzzleCheckpoint.tryDecode(_slots[p.id], p);
+                    final locked = _isLocked(p);
+                    final won = widget.solvedIds?.contains(p.id) ?? false;
+                    final progress = saved != null
+                        ? '${saved.correct}/${p.totalTargetCells} blok · ${gameTime(saved.seconds)}'
+                        : won
+                        ? 'Tamamlandı'
+                        : 'Başlanmadı';
+                    return ListTile(
+                      key: ValueKey('nano_model_${p.id}'),
+                      selected: i == _puzzleIndex,
+                      leading: SizedBox.square(
+                        dimension: 48,
+                        child: locked
+                            ? const Icon(Icons.lock_outline)
+                            : TrophyThumbnail(assetPath: p.glbAssetPath),
+                      ),
+                      title: Text(p.title),
+                      subtitle: Text(
+                        'Stage ${p.stage} · ${p.level}/3 · ${locked ? "Premium ile aç" : progress}',
+                      ),
+                      trailing: saved != null && !locked
+                          ? IconButton(
+                              tooltip: 'Kaydı sil',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () =>
+                                  Navigator.pop(ctx, (index: i, delete: true)),
+                            )
+                          : won
+                          ? const Icon(Icons.check_circle, color: Colors.amber)
+                          : null,
+                      onTap: () =>
+                          Navigator.pop(ctx, (index: i, delete: false)),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result != null) {
+      if (result.delete) return _restart(result.index);
+      await _selectPuzzle(result.index);
+    }
+    _resumeMenu();
   }
 
   void _quickSolve() {
+    _resumeMenu();
     if (_exploded || _puzzleCompleted || _pendingCell != null) return;
     _demo = true;
     _placed = [for (final slice in _activePuzzle.layers) List.of(slice.single)];
@@ -449,7 +574,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _best = _score;
     unawaited(_record(_activePuzzle.id, _score));
     unawaited(GameAudio.play('win_chimes'));
-    widget.onCheckpoint?.call(null);
+    _writeCheckpoint(null);
     widget.onPuzzleSolved?.call(_activePuzzle.id);
     setState(() {
       _puzzleCompleted = true;
@@ -586,9 +711,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     _saveCheckpoint();
                   },
                   onSelectPuzzle: _selectPuzzle,
-                  onHint: _useHint,
+                  onLibrary: _library,
+                  onRestart: () => _restart(_puzzleIndex),
+                  onOpened: _pauseMenu,
+                  onCanceled: _resumeMenu,
                   onQuickSolve: _quickSolve,
-                  onResetCamera: () => _canvasKey.currentState?.resetCamera(),
                 ),
               ],
             ),

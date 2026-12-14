@@ -80,6 +80,50 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Arrow requests Premium and quick solve preserves unranked progress',
+    (tester) async {
+      final store = FreeStore('ADA');
+      final third = blueprints[2];
+      await store.select(third);
+      await tester.runAsync(() => FreeMesh.load(third));
+      int requests = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FreeScreen(
+            player: 'ADA',
+            onRequestPremium: () async {
+              requests++;
+              return false;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('next_puzzle')));
+      await tester.pumpAndSettle();
+      expect(requests, 1);
+      expect(tester.widget<FreeView>(find.byType(FreeView)).model, third);
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hızlı Çöz'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Senin skorun: 0'), findsOneWidget);
+      expect(find.text('1/9 kupa'), findsOneWidget);
+      final run = (await store.loadRuns([third]))[third.id]!;
+      expect(run.demo, isTrue);
+      expect(run.won, isTrue);
+      expect(run.best, isNull);
+      expect(run.placed.length, third.cells.length);
+      await tester.tap(find.byKey(const ValueKey('hex_replay')));
+      await tester.pumpAndSettle();
+      final replay = (await store.loadRuns([third]))[third.id]!;
+      expect(replay.demo, isFalse);
+      expect(replay.placed, isEmpty);
+      expect(replay.won, isTrue);
+    },
+  );
+
   testWidgets('Stage 2 models are initially locked in stage list UI', (
     tester,
   ) async {

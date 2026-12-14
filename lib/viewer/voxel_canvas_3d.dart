@@ -106,6 +106,46 @@ class VoxelExplosionState {
   final double progress;
   final List<DebrisParticle> debris;
 
+  Offset get shake {
+    final amp = (1 - progress) * 10;
+    return Offset(
+      math.sin(progress * 58) * amp,
+      math.cos(progress * 47) * amp * .7,
+    );
+  }
+
+  /// Hekzagram uses integer cell centers and an orthographic camera.
+  void paintOrthographic(
+    Canvas canvas,
+    Size size, {
+    required Offset origin,
+    required double scale,
+    required (double, double, double) eye,
+    required (double, double, double) right,
+  }) {
+    final normal = _Vec3(eye.$1, eye.$2, eye.$3);
+    final horizontal = _Vec3(right.$1, right.$2, right.$3);
+    final camera = _CameraBasis(
+      camPos:
+          normal * 100 +
+          const _Vec3(0, _VoxelWorldPainter._pedestalTop + .5, 0),
+      forward: normal * -1,
+      right: horizontal,
+      up: normal.cross(horizontal),
+      center: origin,
+      focal: scale,
+      orthographic: true,
+    );
+    final renderer = _VoxelRenderer(camera);
+    final ops = <_DrawOp>[];
+    renderer.addBlast(ops, this, 0, 0);
+    ops.sort((a, b) => b.depth.compareTo(a.depth));
+    for (final op in ops) {
+      op.draw!(canvas);
+    }
+    renderer.drawWave(canvas, Offset.zero & size, this, 0, 0);
+  }
+
   VoxelExplosionState copyWith({double? progress}) {
     return VoxelExplosionState(
       layer: layer,
@@ -413,12 +453,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         if (widget.explosion != null &&
             !GameSettingsScope.of(context).reducedMotion &&
             !MediaQuery.disableAnimationsOf(context)) {
-          final double t = widget.explosion!.progress;
-          final double amp = (1.0 - t) * 10.0;
-          shake = Offset(
-            math.sin(t * 58.0) * amp,
-            math.cos(t * 47.0) * amp * 0.7,
-          );
+          shake = widget.explosion!.shake;
         }
 
         return Stack(
@@ -582,13 +617,11 @@ class _VoxelWorldPainter extends CustomPainter {
   final Float64List? glbWorldVerts;
 
   static const double _pedestalTop = 0.44;
-  static final _Vec3 _keyLight = const _Vec3(0.55, 0.85, 0.45).normalized();
-  static final _Vec3 _rimLight = const _Vec3(-0.65, 0.35, -0.65).normalized();
-
   @override
   void paint(Canvas canvas, Size size) {
     final Rect fullRect = Offset.zero & size;
 
+    final renderer = _VoxelRenderer(camera);
     final int n = puzzle.size;
     final int d = puzzle.depth;
     final double halfSpan = (n - 1) / 2.0;
@@ -739,7 +772,7 @@ class _VoxelWorldPainter extends CustomPainter {
               _pedestalTop + y + 0.5 + (pending ? dropY : 0),
               pending ? spiralZ : 0,
             );
-            final quads = _computeVoxelQuads(
+            final quads = renderer._computeVoxelQuads(
               center: center,
               halfSize: 0.46 * (pending ? scaleFactor : 1.0),
               ore: ore,
@@ -750,7 +783,7 @@ class _VoxelWorldPainter extends CustomPainter {
             ops.add(
               _DrawOp(
                 depth: (center - camera.camPos).dot(camera.forward),
-                draw: (canvas) => _drawQuads(canvas, quads),
+                draw: (canvas) => renderer._drawQuads(canvas, quads),
               ),
             );
           }
@@ -794,63 +827,8 @@ class _VoxelWorldPainter extends CustomPainter {
       }
     }
 
-    // 6. Explosion TNT & Debris
     if (explosion != null) {
-      final double t = explosion!.progress;
-      final _Vec3 errCenter = _Vec3(
-        explosion!.col - halfSpan,
-        _pedestalTop + explosion!.layer + 0.5,
-        explosion!.row - halfDepthSpan,
-      );
-      if (t < 0.24) {
-        final bool flash = ((t * 32).floor() % 2) == 0;
-        final List<_RenderQuad> quads = _computeBoxQuads(
-          center: errCenter,
-          halfExtents: _Vec3(0.49 + t * 0.4, 0.49 + t * 0.4, 0.49 + t * 0.4),
-          baseColor: flash ? const Color(0xFFEF4444) : const Color(0xFFFFFFFF),
-          topColor: flash ? const Color(0xFFFCA5A5) : const Color(0xFFFFFFFF),
-          sideColor: flash ? const Color(0xFFB91C1C) : const Color(0xFFE5E7EB),
-          specularColor: const Color(0xFFFFFFFF),
-          edgeColor: const Color(0xFFFEF08A),
-          alpha: 0.95,
-        );
-        if (quads.isNotEmpty) {
-          ops.add(
-            _DrawOp(
-              depth: (errCenter - camera.camPos).dot(camera.forward),
-              draw: (Canvas c2) => _drawQuads(c2, quads),
-            ),
-          );
-        }
-      } else {
-        for (final DebrisParticle p in explosion!.debris) {
-          final double dt = (t - 0.24) * 1.15;
-          final _Vec3 pos = _Vec3(
-            p.origin.x + p.velocity.x * dt,
-            p.origin.y + p.velocity.y * dt - 4.9 * dt * dt,
-            p.origin.z + p.velocity.z * dt,
-          );
-          if (pos.y < _pedestalTop) continue;
-          final List<_RenderQuad> quads = _computeBoxQuads(
-            center: pos,
-            halfExtents: _Vec3(p.size, p.size, p.size),
-            baseColor: p.color,
-            topColor: p.color,
-            sideColor: p.color,
-            specularColor: const Color(0xFFFFFFFF),
-            edgeColor: const Color(0xFF111827),
-            alpha: (1.0 - t).clamp(0.0, 1.0),
-          );
-          if (quads.isNotEmpty) {
-            ops.add(
-              _DrawOp(
-                depth: (pos - camera.camPos).dot(camera.forward),
-                draw: (Canvas c2) => _drawQuads(c2, quads),
-              ),
-            );
-          }
-        }
-      }
+      renderer.addBlast(ops, explosion!, halfSpan, halfDepthSpan);
     }
 
     // Painter's algorithm back-to-front per voxel cube / pad / debris block
@@ -898,37 +876,8 @@ class _VoxelWorldPainter extends CustomPainter {
       }
     }
     flushBatch();
-
-    // 7. Shockwave & Crimson Vignette on explosion
     if (explosion != null) {
-      final double t = explosion!.progress;
-      final _Vec3 errCenter = _Vec3(
-        explosion!.col - halfSpan,
-        _pedestalTop + explosion!.layer + 0.5,
-        explosion!.row - halfDepthSpan,
-      );
-      final _ProjectedPoint? p = camera.project(errCenter);
-      if (p != null && t >= 0.22) {
-        final double waveT = ((t - 0.22) / 0.78).clamp(0.0, 1.0);
-        canvas.drawCircle(
-          p.offset,
-          18.0 + waveT * 150.0,
-          Paint()
-            ..color = Color.lerp(
-              const Color(0xFFF97316),
-              const Color(0x00EF4444),
-              waveT,
-            )!
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = (1.0 - waveT) * 7.0,
-        );
-      }
-      if (t < 0.5) {
-        canvas.drawRect(
-          fullRect,
-          Paint()..color = Color.fromRGBO(239, 68, 68, (0.5 - t) * 0.34),
-        );
-      }
+      renderer.drawWave(canvas, fullRect, explosion!, halfSpan, halfDepthSpan);
     }
   }
 
@@ -945,6 +894,117 @@ class _VoxelWorldPainter extends CustomPainter {
       canvas.drawLine(t[i], t[(i + 1) % 4], wire);
       canvas.drawLine(b[i], b[(i + 1) % 4], wire);
       canvas.drawLine(t[i], b[i], wire);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoxelWorldPainter oldDelegate) => true;
+}
+
+class _VoxelRenderer {
+  const _VoxelRenderer(this.camera);
+  final _CameraBasis camera;
+  static const _pedestalTop = _VoxelWorldPainter._pedestalTop;
+  static final _Vec3 _keyLight = const _Vec3(0.55, 0.85, 0.45).normalized();
+  static final _Vec3 _rimLight = const _Vec3(-0.65, 0.35, -0.65).normalized();
+
+  void addBlast(
+    List<_DrawOp> ops,
+    VoxelExplosionState explosion,
+    double halfSpan,
+    double halfDepthSpan,
+  ) {
+    final double t = explosion.progress;
+    final _Vec3 errCenter = _Vec3(
+      explosion.col - halfSpan,
+      _pedestalTop + explosion.layer + 0.5,
+      explosion.row - halfDepthSpan,
+    );
+    if (t < 0.24) {
+      final bool flash = ((t * 32).floor() % 2) == 0;
+      final List<_RenderQuad> quads = _computeBoxQuads(
+        center: errCenter,
+        halfExtents: _Vec3(0.49 + t * 0.4, 0.49 + t * 0.4, 0.49 + t * 0.4),
+        baseColor: flash ? const Color(0xFFEF4444) : const Color(0xFFFFFFFF),
+        topColor: flash ? const Color(0xFFFCA5A5) : const Color(0xFFFFFFFF),
+        sideColor: flash ? const Color(0xFFB91C1C) : const Color(0xFFE5E7EB),
+        specularColor: const Color(0xFFFFFFFF),
+        edgeColor: const Color(0xFFFEF08A),
+        alpha: 0.95,
+      );
+      if (quads.isNotEmpty) {
+        ops.add(
+          _DrawOp(
+            depth: (errCenter - camera.camPos).dot(camera.forward),
+            draw: (Canvas c2) => _drawQuads(c2, quads),
+          ),
+        );
+      }
+    } else {
+      for (final DebrisParticle p in explosion.debris) {
+        final double dt = (t - 0.24) * 1.15;
+        final _Vec3 pos = _Vec3(
+          p.origin.x + p.velocity.x * dt,
+          p.origin.y + p.velocity.y * dt - 4.9 * dt * dt,
+          p.origin.z + p.velocity.z * dt,
+        );
+        if (pos.y < _pedestalTop) continue;
+        final List<_RenderQuad> quads = _computeBoxQuads(
+          center: pos,
+          halfExtents: _Vec3(p.size, p.size, p.size),
+          baseColor: p.color,
+          topColor: p.color,
+          sideColor: p.color,
+          specularColor: const Color(0xFFFFFFFF),
+          edgeColor: const Color(0xFF111827),
+          alpha: (1.0 - t).clamp(0.0, 1.0),
+        );
+        if (quads.isNotEmpty) {
+          ops.add(
+            _DrawOp(
+              depth: (pos - camera.camPos).dot(camera.forward),
+              draw: (Canvas c2) => _drawQuads(c2, quads),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  void drawWave(
+    Canvas canvas,
+    Rect fullRect,
+    VoxelExplosionState explosion,
+    double halfSpan,
+    double halfDepthSpan,
+  ) {
+    final double t = explosion.progress;
+    final _Vec3 errCenter = _Vec3(
+      explosion.col - halfSpan,
+      _pedestalTop + explosion.layer + 0.5,
+      explosion.row - halfDepthSpan,
+    );
+    final _ProjectedPoint? p = camera.project(errCenter);
+    if (p != null && t >= 0.22) {
+      final double waveT = ((t - 0.22) / 0.78).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        p.offset,
+        18.0 + waveT * 150.0,
+        Paint()
+          ..color = Color.lerp(
+            const Color(0xFFF97316),
+            const Color(0x00EF4444),
+            waveT,
+          )!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (1.0 - waveT) * 7.0,
+      );
+    }
+    if (t < 0.5) {
+      canvas.drawRect(
+        fullRect,
+        Paint()..color = Color.fromRGBO(239, 68, 68, (0.5 - t) * 0.34),
+      );
     }
   }
 
@@ -1090,9 +1150,6 @@ class _VoxelWorldPainter extends CustomPainter {
     }
     return quads;
   }
-
-  @override
-  bool shouldRepaint(covariant _VoxelWorldPainter oldDelegate) => true;
 }
 
 class _Vec3 {
@@ -1127,6 +1184,7 @@ class _CameraBasis {
     required this.right,
     required this.up,
     required this.focal,
+    this.orthographic = false,
     required this.center,
   });
 
@@ -1135,11 +1193,12 @@ class _CameraBasis {
   final _Vec3 right;
   final _Vec3 up;
   final double focal;
+  final bool orthographic;
   final Offset center;
 
   _ProjectedPoint? project(_Vec3 world) {
     final _Vec3 d = world - camPos;
-    final double z = d.dot(forward);
+    final double z = orthographic ? 1 : d.dot(forward);
     if (z <= 0.15) return null;
     final double x = d.dot(right);
     final double y = d.dot(up);
