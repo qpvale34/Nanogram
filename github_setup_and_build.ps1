@@ -64,101 +64,17 @@ try {
     }
     Write-Host "Giris yapilan GitHub hesabi: $GhUser" -ForegroundColor Green
 
-    # 2. .github/workflows/build-android-apk.yml dosyasini olustur
-    Write-Step "2/6 - .github\workflows\build-android-apk.yml olusturuluyor..."
+    # 2. Mevcut .github/workflows/build-android-apk.yml dosyasini kontrol et ve oku
+    Write-Step "2/6 - .github\workflows\build-android-apk.yml kontrol ediliyor..."
     $WorkflowDir = Join-Path $PSScriptRoot ".github\workflows"
-    if (-not (Test-Path $WorkflowDir)) {
-        New-Item -ItemType Directory -Path $WorkflowDir -Force | Out-Null
+    $WorkflowPath = Join-Path $WorkflowDir "build-android-apk.yml"
+    if (-not (Test-Path $WorkflowPath)) {
+        throw "Workflow dosyasi bulunamadi: $WorkflowPath"
     }
     $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    $WorkflowYaml = @'
-name: Build Android Release APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build-apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Free disk space
-        run: |
-          df -h
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
-          sudo apt-get clean
-          df -h
-
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Cache Pub dependencies
-        uses: actions/cache@v4
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.0'
-          channel: 'stable'
-          cache: true
-
-      - name: Install dependencies
-        run: |
-          flutter --version
-          flutter pub get
-
-      - name: Analyze & Test
-        run: |
-          flutter analyze
-          flutter test
-
-      - name: Configure Gradle for Linux CI
-        run: |
-          if [ -f android/gradle.properties ]; then
-            sed -i '/^org\.gradle\.java\.home=/d' android/gradle.properties
-            sed -i '/^org\.gradle\.jvmargs=/d' android/gradle.properties
-            sed -i '/^org\.gradle\.caching=/d' android/gradle.properties
-            sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
-            echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
-            echo "org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" >> android/gradle.properties
-            echo "org.gradle.caching=true" >> android/gradle.properties
-            echo "org.gradle.parallel=true" >> android/gradle.properties
-          fi
-
-      - name: Build Android test APK (arm64 profile)
-        run: flutter build apk --profile --target-platform android-arm64 --split-debug-info=build/symbols
-
-      - name: Archive debug symbols
-        run: cd build && zip -r symbols.zip symbols
-
-      - name: Upload APK and debug symbols
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-release-apk
-          path: |
-            build/app/outputs/flutter-apk/app-profile.apk
-            build/symbols.zip
-          retention-days: 14
-'@
+    $WorkflowYaml = [System.IO.File]::ReadAllText($WorkflowPath, $Utf8NoBom)
     $WorkflowYaml = ($WorkflowYaml -replace "`r`n", "`n").TrimEnd() + "`n"
-    $WorkflowPath = Join-Path $WorkflowDir "build-android-apk.yml"
-    [System.IO.File]::WriteAllText($WorkflowPath, $WorkflowYaml, $Utf8NoBom)
-    Write-Host "Workflow yazildi: $WorkflowPath" -ForegroundColor Green
+    Write-Host "Workflow bulundu: $WorkflowPath" -ForegroundColor Green
 
     # 3. Git repo/remote hazirla, commit ve push
     Write-Step "3/6 - Git deposu ve GitHub remote ayarlaniyor..."
@@ -341,7 +257,12 @@ jobs:
     Write-Host "Build Commit: $TargetSha" -ForegroundColor Green
     Write-Host "Build Linki : $RunUrl" -ForegroundColor Yellow
     gh run watch $RunId --repo $RepoFull --exit-status
-    Assert-LastExit "gh run watch"
+    if ($LASTEXITCODE -ne 0) {
+        $watchExitCode = $LASTEXITCODE
+        Write-Host "`nBuild basarisiz oldu. Hata loglari:" -ForegroundColor Red
+        gh run view $RunId --repo $RepoFull --log-failed
+        throw "GitHub Actions build basarisiz oldu (Cikis kodu: $watchExitCode). Run URL: $RunUrl"
+    }
 
     # 6. Uretilen APK ve sembolleri indir ve klasoru ac
     Write-Step "6/6 - APK ve debug sembolleri indiriliyor..."
