@@ -71,102 +71,154 @@ class MenuScreen extends StatelessWidget {
       ),
       child: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.view_in_ar_outlined, size: 42, color: cyan),
-                const SizedBox(height: 12),
-                const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'NANOGRAM 3D',
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                      color: Color(0xFFE4FCFF),
-                      shadows: [Shadow(color: cyan, blurRadius: 16)],
-                    ),
+          builder: (context, constraints) {
+            final compact = constraints.maxHeight < 720;
+            // Leave room for all four controls, the legal link and the masthead.
+            final heroHeight = (constraints.maxHeight - (compact ? 388 : 439))
+                .clamp(145.0, 480.0);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 16).clamp(
+                    0.0,
+                    double.infinity,
                   ),
                 ),
-                SizedBox(
-                  height: (constraints.maxHeight * 0.30).clamp(135.0, 300.0),
-                  child: kBuiltInPuzzles.every((p) => solvedIds.contains(p.id))
-                      ? const GoldCup()
-                      : Glb3DViewer(
-                          assetPath: kBuiltInPuzzles.first.glbAssetPath,
-                          initialZoom: 1.55,
-                          materialStyle: MaterialStyle.metal,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!compact) ...const [
+                          Icon(
+                            Icons.view_in_ar_outlined,
+                            size: 42,
+                            color: cyan,
+                          ),
+                          SizedBox(height: 10),
+                        ],
+                        const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'NANOGRAM 3D',
+                            style: TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1,
+                              color: Color(0xFFE4FCFF),
+                              shadows: [Shadow(color: cyan, blurRadius: 16)],
+                            ),
+                          ),
                         ),
-                ),
-                NeonMenuButton(
-                  key: const ValueKey('menu_new_game_button'),
-                  label: 'Nanogram 3D',
-                  icon: Icons.play_arrow_rounded,
-                  highlighted: true,
-                  neonColor: cyan,
-                  onTap: () => _choose(context, hex: false),
-                ),
-                const SizedBox(height: 10),
-                NeonMenuButton(
-                  key: const ValueKey('free_mode_button'),
-                  label: 'Hekzagram 3D',
-                  icon: Icons.explore_rounded,
-                  highlighted: true,
-                  neonColor: cyan,
-                  onTap: () => _choose(context, hex: true),
-                ),
-                const SizedBox(height: 10),
-                NeonMenuButton(
-                  key: const ValueKey('menu_premium'),
-                  label: premium ? 'PREMIUM AKTİF' : 'PREMIUM',
-                  icon: premium
-                      ? Icons.workspace_premium_rounded
-                      : Icons.diamond_outlined,
-                  highlighted: true,
-                  neonColor: const Color(0xffffd374),
-                  onTap: () {
-                    GameFeedback.button(context);
-                    onPremium();
-                  },
-                ),
-                const SizedBox(height: 10),
-                NeonMenuButton(
-                  key: const ValueKey('menu_settings_button'),
-                  label: 'AYARLAR',
-                  icon: Icons.settings_rounded,
-                  highlighted: true,
-                  neonColor: cyan,
-                  onTap: () {
-                    GameFeedback.button(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            SettingsScreen(solvedCount: solvedIds.length),
+                      ],
+                    ),
+                    SizedBox(
+                      height: heroHeight,
+                      child:
+                          kBuiltInPuzzles.every((p) => solvedIds.contains(p.id))
+                          ? const GoldCup()
+                          : ClipRect(
+                              child: Center(
+                                child: AspectRatio(
+                                  aspectRatio: 1,
+                                  // The pedestal projects farther below the pivot
+                                  // than the heart extends above it.
+                                  child: FractionalTranslation(
+                                    translation: const Offset(0, -.15),
+                                    child: Glb3DViewer(
+                                      assetPath:
+                                          kBuiltInPuzzles.first.glbAssetPath,
+                                      initialZoom: 1.65,
+                                      materialStyle: MaterialStyle.metal,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          NeonMenuButton(
+                            key: const ValueKey('menu_new_game_button'),
+                            label: 'Nanogram 3D',
+                            icon: Icons.play_arrow_rounded,
+                            highlighted: true,
+                            neonColor: cyan,
+                            onTap: () => _choose(context, hex: false),
+                          ),
+                          const SizedBox(height: 10),
+                          NeonMenuButton(
+                            key: const ValueKey('free_mode_button'),
+                            label: 'Hekzagram 3D',
+                            icon: Icons.explore_rounded,
+                            highlighted: true,
+                            neonColor: cyan,
+                            onTap: () => _choose(context, hex: true),
+                          ),
+                          const SizedBox(height: 10),
+                          NeonMenuButton(
+                            key: const ValueKey('menu_premium'),
+                            label: premium ? 'PREMIUM AKTİF' : 'PREMIUM',
+                            icon: premium
+                                ? Icons.workspace_premium_rounded
+                                : Icons.diamond_outlined,
+                            highlighted: true,
+                            neonColor: const Color(0xffffd374),
+                            onTap: () {
+                              GameFeedback.button(context);
+                              onPremium();
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          NeonMenuButton(
+                            key: const ValueKey('menu_settings_button'),
+                            label: 'AYARLAR',
+                            icon: Icons.settings_rounded,
+                            highlighted: true,
+                            neonColor: cyan,
+                            onTap: () {
+                              GameFeedback.button(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => SettingsScreen(
+                                    solvedCount: solvedIds.length,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () {
+                              GameFeedback.button(context);
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const LegalScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Gizlilik ve kullanım sözleşmesi',
+                              style: TextStyle(
+                                color: Color(0xFF9DBAC7),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                TextButton(
-                  onPressed: () {
-                    GameFeedback.button(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const LegalScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Gizlilik ve kullanım sözleşmesi',
-                    style: TextStyle(color: Color(0xFF9DBAC7), fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

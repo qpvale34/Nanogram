@@ -11,7 +11,15 @@ enum OreType {
   turquoise,
   pearl,
   rose,
+  copper,
+  jade,
+  silver,
+  garnet,
 }
+
+final List<OreType> nanogramOres = OreType.values
+    .take(10)
+    .toList(growable: false);
 
 enum MaterialStyle { wood, stone, metal, glass }
 
@@ -38,6 +46,14 @@ extension OreTypeMeta on OreType {
         return 'İnci';
       case OreType.rose:
         return 'Pembe Kuvars';
+      case OreType.copper:
+        return 'Bakır';
+      case OreType.jade:
+        return 'Yeşim';
+      case OreType.silver:
+        return 'Gümüş';
+      case OreType.garnet:
+        return 'Lal';
     }
   }
 
@@ -63,6 +79,14 @@ extension OreTypeMeta on OreType {
         return 'İnci';
       case OreType.rose:
         return 'Kuvars';
+      case OreType.copper:
+        return 'Bakır';
+      case OreType.jade:
+        return 'Yeşim';
+      case OreType.silver:
+        return 'Gümüş';
+      case OreType.garnet:
+        return 'Lal';
     }
   }
 
@@ -88,6 +112,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFF8FAFC);
       case OreType.rose:
         return const Color(0xFFEC4899);
+      case OreType.copper:
+        return const Color(0xFFB85D3B);
+      case OreType.jade:
+        return const Color(0xFF2E6F5E);
+      case OreType.silver:
+        return const Color(0xFF9EA7B3);
+      case OreType.garnet:
+        return const Color(0xFF7A1C32);
     }
   }
 
@@ -113,6 +145,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFFFFFF);
       case OreType.rose:
         return const Color(0xFFF472B6);
+      case OreType.copper:
+        return const Color(0xFFD9805B);
+      case OreType.jade:
+        return const Color(0xFF47947F);
+      case OreType.silver:
+        return const Color(0xFFC4CCD6);
+      case OreType.garnet:
+        return const Color(0xFFA32B47);
     }
   }
 
@@ -138,6 +178,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFCBD5E1);
       case OreType.rose:
         return const Color(0xFFBE185D);
+      case OreType.copper:
+        return const Color(0xFF8E4124);
+      case OreType.jade:
+        return const Color(0xFF1F5244);
+      case OreType.silver:
+        return const Color(0xFF77808C);
+      case OreType.garnet:
+        return const Color(0xFF591122);
     }
   }
 
@@ -163,6 +211,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFF64748B);
       case OreType.rose:
         return const Color(0xFF831843);
+      case OreType.copper:
+        return const Color(0xFF5C2612);
+      case OreType.jade:
+        return const Color(0xFF12332A);
+      case OreType.silver:
+        return const Color(0xFF4E5661);
+      case OreType.garnet:
+        return const Color(0xFF380814);
     }
   }
 
@@ -188,6 +244,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFFFFFF);
       case OreType.rose:
         return const Color(0xFFFCE7F3);
+      case OreType.copper:
+        return const Color(0xFFFFD8C4);
+      case OreType.jade:
+        return const Color(0xFFC2EDE0);
+      case OreType.silver:
+        return const Color(0xFFF0F4F8);
+      case OreType.garnet:
+        return const Color(0xFFFFC9D6);
     }
   }
 
@@ -213,6 +277,14 @@ extension OreTypeMeta on OreType {
         return const Color(0xFFFFFFFF);
       case OreType.rose:
         return const Color(0xFFFDF2F8);
+      case OreType.copper:
+        return const Color(0xFFFFEDE3);
+      case OreType.jade:
+        return const Color(0xFFE0F7F0);
+      case OreType.silver:
+        return const Color(0xFFFFFFFF);
+      case OreType.garnet:
+        return const Color(0xFFFFE5EC);
     }
   }
 
@@ -238,6 +310,14 @@ extension OreTypeMeta on OreType {
         return 909;
       case OreType.rose:
         return 1010;
+      case OreType.copper:
+        return 1111;
+      case OreType.jade:
+        return 1212;
+      case OreType.silver:
+        return 1313;
+      case OreType.garnet:
+        return 1414;
     }
   }
 }

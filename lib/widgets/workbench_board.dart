@@ -242,7 +242,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                 height: 92,
                 child: Row(
                   children: [
-                    for (final ore in OreType.values.take(5))
+                    for (final ore in nanogramOres.take(5))
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -265,8 +265,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final rowOres in [
-                    OreType.values.take(5),
-                    OreType.values.skip(5),
+                    nanogramOres.take(5),
+                    nanogramOres.skip(5),
                   ])
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

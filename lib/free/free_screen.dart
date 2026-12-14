@@ -51,7 +51,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   final _camera = GlobalKey<FreeViewState>();
   final _scroll = ScrollController();
   bool _rotating = false;
-  final _history = <Cell>[];
   final _runs = <String, HexRun>{};
   HexRun get run => _runs[model.id]!;
   int get _index => blueprints.indexOf(model);
@@ -257,7 +256,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       if (_scroll.hasClients) _scroll.jumpTo(0);
       _celebrate = false;
       _message = null;
-      _history.clear();
       _tools = next.cells.values.map((p) => p.tool).toSet().toList();
       _selected = null;
       _updateTools();
@@ -278,7 +276,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       _pendingCell = null;
       _explodingCell = cell;
       if (widget.hard) {
-        _history.clear();
         run.placed = {};
         _updateTools();
       }
@@ -357,9 +354,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       if (cell == null) {
         run.demo = true;
         run.placed = model.cells.keys.toSet();
-        _history.clear();
       } else {
-        _history.add(cell);
         run.placed = {...placed, cell};
       }
       _message = null;
@@ -378,19 +373,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     });
     if (complete) GameAudio.play('win_chimes');
     if (!complete && _clock == null) _startClock();
-    _track(_save());
-  }
-
-  void _undo() {
-    if (_history.isEmpty) return;
-    final cell = _history.removeLast();
-    setState(() {
-      run.placed = {...placed}..remove(cell);
-
-      _celebrate = false;
-      _message = null;
-      _updateTools();
-    });
     _track(_save());
   }
 
@@ -666,14 +648,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ),
         ),
         _preview(),
-        if (!complete && !_showCup)
-          IconButton(
-            tooltip: 'Geri al',
-            onPressed: _history.isEmpty ? null : _undo,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 34, minHeight: 40),
-            icon: const Icon(Icons.undo_rounded),
-          ),
         BenchTools(
           onOpened: _pauseMenu,
           onCanceled: _resumeMenu,

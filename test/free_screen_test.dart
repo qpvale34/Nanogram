@@ -21,7 +21,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.runAsync(() async {
-        await Future.wait(blueprints.map(FreeMesh.load));
+        await Future.wait(blueprints.take(2).map(FreeMesh.load));
       });
       await tester.pumpWidget(
         const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
@@ -30,7 +30,7 @@ void main() {
 
       expect(find.byType(FreeView), findsOneWidget);
       expect(find.text('Hekzagram 3D · TestPlayer'), findsOneWidget);
-      expect(find.text('0/9 kupa'), findsOneWidget);
+      expect(find.text('0/${blueprints.length} kupa'), findsOneWidget);
       expect(find.byKey(const ValueKey('home_menu_button')), findsOneWidget);
       expect(find.byType(BackButton), findsNothing);
       final initialView = tester.widget<FreeView>(find.byType(FreeView));

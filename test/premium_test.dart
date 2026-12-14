@@ -26,7 +26,7 @@ void main() {
       expect(find.text('Reklamsız oyun'), findsOneWidget);
       expect(find.text('2–5. aşamalarda 12 ek model.'), findsOneWidget);
       expect(
-        find.text('2. ve 3. aşamalarda ilerledikçe 6 ek model açılır.'),
+        find.text('2–5. aşamalarda ilerledikçe 12 ek model açılır.'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('premium_code')), findsOneWidget);

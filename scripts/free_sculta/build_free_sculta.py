@@ -1,5 +1,5 @@
 # Free Sculta build & verification script
-# Generates assets/models/free_{cube,wedge,cylinder,ring,star,brick,pyramid}.glb
+# Generates assets/models/free_{cube,wedge,cylinder,ring,star,brick,pyramid,hexagon,crystal,dome,column}.glb
 import shutil
 import subprocess
 import sys
@@ -11,7 +11,10 @@ SCULTA_DIR = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "assets" / "models"
 SCULTA_CLI = shutil.which("sculta") or "C:/tools/node24/sculta.cmd"
 
-SHAPES = ["cube", "wedge", "cylinder", "ring", "star", "brick", "pyramid"]
+SHAPES = [
+    "cube", "wedge", "cylinder", "ring", "star", "brick", "pyramid",
+    "hexagon", "crystal", "dome", "column",
+]
 
 
 def run_sculta(name: str) -> None:

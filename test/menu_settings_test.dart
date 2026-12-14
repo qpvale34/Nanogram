@@ -6,8 +6,37 @@ import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/screens/menu_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/screens/player_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
+import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
+  testWidgets('Landing controls anchor below the enlarged heart', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final size in [
+      const Size(320, 568),
+      const Size(360, 640),
+      const Size(390, 844),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pump();
+      final hero = find.byType(Glb3DViewer);
+      final start = tester.getRect(
+        find.byKey(const ValueKey('menu_new_game_button')),
+      );
+      final last = tester.getRect(
+        find.byKey(const ValueKey('menu_settings_button')),
+      );
+      expect(tester.widget<Glb3DViewer>(hero).initialZoom, greaterThan(1.55));
+      expect(tester.getSize(hero).height, greaterThan(size.height * .30));
+      expect(tester.getRect(hero).bottom, lessThanOrEqualTo(start.top));
+      expect(last.bottom, inInclusiveRange(size.height - 80, size.height));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets(
     'Settings persist, sound follows play, and home preserves the board',
     (tester) async {

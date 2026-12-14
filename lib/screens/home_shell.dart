@@ -205,7 +205,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           : _settings.menuMusicVolume,
       playing: !_appPaused,
       track: _inFree
-          ? 'game${_hexStage + 1}'
+          ? (_hexStage == 5 ? 'game' : 'game${_hexStage + 1}')
           : _inPlay
           ? (_stage == 1 ? 'game' : 'game$_stage')
           : 'menu',

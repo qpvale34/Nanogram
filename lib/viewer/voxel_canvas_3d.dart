@@ -250,8 +250,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     try {
       final puzzleId = widget.puzzle.id;
       final ores = widget.puzzle.stage <= 3
-          ? OreType.values.take(5)
-          : OreType.values;
+          ? nanogramOres.take(5)
+          : nanogramOres;
       final mesh = await GlbLoader.fromAsset(assetPath);
       final blocks = await Future.wait(
         ores.map((ore) => TrophyBlocks.forOre(ore, puzzleId: puzzleId)),

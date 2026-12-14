@@ -23,18 +23,18 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final store = FreeStore('ADA');
-      for (final b in blueprints.take(8)) {
+      for (final b in blueprints.take(blueprints.length - 1)) {
         await store.save(b, b.cells.keys.toSet(), seconds: 10, errors: 2);
       }
 
-      final last = blueprints[8];
+      final last = blueprints.last;
       final missingEntry = last.cells.entries.first;
       final prefilled = last.cells.keys.toSet()..remove(missingEntry.key);
       await store.save(last, prefilled, seconds: 10, errors: 2);
       await store.select(last);
 
       await tester.runAsync(() async {
-        await Future.wait([...blueprints, hexCup].map(FreeMesh.load));
+        await Future.wait([last, hexCup].map(FreeMesh.load));
       });
 
       await tester.pumpWidget(
@@ -109,7 +109,7 @@ void main() {
       await tester.tap(find.text('Hızlı Çöz'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Senin skorun: 0'), findsOneWidget);
-      expect(find.text('1/9 kupa'), findsOneWidget);
+      expect(find.text('1/${blueprints.length} kupa'), findsOneWidget);
       final run = (await store.loadRuns([third]))[third.id]!;
       expect(run.demo, isTrue);
       expect(run.won, isTrue);
@@ -179,7 +179,7 @@ void main() {
       );
       await store.select(b);
       await tester.runAsync(() async {
-        await Future.wait(blueprints.take(4).map(FreeMesh.load));
+        await Future.wait([blueprints[2], blueprints[3]].map(FreeMesh.load));
       });
       int requests = 0;
       await tester.pumpWidget(

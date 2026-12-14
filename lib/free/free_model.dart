@@ -1,6 +1,18 @@
 import '../models/nonogram_puzzle.dart';
 
-enum BlockShape { cube, wedge, cylinder, ring, star, brick, pyramid }
+enum BlockShape {
+  cube,
+  wedge,
+  cylinder,
+  ring,
+  star,
+  brick,
+  pyramid,
+  hexagon,
+  crystal,
+  dome,
+  column,
+}
 
 extension ShapeName on BlockShape {
   String get label => const [
@@ -11,6 +23,10 @@ extension ShapeName on BlockShape {
     'Yıldız',
     'Tuğla',
     'Piramit',
+    'Altıgen',
+    'Kristal',
+    'Kubbe',
+    'Sütun',
   ][index];
 }
 

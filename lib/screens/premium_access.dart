@@ -181,7 +181,7 @@ class _BenefitsCard extends StatelessWidget {
         _BenefitRow(
           icon: Icons.hexagon_outlined,
           title: 'Hekzagram 3D',
-          text: '2. ve 3. aşamalarda ilerledikçe 6 ek model açılır.',
+          text: '2–5. aşamalarda ilerledikçe 12 ek model açılır.',
         ),
       ],
     ),

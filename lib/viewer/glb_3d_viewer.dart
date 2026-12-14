@@ -606,7 +606,11 @@ class TrophyBlocks {
         OreType.amber ||
         OreType.turquoise ||
         OreType.pearl ||
-        OreType.rose => ('heart', 'ruby_gloss'),
+        OreType.rose ||
+        OreType.copper ||
+        OreType.jade ||
+        OreType.silver ||
+        OreType.garnet => ('heart', 'ruby_gloss'),
       };
       final puzzle = kBuiltInPuzzles.where((p) => p.id == puzzleId).firstOrNull;
       final usePuzzle =
@@ -657,13 +661,7 @@ class TrophyBlocks {
         );
       }
       final finish =
-          !usePuzzle &&
-              (ore == OreType.obsidian ||
-                  ore == OreType.amethyst ||
-                  ore == OreType.amber ||
-                  ore == OreType.turquoise ||
-                  ore == OreType.pearl ||
-                  ore == OreType.rose)
+          !usePuzzle && material == 'ruby_gloss' && ore != OreType.ruby
           ? GlbMaterial(
               baseColor: ore.baseColor,
               metallic: 0.92,

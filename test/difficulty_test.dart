@@ -17,7 +17,7 @@ void main() {
   });
 
   for (final hard in [false, true]) {
-    testWidgets('Hekzagram retry, save and undo (hard=$hard)', (tester) async {
+    testWidgets('Hekzagram retry and save (hard=$hard)', (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -78,10 +78,7 @@ void main() {
       await tester.pumpAndSettle();
       final expected = hard ? isEmpty : equals({first.key});
       expect(board().placed, expected);
-      final undo = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.undo_rounded),
-      );
-      expect(undo.onPressed, hard ? isNull : isNotNull);
+      expect(find.byIcon(Icons.undo_rounded), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(app);

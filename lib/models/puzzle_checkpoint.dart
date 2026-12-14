@@ -114,7 +114,7 @@ class PuzzleCheckpoint {
 
   static OreType? _oreByName(String? name) {
     if (name == null) return null;
-    for (final ore in OreType.values) {
+    for (final ore in nanogramOres) {
       if (ore.name == name) return ore;
     }
     return null;

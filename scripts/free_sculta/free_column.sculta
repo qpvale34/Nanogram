@@ -1,0 +1,5 @@
+# Free Column: pillar with pedestal and cap in glTF Y-up
+pedestal = box(0.78, 0.78, 0.18) | move(0, 0, -0.365)
+shaft = cyl(0.24, 0.56, segs=12, axis=z)
+cap = box(0.78, 0.78, 0.18) | move(0, 0, 0.365)
+column = add(add(pedestal, shaft), cap) | bevel(all, 0.02, segs=1)

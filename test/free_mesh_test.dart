@@ -2,10 +2,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_model.dart';
+import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'advanced ores keep their own colors without expanding the Nanogram tray',
+    () async {
+      expect(nanogramOres, hasLength(10));
+      for (final ore in [
+        OreType.copper,
+        OreType.jade,
+        OreType.silver,
+        OreType.garnet,
+      ]) {
+        expect(nanogramOres, isNot(contains(ore)));
+        final icon = await FreeMesh.icon((ore, BlockShape.hexagon));
+        expect(
+          icon.materials.single.baseColor,
+          ore.baseColor,
+          reason: ore.label,
+        );
+      }
+    },
+  );
 
   test('Preview, placed Sculta pieces and tray share materials and cell coordinates', () async {
     final shapes = <BlockShape>{};

@@ -1,3 +1,4 @@
+import 'advanced_blueprints.dart';
 import 'free_model.dart';
 import '../models/nonogram_puzzle.dart';
 
@@ -11,6 +12,7 @@ final List<Blueprint> blueprints = [
   _buildRocketLaunchpad(),
   _buildClockTower(),
   _buildTieredPalace(),
+  ...advancedBlueprints,
 ];
 
 Blueprint _buildHouse() {

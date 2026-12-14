@@ -1,0 +1,2 @@
+# Free Hexagon: vertical hexagonal prism in glTF Y-up (Z-axis in Sculta Z-up)
+hexagon = cyl(0.455, 0.91, segs=6, axis=z) | bevel(all, 0.04, segs=1)
