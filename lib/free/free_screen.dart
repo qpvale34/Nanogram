@@ -105,7 +105,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _startClock() {
     _clock?.cancel();
     _clock = null;
-    if (_current == null || _paused || _modal || _busy) return;
+    if (_current == null || _paused || _modal || _busy || _paid(model)) return;
     _elapsed.value = run.seconds;
     widget.onStageChanged?.call(_stage);
     if (complete || _showCup) return;
@@ -191,6 +191,20 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(FreeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.premium == oldWidget.premium) return;
+    _premium = widget.premium;
+    if (!_premium) _showCup = false;
+    if (_current == null) return;
+    if (_paid(model)) {
+      _stopClock();
+    } else {
+      _startClock();
+    }
   }
 
   @override
@@ -762,6 +776,28 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                   ),
                 )
               : const CircularProgressIndicator(),
+        ),
+      );
+    }
+    if (_paid(model)) {
+      return Scaffold(
+        appBar: _header(),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton(
+                onPressed: () => _chooseModel(model),
+                child: Text(
+                  context.tr('Premium ile devam et', 'Continue with Premium'),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _chooseModel(blueprints.first),
+                child: Text(context.tr('İlk aşamaya dön', 'Return to Stage 1')),
+              ),
+            ],
+          ),
         ),
       );
     }

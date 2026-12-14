@@ -226,7 +226,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       if (!widget.active) _saveCheckpoint();
       _runClock();
     }
-    if (oldWidget.premium != widget.premium && widget.premium) {
+    if (oldWidget.premium != widget.premium) {
+      if (_isLocked(_activePuzzle)) _saveCheckpoint(expiring: true);
       _runClock();
     }
     if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
@@ -289,8 +290,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     widget.onCheckpoint?.call(data);
   }
 
-  void _saveCheckpoint() {
-    if (_puzzleCompleted || _demo || _isLocked(_activePuzzle)) return;
+  void _saveCheckpoint({bool expiring = false}) {
+    if (_puzzleCompleted || _demo || (!expiring && _isLocked(_activePuzzle))) {
+      return;
+    }
     // A paused ticker may not finish the placement before the app is closed.
     final cell = _pendingCell;
     final miss =
@@ -668,7 +671,22 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   Widget build(BuildContext context) {
     if (_isLocked(_activePuzzle)) {
       return Center(
-        child: Text(context.tr('Premium gerekli', 'Premium required')),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FilledButton(
+              onPressed: widget.onRequestPremium,
+              child: Text(
+                context.tr('Premium ile devam et', 'Continue with Premium'),
+              ),
+            ),
+            if (widget.puzzle == null)
+              TextButton(
+                onPressed: () => _selectPuzzle(0),
+                child: Text(context.tr('İlk aşamaya dön', 'Return to Stage 1')),
+              ),
+          ],
+        ),
       );
     }
     final nextModel = _nextModelIndex;

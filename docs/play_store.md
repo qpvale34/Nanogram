@@ -6,7 +6,11 @@ Android uygulama kimliği ve ad alanı `com.nanogram3d.app`. Eski paketle aynı 
 
 `flutter run` ile debug, `flutter build apk --profile --target-platform android-arm64` ile ARM64 deneme paketi oluşturulur. GitHub test iş akışı da profile APK üretir. İndirme betiğiyle uyum için arşiv adı `android-release-apk` olarak kalır.
 
-Premium ekranında geliştirme kodu yalnızca debug ve profile derlemelerinde görünür. Kod yerel bir test yetkisi verir. Uygulama verilerini temizlemek test yetkisini, puanları ve ilerlemeyi siler. Release derlemesi bu yetkiyi okumaz.
+Kalıcı Premium için Google Play butonu henüz pasif. Eski geliştirme kodu ve yerel test yetkisi geçersiz. Android'de yalnızca Google AdMob örnek uygulama kimliği ve test birimleri kullanılır. Test reklamları gelir sağlamaz.
+
+Ödüllü reklamı tamamlayın. İki oyunda da reklamların 30 dakika kaybolduğunu, uygulamayı kapatıp açınca sürenin devam ettiğini ve süre bitince ücretli aşamanın durduğunu doğrulayın. Reklamı atlamak veya yükleme hatası erişim vermemeli. Ayarlardan bir oyunu sıfırlamak diğer oyunu ve Premium süresini etkilememeli.
+
+Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlayın. Gerekli kullanıcı izinlerini ve bölgesel rıza akışını reklam SDK’sını başlatmadan önce uygulayın. Hedef yaş grubuna göre reklam politikalarını, gizlilik metinlerini ve Play beyanlarını güncelleyin. Oynanabilir içerik veya video seçimini ağ yapar. Yerel zaman damgası test içindir. Canlı sürümde ödülü ve süreyi sunucuda doğrulayın.
 
 ## Mağaza paketi
 

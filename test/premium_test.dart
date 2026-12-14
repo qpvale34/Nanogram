@@ -1,3 +1,5 @@
+import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
+import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,8 +8,32 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
+  testWidgets('Pass expires exactly 30 minutes after reward across restarts', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'development_premium_v1': true});
+    final pass = PremiumPass(clock: tester.binding.clock.now);
+    await pass.restore();
+    expect(pass.active, isFalse);
+    await pass.grantReward();
+    expect(pass.remaining, const Duration(minutes: 30));
+    await tester.pump(const Duration(minutes: 12));
+    pass.dispose();
+    final restored = PremiumPass(clock: tester.binding.clock.now);
+    await restored.restore();
+    expect(restored.remaining, const Duration(minutes: 18));
+    var notified = false;
+    restored.addListener(() => notified = true);
+    await tester.pump(const Duration(minutes: 17, seconds: 59));
+    expect(restored.active, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(restored.active, isFalse);
+    expect(notified, isTrue);
+    restored.dispose();
+  });
+
   testWidgets(
-    'Premium opens via menu_premium, rejects wrong code, accepts 123456 with GoldenHeart, ConfettiOverlay, and premium_done',
+    'Only an earned reward unlocks Premium, including after restart',
     (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
@@ -15,7 +41,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       SharedPreferences.setMockInitialValues({});
-      await tester.pumpWidget(const Nanogram3DApp());
+      var result = RewardResult.unavailable;
+      await tester.pumpWidget(Nanogram3DApp(watchAd: () async => result));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
@@ -29,24 +56,28 @@ void main() {
         find.text('2–5. aşamalarda ilerledikçe 12 ek model açılır.'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('premium_code')), findsOneWidget);
-      expect(find.byKey(const ValueKey('premium_submit')), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const ValueKey('premium_code')),
-        '000000',
+      expect(find.byKey(const ValueKey('premium_code')), findsNothing);
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const ValueKey('premium_purchase')))
+            .enabled,
+        false,
       );
-      await tester.ensureVisible(find.byKey(const ValueKey('premium_submit')));
-      await tester.tap(find.byKey(const ValueKey('premium_submit')));
-      await tester.pump();
-      expect(find.text('Kod hatalı. Tekrar dene.'), findsOneWidget);
-
-      await tester.enterText(
-        find.byKey(const ValueKey('premium_code')),
-        '123456',
-      );
-      await tester.ensureVisible(find.byKey(const ValueKey('premium_submit')));
-      await tester.tap(find.byKey(const ValueKey('premium_submit')));
+      final reward = find.byKey(const ValueKey('premium_reward'));
+      for (final status in [RewardResult.unavailable, RewardResult.skipped]) {
+        result = status;
+        await tester.ensureVisible(reward);
+        await tester.tap(reward);
+        await tester.pumpAndSettle();
+        expect(
+          (await SharedPreferences.getInstance()).containsKey(PremiumPass.key),
+          false,
+        );
+        expect(find.byType(GoldenHeart), findsNothing);
+      }
+      result = RewardResult.earned;
+      await tester.ensureVisible(reward);
+      await tester.tap(reward);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

@@ -11,13 +11,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/nonogram_puzzle.dart';
 import '../services/game_audio.dart';
+import '../services/game_data_reset.dart';
+import '../services/premium_pass.dart';
+import '../services/sample_ads.dart';
 import '../settings/game_settings.dart';
 import '../widgets/game_app_bar.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, required this.pass, this.watchAd});
+  final PremiumPass pass;
+  final Future<RewardResult> Function()? watchAd;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -37,8 +42,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.pass.addListener(_refreshAccess);
+    GameDataReset.changes.addListener(_onReset);
     unawaited(_loadCollection());
   }
+
+  void _refreshAccess() => setState(() {
+    if (!_premium) _showCup = false;
+  });
+
+  void _onReset() => setState(() {
+    if (GameDataReset.changes.value > 0) {
+      _freeName = null;
+      _hexHard = false;
+      _hexStage = 1;
+    } else {
+      _name = '';
+      _started = _inPlay = _showCup = _nanogramHard = _fresh = false;
+      _stage = 1;
+      _checkpoint = null;
+      _slots = {};
+      _solvedIds.clear();
+      _runNumber++;
+    }
+  });
 
   Future<void> _loadCollection() async {
     try {
@@ -48,9 +75,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _freeName = prefs.getString('free_player');
       _hexHard = prefs.getBool('difficulty.hex.hard') ?? false;
       _nanogramHard = prefs.getBool('difficulty.nano.hard') ?? false;
-      setState(() => _premium = PremiumAccess.read(prefs));
       final ids = prefs.getStringList(_collectionKey) ?? [];
-      if (mounted && ids.isNotEmpty) setState(() => _solvedIds.addAll(ids));
+      setState(() => _solvedIds.addAll(ids));
     } on MissingPluginException {
       return;
     } on PlatformException {
@@ -124,7 +150,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   String? _freeName;
-  bool _premium = false;
+  bool get _premium => widget.pass.active;
   String? _checkpoint;
   Map<String, String> _slots = {};
 
@@ -145,9 +171,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Future<bool> _requestPremium() async {
-    final ok = await PremiumAccess.request(context, active: _premium);
-    if (ok && mounted) setState(() => _premium = true);
-    return ok;
+    return PremiumAccess.request(
+      context,
+      pass: widget.pass,
+      watchAd: widget.watchAd,
+    );
   }
 
   Future<void> _saveCheckpoint(String player, String? value) async {
@@ -180,13 +208,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => FreeScreen(
-            player: player,
-            onStageChanged: _hexStageChanged,
-            fresh: !resume,
-            hard: _hexHard,
-            premium: _premium,
-            onRequestPremium: _requestPremium,
+          builder: (_) => ListenableBuilder(
+            listenable: widget.pass,
+            builder: (_, _) => FreeScreen(
+              player: player,
+              onStageChanged: _hexStageChanged,
+              fresh: !resume,
+              hard: _hexHard,
+              premium: _premium,
+              onRequestPremium: _requestPremium,
+            ),
           ),
         ),
       );
@@ -297,6 +328,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.pass.removeListener(_refreshAccess);
+    GameDataReset.changes.removeListener(_onReset);
     _inPlay = false;
     unawaited(GameAudio.configure(effects: 0, ambience: 0, playing: false));
     super.dispose();

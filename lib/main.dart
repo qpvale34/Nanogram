@@ -1,30 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+
+import 'services/premium_pass.dart';
+import 'services/sample_ads.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_shell.dart';
 import 'settings/game_settings.dart';
 
 void main() {
-  runApp(const Nanogram3DApp());
+  final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  runApp(
+    Nanogram3DApp(showAds: android, watchAd: android ? SampleAds.watch : null),
+  );
 }
 
 class Nanogram3DApp extends StatefulWidget {
-  const Nanogram3DApp({super.key});
+  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd});
+  final bool showAds;
+  final Future<RewardResult> Function()? watchAd;
   @override
   State<Nanogram3DApp> createState() => _Nanogram3DAppState();
 }
 
 class _Nanogram3DAppState extends State<Nanogram3DApp> {
   final _controller = GameSettingsController();
+  final _pass = PremiumPass();
   @override
   void initState() {
     super.initState();
     _controller.load();
+    _pass.restore();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _pass.dispose();
     super.dispose();
   }
 
@@ -44,7 +57,36 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
               disableAnimations:
                   media.disableAnimations || settings.reducedMotion,
             ),
-            child: child!,
+            child: ListenableBuilder(
+              listenable: _pass,
+              child: child!,
+              builder: (context, navigator) {
+                final show =
+                    widget.showAds &&
+                    _pass.ready &&
+                    !_pass.active &&
+                    media.size.width - media.padding.horizontal >= 320 &&
+                    media.size.height - media.padding.vertical >= 580 &&
+                    media.viewInsets.bottom == 0;
+                return ColoredBox(
+                  color: const Color(0xff07111e),
+                  child: Column(
+                    children: [
+                      if (show)
+                        const SafeArea(bottom: false, child: SampleBanner()),
+                      Expanded(
+                        key: const ValueKey('routes'),
+                        child: MediaQuery.removePadding(
+                          context: context,
+                          removeTop: show,
+                          child: navigator!,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           );
         },
         title: 'Nanogram 3D',
@@ -68,7 +110,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             indicatorColor: Color(0x28D4AF37),
           ),
         ),
-        home: const HomeShell(),
+        home: HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),
   );

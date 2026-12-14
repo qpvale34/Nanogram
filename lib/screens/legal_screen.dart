@@ -30,13 +30,20 @@ class LegalScreen extends StatelessWidget {
                   'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
                   've puanlarınızı görebilir.\n\n'
                   'Uygulama bu kayıtları bir sunucuya göndermez. Paylaş düğmesi seçtiğiniz '
-                  'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.',
+                  'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.\n\n'
+                  'Android test reklamları internet kullanır. Google Mobile Ads, reklam sunumu ve '
+                  'sahtekârlığı önlemek için IP adresi, cihaz tanımlayıcıları, etkileşim ve '
+                  'tanılama verilerini işleyebilir. Ödüllü reklam isteğe bağlıdır. '
+                  'Premium bitiş zamanı cihazda saklanır.',
               'Nanogram 3D and Hekzagram 3D are played offline. Your player name, '
                   'progress, scores, trophies, and preferences are stored on your device. '
                   'Other players on the same device can see your name and scores on the '
                   'leaderboard.\n\n'
                   'The app does not send these records to a server. The Share button '
-                  'sends the game link and your trophy count to the app you choose.',
+                  'sends the game link and your trophy count to the app you choose.\n\n'
+                  'Android test ads use the internet. Google Mobile Ads may process IP addresses, '
+                  'device identifiers, interactions and diagnostics to serve ads and prevent fraud. '
+                  'Rewarded ads are optional. Your Premium expiry time is stored on this device.',
             ),
           ),
           const SizedBox(height: 14),

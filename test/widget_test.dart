@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/gold_cup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,7 +66,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const Nanogram3DApp());
+    await tester.pumpWidget(
+      Nanogram3DApp(watchAd: () async => RewardResult.earned),
+    );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
     await tester.pumpAndSettle();
@@ -235,21 +238,17 @@ void main() {
         if (i == 2) {
           await tester.tap(find.text('Premium ile aç'));
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('premium_code')), findsOneWidget);
+          expect(find.byKey(const ValueKey('premium_reward')), findsOneWidget);
           await tester.ensureVisible(find.text('Kapat'));
           await tester.tap(find.text('Kapat'));
           await tester.pumpAndSettle();
           expect(find.text('Premium ile aç'), findsOneWidget);
           await tester.tap(find.text('Premium ile aç'));
           await tester.pumpAndSettle();
-          await tester.enterText(
-            find.byKey(const ValueKey('premium_code')),
-            '123456',
-          );
           await tester.ensureVisible(
-            find.byKey(const ValueKey('premium_submit')),
+            find.byKey(const ValueKey('premium_reward')),
           );
-          await tester.tap(find.byKey(const ValueKey('premium_submit')));
+          await tester.tap(find.byKey(const ValueKey('premium_reward')));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
           await tester.tap(find.byKey(const ValueKey('premium_done')));

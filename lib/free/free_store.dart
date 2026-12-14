@@ -50,6 +50,12 @@ class FreeStore {
     });
   }
 
+  static Future<void> flushAll() async {
+    while (_writeQueues.isNotEmpty) {
+      await Future.wait(_writeQueues.values.toList());
+    }
+  }
+
   Future<void> _drainWrites() async {
     final pending = _writeQueues[_prefix];
     if (pending != null) {

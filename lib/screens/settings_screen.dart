@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
+import '../services/game_data_reset.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import '../widgets/neon_menu_button.dart';
@@ -104,11 +105,12 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
-            label: context.tr('Renkler', 'Colors'),
-            icon: Icons.palette_rounded,
+            key: const ValueKey('reset_data'),
+            label: context.tr('Tüm verileri sıfırla', 'Reset all data'),
+            icon: Icons.delete_sweep_rounded,
             highlighted: true,
             neonColor: accent,
-            onTap: () => _openSubpage(context, const _ColorsSettingsPage()),
+            onTap: () => _openSubpage(context, const _ResetDataSettingsPage()),
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
@@ -297,46 +299,133 @@ class _InteractionSettingsPage extends StatelessWidget {
   }
 }
 
-class _ColorsSettingsPage extends StatelessWidget {
-  const _ColorsSettingsPage();
+class _ResetDataSettingsPage extends StatefulWidget {
+  const _ResetDataSettingsPage();
+
+  @override
+  State<_ResetDataSettingsPage> createState() => _ResetDataSettingsState();
+}
+
+class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
+  bool _clearing = false;
+
+  Future<void> _confirmAndReset(
+    BuildContext context, {
+    required bool hex,
+  }) async {
+    GameFeedback.button(context);
+    final gameName = hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            context.tr('Verileri sıfırla', 'Reset data'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          content: Text(
+            context.tr(
+              '$gameName için tüm oyuncuların puanları, kupaları ve yarım kalan modelleri silinecek. İlk modelden başlayacaksınız. Bu işlem geri alınamaz.',
+              'All scores, trophies and unfinished models for every player in $gameName will be deleted. You will start at the first model. This cannot be undone.',
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                GameFeedback.button(dialogContext);
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: Text(context.tr('İptal', 'Cancel')),
+            ),
+            TextButton(
+              key: const ValueKey('reset_confirm'),
+              onPressed: () {
+                GameFeedback.button(dialogContext);
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: Text(context.tr('Onayla', 'Confirm')),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted || _clearing) return;
+
+    setState(() => _clearing = true);
+    try {
+      await GameDataReset.clear(hex: hex);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              '$gameName verileri temizlendi.',
+              '$gameName data cleared.',
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Sıfırlama tamamlanamadı. Tekrar dene.',
+              'Reset incomplete. Please try again.',
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final settings = GameSettingsScope.of(context);
-    final controller = GameSettingsScope.controllerOf(context);
+    final accent = GameSettingsScope.of(context).accent.color;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          context.tr('Renkler', 'Colors'),
-          style: const TextStyle(fontWeight: FontWeight.w700),
+    return PopScope(
+      canPop: !_clearing,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            context.tr('Tüm verileri sıfırla', 'Reset all data'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: <Widget>[
-          for (int i = 0; i < GameAccent.values.length; i++) ...[
-            if (i > 0) const SizedBox(height: 16),
-            Builder(
-              builder: (context) {
-                final option = GameAccent.values[i];
-                final selected = option == settings.accent;
-                return NeonMenuButton(
-                  label: context.localized(option.label),
-                  icon: selected
-                      ? Icons.check_circle_rounded
-                      : Icons.palette_rounded,
-                  highlighted: selected,
-                  neonColor: option.color,
-                  onTap: () {
-                    GameFeedback.button(context);
-                    controller.setAccent(option);
-                  },
-                );
-              },
-            ),
-          ],
-        ],
+        body: _clearing
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                children: <Widget>[
+                  NeonMenuButton(
+                    key: const ValueKey('reset_nano'),
+                    label: context.tr(
+                      'Nanogram 3D verilerini temizle',
+                      'Clear Nanogram 3D data',
+                    ),
+                    icon: Icons.delete_outline_rounded,
+                    highlighted: true,
+                    neonColor: accent,
+                    onTap: () => _confirmAndReset(context, hex: false),
+                  ),
+                  const SizedBox(height: 16),
+                  NeonMenuButton(
+                    key: const ValueKey('reset_hex'),
+                    label: context.tr(
+                      'Hekzagram 3D verilerini temizle',
+                      'Clear Hekzagram 3D data',
+                    ),
+                    icon: Icons.delete_outline_rounded,
+                    highlighted: true,
+                    neonColor: accent,
+                    onTap: () => _confirmAndReset(context, hex: true),
+                  ),
+                ],
+              ),
       ),
     );
   }

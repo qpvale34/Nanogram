@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../services/premium_pass.dart';
+import '../services/sample_ads.dart';
 
 import '../l10n/language.dart';
 import '../services/game_audio.dart';
@@ -13,28 +13,24 @@ import '../widgets/neon_menu_button.dart';
 
 const _gold = Color(0xffffd374);
 
-// This local test entitlement never authorizes a release build.
 class PremiumAccess {
-  static const _key = 'development_premium_v1';
-  static bool read(SharedPreferences prefs) =>
-      !kReleaseMode && prefs.getBool(_key) == true;
-
   static Future<bool> request(
     BuildContext context, {
-    required bool active,
+    required PremiumPass pass,
+    required Future<RewardResult> Function()? watchAd,
   }) async {
-    if (!active) {
+    if (!pass.active) {
       final granted = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(builder: (_) => const _UnlockPage()),
+        MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass, watchAd)),
       );
       if (granted != true) return false;
       if (!context.mounted) return true;
       GameAudio.play('win_chimes');
     } else {
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const _ActivePremiumPage()),
+        MaterialPageRoute<void>(builder: (_) => _ActivePremiumPage(pass)),
       );
-      return true;
+      return pass.active;
     }
     final reduced = GameSettingsScope.of(context).reducedMotion;
     await showDialog<void>(
@@ -67,8 +63,8 @@ class PremiumAccess {
                 const SizedBox(height: 6),
                 Text(
                   ctx.tr(
-                    'İki oyunda da tüm aşamalara erişebilirsin.',
-                    'You can access all stages in both games.',
+                    '30 dakika boyunca iki oyunda da reklamsız Premium erişimin var.',
+                    'Enjoy 30 minutes of ad-free Premium in both games.',
                   ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
@@ -85,14 +81,14 @@ class PremiumAccess {
               ],
             ),
           ),
-          if (!active && !reduced)
+          if (!reduced)
             const Positioned.fill(
               child: IgnorePointer(child: ConfettiOverlay()),
             ),
         ],
       ),
     );
-    return true;
+    return pass.active;
   }
 }
 
@@ -246,161 +242,199 @@ class _BenefitRow extends StatelessWidget {
 }
 
 class _ActivePremiumPage extends StatelessWidget {
-  const _ActivePremiumPage();
+  const _ActivePremiumPage(this.pass);
+  final PremiumPass pass;
 
   @override
-  Widget build(BuildContext context) => _PremiumScaffold(
-    title: 'Premium',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 112, child: GoldenHeart(autoRotate: false)),
-        const SizedBox(height: 12),
-        Text(
-          context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE'),
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: _gold,
-            letterSpacing: 1.5,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: pass,
+    builder: (context, _) => pass.active
+        ? _PremiumScaffold(
+            title: 'Premium',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  height: 112,
+                  child: GoldenHeart(autoRotate: false),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: _gold,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.tr(
+                    'Premium süren bitene kadar iki oyun da reklamsız.',
+                    'Both games are ad-free until your pass expires.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 20),
+                StreamBuilder<int>(
+                  stream: Stream.periodic(const Duration(seconds: 1), (i) => i),
+                  builder: (context, _) {
+                    final seconds = (pass.remaining.inMilliseconds / 1000)
+                        .ceil()
+                        .clamp(0, 1800);
+                    final time =
+                        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+                    return Text(
+                      context.tr('Kalan süre  $time', 'Time left  $time'),
+                      style: const TextStyle(
+                        color: _gold,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                const _BenefitsCard(),
+                const SizedBox(height: 24),
+                NeonMenuButton(
+                  key: const ValueKey('premium_done'),
+                  label: context.tr('TAMAM', 'OK'),
+                  icon: Icons.check_rounded,
+                  highlighted: true,
+                  neonColor: _gold,
+                  onTap: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          )
+        : _PremiumScaffold(
+            title: 'Premium',
+            child: Text(
+              context.tr(
+                'Premium süren doldu.',
+                'Your Premium pass has expired.',
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.tr(
-            'Tüm premium özellikler bu cihazda açık.',
-            'All premium features are unlocked on this device.',
-          ),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70),
-        ),
-        const SizedBox(height: 20),
-        const _BenefitsCard(),
-        const SizedBox(height: 24),
-        NeonMenuButton(
-          key: const ValueKey('premium_done'),
-          label: context.tr('TAMAM', 'OK'),
-          icon: Icons.check_rounded,
-          highlighted: true,
-          neonColor: _gold,
-          onTap: () => Navigator.pop(context),
-        ),
-      ],
-    ),
   );
 }
 
 class _UnlockPage extends StatefulWidget {
-  const _UnlockPage();
+  const _UnlockPage(this.pass, this.watchAd);
+  final PremiumPass pass;
+  final Future<RewardResult> Function()? watchAd;
   @override
   State<_UnlockPage> createState() => _UnlockPageState();
 }
 
 class _UnlockPageState extends State<_UnlockPage> {
-  String _code = '';
   String? _error;
   bool _busy = false;
-  Future<void> _submit() async {
-    if (kReleaseMode || _busy) return;
+  Future<void> _watch() async {
+    if (_busy) return;
     GameFeedback.button(context);
-    if (_code != '123456') {
-      setState(
-        () => _error = context.tr(
-          'Kod hatalı. Tekrar dene.',
-          'Invalid code. Try again.',
-        ),
-      );
-      return;
-    }
-    _busy = true;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (await prefs.setBool(PremiumAccess._key, true)) {
+      final result = await widget.watchAd?.call() ?? RewardResult.unavailable;
+      if (result == RewardResult.earned) {
+        await widget.pass.grantReward();
         if (mounted) Navigator.pop(context, true);
         return;
       }
-    } on PlatformException {
-      // Keep the dialog open so the test can be retried.
+      if (!mounted) return;
+      _error = result == RewardResult.skipped
+          ? context.tr(
+              'Reklam tamamlanmadı. Premium açılmadı.',
+              'Ad not completed. Premium was not activated.',
+            )
+          : context.tr(
+              'Reklam yüklenemedi. Daha sonra tekrar dene.',
+              'Ad unavailable. Please try again later.',
+            );
+    } catch (_) {
+      if (mounted) {
+        _error = context.tr('Ödül kaydedilemedi.', 'Could not save reward.');
+      }
     }
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _error = context.tr('Kod kaydedilemedi.', 'Could not save code.');
-      });
-    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
-  Widget build(BuildContext context) => _PremiumScaffold(
-    title: 'Premium',
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(
-          height: 82,
-          child: TrophyThumbnail(assetPath: 'assets/models/crown_trophy.glb'),
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'PREMIUM',
-          style: TextStyle(
-            color: _gold,
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: _PremiumScaffold(
+      title: 'Premium',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            height: 82,
+            child: TrophyThumbnail(assetPath: 'assets/models/crown_trophy.glb'),
           ),
-        ),
-        const SizedBox(height: 16),
-        const _BenefitsCard(),
-        const SizedBox(height: 20),
-        if (kReleaseMode)
-          Text(
-            context.tr(
-              'Google Play üzerinden satın alma henüz kullanılamıyor.',
-              'Purchases via Google Play are not available yet.',
+          const SizedBox(height: 12),
+          const Text(
+            'PREMIUM',
+            style: TextStyle(
+              color: _gold,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
             ),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70),
-          )
-        else ...[
-          TextField(
-            key: const ValueKey('premium_code'),
-            keyboardType: TextInputType.number,
-            obscureText: true,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 22,
-              letterSpacing: 6,
-              color: Colors.white,
-            ),
-            decoration: InputDecoration(
-              labelText: context.tr('Geliştirme kodu', 'Development code'),
-              errorText: _error,
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (s) => _code = s,
-            onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 16),
+          const _BenefitsCard(),
+          const SizedBox(height: 20),
           NeonMenuButton(
-            key: const ValueKey('premium_submit'),
-            label: context.tr('PREMIUM’U AÇ', 'UNLOCK PREMIUM'),
-            icon: Icons.lock_open_rounded,
-            highlighted: true,
+            key: const ValueKey('premium_reward'),
+            label: _busy
+                ? context.tr('YÜKLENİYOR…', 'LOADING…')
+                : context.tr(
+                    'REKLAM İZLE • 30 DK PREMIUM',
+                    'WATCH AD • 30 MIN PREMIUM',
+                  ),
+            icon: Icons.ondemand_video_rounded,
             neonColor: _gold,
-            onTap: _submit,
+            highlighted: true,
+            onTap: _watch,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _error ??
+                context.tr(
+                  'Test reklamını tamamla. İki oyunda 30 dakika Premium kazan.',
+                  'Complete the test ad for 30 minutes of Premium in both games.',
+                ),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _error == null ? Colors.white70 : _gold),
+          ),
+          const SizedBox(height: 18),
+          const Divider(),
+          ListTile(
+            key: const ValueKey('premium_purchase'),
+            enabled: false,
+            leading: const Icon(Icons.shop_outlined),
+            title: Text(
+              context.tr('Google Play ile satın al', 'Buy on Google Play'),
+            ),
+            subtitle: Text(
+              context.tr(
+                'Kalıcı Premium • Yakında',
+                'Permanent Premium • Coming soon',
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.pop(context, false),
+            child: Text(context.tr('Kapat', 'Close')),
           ),
         ],
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.tr('Kapat', 'Close')),
-        ),
-      ],
+      ),
     ),
   );
 }
