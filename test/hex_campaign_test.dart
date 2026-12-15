@@ -34,7 +34,9 @@ void main() {
       await store.select(last);
 
       await tester.runAsync(() async {
-        await Future.wait([last, hexCup].map(FreeMesh.load));
+        for (final model in [blueprints.first, last, hexCup]) {
+          await FreeMesh.load(model);
+        }
       });
 
       await tester.pumpWidget(
@@ -64,6 +66,10 @@ void main() {
 
       expect(find.byKey(const ValueKey('hex_cup')), findsOneWidget);
       expect(find.textContaining('Senin skorun'), findsOneWidget);
+      expect(
+        find.textContaining('Aşamalar yeniden kilitlendi'),
+        findsOneWidget,
+      );
 
       final prefs = await SharedPreferences.getInstance();
       final record = prefs.getInt('hex_record:ADA:${last.id}');
@@ -74,7 +80,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hex_replay')));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);
+      final restarted = tester.widget<FreeView>(find.byType(FreeView));
+      expect(restarted.placed, isEmpty);
+      expect(restarted.model, blueprints.first);
+      expect(
+        (await store.loadRuns(blueprints)).values.every((r) => !r.won),
+        isTrue,
+      );
       expect(prefs.getInt('hex_record:ADA:${last.id}'), record);
       expect(find.byKey(const ValueKey('hex_cup')), findsOneWidget);
     },
@@ -143,7 +155,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.runAsync(() async {
-      await Future.wait(blueprints.map(FreeMesh.load));
+      for (final model in blueprints) {
+        await FreeMesh.load(model);
+      }
     });
 
     await tester.pumpWidget(const MaterialApp(home: FreeScreen(player: 'ADA')));
@@ -195,17 +209,24 @@ void main() {
       );
       await store.select(b);
       await tester.runAsync(() async {
-        await Future.wait([blueprints[2], blueprints[3]].map(FreeMesh.load));
+        await FreeMesh.load(blueprints[2]);
+        await FreeMesh.load(blueprints[3]);
       });
       int requests = 0;
       await tester.pumpWidget(
         MaterialApp(
-          home: FreeScreen(
-            player: 'ADA',
-            onUnlockStage: (stage) async {
-              expect(stage, 2);
-              return ++requests == 2;
-            },
+          home: StatefulBuilder(
+            builder: (context, update) => FreeScreen(
+              player: 'ADA',
+              premium: requests == 2,
+              onUnlockStage: (stage) async {
+                expect(stage, 2);
+                if (++requests != 2) return false;
+                update(() {});
+                await WidgetsBinding.instance.endOfFrame;
+                return true;
+              },
+            ),
           ),
         ),
       );

@@ -40,7 +40,6 @@ class PuzzleScreen extends StatefulWidget {
     this.savedRuns = const {},
     this.onRunChanged,
     this.onUnlockStage,
-    this.rewardStages = const {},
     this.premium = false,
     this.hard = false,
   });
@@ -60,7 +59,6 @@ class PuzzleScreen extends StatefulWidget {
   final void Function(String id, String? data)? onRunChanged;
   final ValueChanged<String?>? onCheckpoint;
   final Future<bool> Function(int)? onUnlockStage;
-  final Set<int> rewardStages;
   final bool premium, hard;
 
   List<NonogramPuzzle> get _puzzles {
@@ -94,16 +92,14 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _hints = 0;
   bool _demo = false;
   bool _asking = false;
-  late final Set<int> _rewardStages = {...widget.rewardStages};
+  CupScore? _cupScore;
+  String? _cupModel;
 
   bool _won(NonogramPuzzle p) => widget.solvedIds?.contains(p.id) ?? false;
   bool _eligible(NonogramPuzzle p) =>
       widget.puzzle != null || canStartModel(widget._puzzles, p, _won);
   bool _isLocked(NonogramPuzzle puzzle) =>
-      !_eligible(puzzle) ||
-      (puzzle.stage > 1 &&
-          !widget.premium &&
-          !_rewardStages.contains(puzzle.stage));
+      !_eligible(puzzle) || (puzzle.stage > 1 && !widget.premium);
 
   void _runClock() {
     _clock?.cancel();
@@ -129,7 +125,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
       final previous = prefs.getInt(key) ?? 0;
       final best = score > previous ? score : previous;
-      if (mounted && _activePuzzle.id == id && _puzzleCompleted) {
+      if (mounted &&
+          ((_activePuzzle.id == id && _puzzleCompleted) || _cupModel == id)) {
         setState(() => _best = best);
       }
       if (best > previous) await prefs.setInt(key, best);
@@ -219,8 +216,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     try {
       final unlocked = await widget.onUnlockStage?.call(puzzle.stage) ?? false;
       if (!mounted || !unlocked) return false;
-      setState(() => _rewardStages.add(puzzle.stage));
-      return true;
+      return widget.premium;
     } finally {
       _asking = false;
       if (mounted) _runClock();
@@ -247,7 +243,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   void didUpdateWidget(covariant PuzzleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.showCup != widget.showCup) _runClock();
+    if (oldWidget.showCup != widget.showCup) {
+      if (!widget.showCup) {
+        _cupScore = null;
+        _cupModel = null;
+      }
+      _runClock();
+    }
     if (oldWidget.active != widget.active) {
       if (!widget.active) _saveCheckpoint();
       _runClock();
@@ -684,7 +686,29 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     unawaited(_record(_activePuzzle.id, _score));
     unawaited(GameAudio.play('win_chimes'));
     _writeCheckpoint(null);
+    final finished =
+        widget.puzzle == null &&
+        !_won(_activePuzzle) &&
+        widget._puzzles.every((p) => p.id == _activePuzzle.id || _won(p));
     widget.onPuzzleSolved?.call(_activePuzzle.id);
+    if (finished && widget.onHideCup != null) {
+      _cupModel = _activePuzzle.id;
+      _cupScore = (
+        score: _score,
+        seconds: _seconds,
+        correct: _correct,
+        errors: _errors,
+        demo: _demo,
+      );
+      _slots.clear();
+      setState(() {
+        _puzzleIndex = 0;
+        _initPuzzleState();
+        _best = _cupScore!.score;
+        _clock?.cancel();
+      });
+      return;
+    }
     setState(() {
       _puzzleCompleted = true;
     });
@@ -788,10 +812,22 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                           ),
                         StageTimer(_elapsed),
 
-                        if (_puzzleCompleted &&
+                        if ((_puzzleCompleted || _cupScore != null) &&
                             !MediaQuery.disableAnimationsOf(context))
                           const Positioned.fill(child: ConfettiOverlay()),
-                        if (_puzzleCompleted)
+                        if (widget.showCup && _cupScore != null)
+                          StageResult.cup(
+                            context,
+                            result: _cupScore!,
+                            hex: false,
+                            best: _best,
+                            onReplay: widget.onHideCup!,
+                            onStages: () {
+                              widget.onHideCup!();
+                              _library();
+                            },
+                          )
+                        else if (_puzzleCompleted)
                           StageResult(
                             title: _completionTitle,
                             score: _score,
@@ -827,27 +863,28 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                 ),
 
                 const SizedBox(height: 4),
-                ElectronicsWorkbench(
-                  puzzle: _activePuzzle,
-                  puzzles: puzzles,
-                  remainingCounts: _remainingOreCounts,
-                  selectedOre: _selectedOre,
-                  onSelectOre: (ore) {
-                    GameFeedback.block(context);
-                    unawaited(GameAudio.play('ore_select'));
-                    setState(() => _selectedOre = ore);
-                    _saveCheckpoint();
-                  },
-                  canAdvance:
-                      _puzzleIndex + 1 < puzzles.length &&
-                      _eligible(puzzles[_puzzleIndex + 1]),
-                  onSelectPuzzle: _selectPuzzle,
-                  onLibrary: _library,
-                  onRestart: () => _restart(_puzzleIndex),
-                  onOpened: _pauseMenu,
-                  onCanceled: _resumeMenu,
-                  onQuickSolve: _quickSolve,
-                ),
+                if (!widget.showCup)
+                  ElectronicsWorkbench(
+                    puzzle: _activePuzzle,
+                    puzzles: puzzles,
+                    remainingCounts: _remainingOreCounts,
+                    selectedOre: _selectedOre,
+                    onSelectOre: (ore) {
+                      GameFeedback.block(context);
+                      unawaited(GameAudio.play('ore_select'));
+                      setState(() => _selectedOre = ore);
+                      _saveCheckpoint();
+                    },
+                    canAdvance:
+                        _puzzleIndex + 1 < puzzles.length &&
+                        _eligible(puzzles[_puzzleIndex + 1]),
+                    onSelectPuzzle: _selectPuzzle,
+                    onLibrary: _library,
+                    onRestart: () => _restart(_puzzleIndex),
+                    onOpened: _pauseMenu,
+                    onCanceled: _resumeMenu,
+                    onQuickSolve: _quickSolve,
+                  ),
               ],
             ),
           ),

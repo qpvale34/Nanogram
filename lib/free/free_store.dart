@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/game_score.dart';
-import '../services/stage_rewards.dart';
 import 'free_model.dart';
 
 class HexRun {
@@ -12,7 +11,7 @@ class HexRun {
   int? best;
   bool legacyWin = false;
   bool demo = false;
-  bool get won => best != null || legacyWin;
+  bool get won => legacyWin;
   int get score => demo
       ? 0
       : gameScore(correct: placed.length, errors: errors, seconds: seconds);
@@ -32,6 +31,7 @@ class FreeStore {
   static final Map<String, Future<void>> _writeQueues = {};
 
   String get _lastModelKey => '${_prefix}last_model';
+  String get _cupKey => '${_prefix}cup';
 
   String _modelKey(String modelId) =>
       '${_prefix}bp_${Uri.encodeComponent(modelId)}';
@@ -75,9 +75,11 @@ class FreeStore {
     final prefs = await SharedPreferences.getInstance();
     final result = <String, HexRun>{};
     for (final b in models) {
+      final best = prefs.getInt(_recordKey(b.id));
+      final wonFlag = prefs.getBool(_legacyKey(b.id));
       final run = HexRun()
-        ..best = prefs.getInt(_recordKey(b.id))
-        ..legacyWin = prefs.getBool(_legacyKey(b.id)) ?? false;
+        ..best = best
+        ..legacyWin = wonFlag ?? (best != null);
       result[b.id] = run;
       final raw = prefs.getString(_modelKey(b.id));
       if (raw == null) continue;
@@ -102,12 +104,13 @@ class FreeStore {
         if (data['errors'] case int n when n >= 0) run.errors = n;
       }
       if (run.placed.length == b.cells.length && b.cells.isNotEmpty) {
-        if (data is List || run.demo) {
-          if (!run.legacyWin) {
-            await _persist(prefs.setBool(_legacyKey(b.id), true));
-          }
+        if (!run.legacyWin) {
+          await _persist(prefs.setBool(_legacyKey(b.id), true));
           run.legacyWin = true;
-        } else if (run.best == null || run.score > run.best!) {
+        }
+        if (data is Map &&
+            !run.demo &&
+            (run.best == null || run.score > run.best!)) {
           // Recover if the app exited between the save and the record write.
           run.best = run.score;
           await _persist(prefs.setInt(_recordKey(b.id), run.score));
@@ -138,11 +141,8 @@ class FreeStore {
       });
       await _persist(prefs.setString(_modelKey(model.id), encoded));
       if (cells.isNotEmpty && cells.length == model.cells.length) {
-        if (demo) {
-          // Keep the trophy across replays, without creating a ranking entry.
-          await _persist(prefs.setBool(_legacyKey(model.id), true));
-          return;
-        }
+        await _persist(prefs.setBool(_legacyKey(model.id), true));
+        if (demo) return;
         final key = _recordKey(model.id);
         final score = gameScore(
           correct: cells.length,
@@ -167,6 +167,25 @@ class FreeStore {
     });
   }
 
+  Future<void> finishCampaign(List<Blueprint> models) {
+    final ids = models.map((m) => m.id).toList();
+    return _enqueue(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await _persist(prefs.setBool(_cupKey, true));
+      for (final id in ids) {
+        await _persist(prefs.remove(_modelKey(id)));
+        await _persist(prefs.setBool(_legacyKey(id), false));
+      }
+      await _persist(prefs.remove(_lastModelKey));
+    });
+  }
+
+  Future<bool> hasCup() async {
+    await _drainWrites();
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_cupKey) ?? false;
+  }
+
   Future<void> clear(List<Blueprint> models) {
     final ids = models.map((m) => m.id).toList();
     return _enqueue(() async {
@@ -177,7 +196,7 @@ class FreeStore {
         await _persist(prefs.remove(_legacyKey(id)));
       }
       await _persist(prefs.remove(_lastModelKey));
-      await StageRewards(player, hex: true).clear();
+      await _persist(prefs.remove(_cupKey));
     });
   }
 

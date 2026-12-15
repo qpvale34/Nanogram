@@ -23,7 +23,6 @@ import 'blueprints.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
 import 'free_store.dart';
-import '../services/stage_rewards.dart';
 import '../l10n/language.dart';
 import 'free_view.dart';
 
@@ -60,12 +59,11 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   int get _index => blueprints.indexOf(model);
   int get _stage => _index ~/ 3 + 1;
   bool get _wonAll => blueprints.every((b) => _runs[b.id]!.won);
-  final _rewardStages = <int>{};
+  bool _hasCup = false;
+  CupScore? _cupScore;
+  int _cupBest = 0;
   int _stageOf(Blueprint b) => blueprints.indexOf(b) ~/ 3 + 1;
-  bool _paid(Blueprint b) =>
-      !widget.premium &&
-      _stageOf(b) > 1 &&
-      !_rewardStages.contains(_stageOf(b));
+  bool _paid(Blueprint b) => !widget.premium && _stageOf(b) > 1;
   bool _unlocked(Blueprint b) => !_paid(b) && _eligible(b);
   Future<void> _chooseModel(Blueprint b) async {
     if (!_eligible(b)) return;
@@ -78,7 +76,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         _startClock();
         return;
       }
-      setState(() => _rewardStages.add(stage));
+      if (!widget.premium) {
+        _startClock();
+        return;
+      }
     }
     if (b != model) {
       _open(b);
@@ -157,7 +158,11 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (!complete && !_showCup) {
       _stopClock();
     }
-    setState(() => _showCup = !_showCup);
+    setState(() {
+      _showCup = !_showCup;
+      _cupScore = null;
+      _celebrate = false;
+    });
     _startClock();
   }
 
@@ -231,9 +236,17 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('free_player', widget.player);
       final last = await _store.lastModel();
-      _rewardStages.addAll(await StageRewards(widget.player, hex: true).load());
+      _hasCup = await _store.hasCup();
       if (!mounted) return;
       _runs.addAll(progress);
+      if (_wonAll) {
+        await _store.finishCampaign(blueprints);
+        if (!mounted) return;
+        _hasCup = true;
+        _resetRuns();
+        _open(blueprints.first);
+        return;
+      }
       final saved = blueprints.where((m) => m.id == last).firstOrNull;
       if (widget.fresh) {
         final first = blueprints.first;
@@ -278,6 +291,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     final changed = _current != next;
     _stopClock();
     _showCup = false;
+    _cupScore = null;
 
     setState(() {
       _rotating = false;
@@ -404,6 +418,13 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _finishMove(cell);
   }
 
+  void _resetRuns() {
+    for (final r in _runs.values) {
+      r.legacyWin = false;
+      r.restart();
+    }
+  }
+
   void _finishMove(Cell? cell) {
     setState(() {
       _pendingCell = null;
@@ -418,9 +439,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       _celebrate = complete;
       if (complete) {
         final earned = !_wonAll;
-        if (run.demo) {
-          run.legacyWin = true;
-        } else {
+        run.legacyWin = true;
+        if (!run.demo) {
           run.best = math.max(run.score, run.best ?? 0);
         }
         _showCup = earned && _wonAll;
@@ -430,6 +450,25 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (complete) GameAudio.play('win_chimes');
     if (!complete && _clock == null) _startClock();
     _track(_save());
+    if (_showCup && _wonAll) {
+      final result = (
+        score: run.score,
+        seconds: run.seconds,
+        correct: placed.length,
+        errors: run.errors,
+        demo: run.demo,
+      );
+      _cupBest = run.best ?? 0;
+      _track(_store.finishCampaign(blueprints));
+      _resetRuns();
+      _open(blueprints.first);
+      _clock?.cancel();
+      _clock = null;
+      setState(() {
+        _hasCup = _showCup = _celebrate = true;
+        _cupScore = result;
+      });
+    }
   }
 
   Future<void> _erase(Blueprint? target, {bool restart = false}) async {
@@ -470,7 +509,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     try {
       if (all) {
         await _store.clear(blueprints);
-        _rewardStages.clear();
+        _hasCup = false;
       } else {
         await _store.delete(target);
       }
@@ -745,7 +784,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     solved: _runs.values.where((r) => r.won).length,
     total: blueprints.length,
     onHome: () => Navigator.of(context).maybePop(),
-    trophyAction: _current != null && _wonAll
+    trophyAction: _current != null && _hasCup
         ? IconButton(
             key: const ValueKey('hex_cup'),
             tooltip: _showCup
@@ -875,7 +914,19 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                     onTap: () =>
                                         setState(() => _rotating = !_rotating),
                                   ),
-                                if (complete)
+                                if (_showCup && _cupScore != null)
+                                  StageResult.cup(
+                                    context,
+                                    result: _cupScore!,
+                                    hex: true,
+                                    best: _cupBest,
+                                    onReplay: _toggleCup,
+                                    onStages: () {
+                                      _toggleCup();
+                                      _pauseFor(_library);
+                                    },
+                                  )
+                                else if (complete)
                                   _result(accent)
                                 else if (!_showCup && _message != null)
                                   Positioned(
@@ -894,75 +945,76 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    CustomPaint(
-                      key: const ValueKey('workbench'),
-                      painter: EsdMatSurfacePainter(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _toolbar(),
-                            if (!complete && !_showCup) ...[
-                              const SizedBox(height: 6),
-                              SizedBox(
-                                height: compact ? 72 : 92,
-                                child: ListView.builder(
-                                  key: const ValueKey('free_tray'),
-                                  controller: _scroll,
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 5,
-                                  ),
-                                  itemExtent: 76,
-                                  itemCount: _tools.length,
-                                  itemBuilder: (context, index) {
-                                    final tool = _tools[index];
-                                    final (ore, shape) = tool;
-                                    final count = _counts[tool] ?? 0;
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                      ),
-                                      child: Opacity(
-                                        opacity: count == 0 ? 0.48 : 1,
-                                        child: MoldedOreTray(
-                                          trayKey: ValueKey(
-                                            'free_piece_${ore.name}_${shape.name}',
-                                          ),
-                                          puzzleId: 'robot',
-                                          ore: ore,
-                                          label:
-                                              '${context.localized(ore.label)} · ${context.localized(shape.label)}',
-                                          count: count,
-                                          selected: tool == _selected,
-                                          icon: GlbMeshIcon(
-                                            mesh: FreeMesh.icon(tool),
-                                            zoom: 1.45,
-                                          ),
-                                          onTap: () {
-                                            GameFeedback.block(context);
-                                            GameAudio.play('ore_select');
-                                            setState(() {
-                                              _selected = tool;
-                                              _message = null;
-                                            });
-                                          },
+                    if (!_showCup)
+                      CustomPaint(
+                        key: const ValueKey('workbench'),
+                        painter: EsdMatSurfacePainter(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _toolbar(),
+                              if (!complete && !_showCup) ...[
+                                const SizedBox(height: 6),
+                                SizedBox(
+                                  height: compact ? 72 : 92,
+                                  child: ListView.builder(
+                                    key: const ValueKey('free_tray'),
+                                    controller: _scroll,
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 5,
+                                    ),
+                                    itemExtent: 76,
+                                    itemCount: _tools.length,
+                                    itemBuilder: (context, index) {
+                                      final tool = _tools[index];
+                                      final (ore, shape) = tool;
+                                      final count = _counts[tool] ?? 0;
+                                      return Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 3,
                                         ),
-                                      ),
-                                    );
-                                  },
+                                        child: Opacity(
+                                          opacity: count == 0 ? 0.48 : 1,
+                                          child: MoldedOreTray(
+                                            trayKey: ValueKey(
+                                              'free_piece_${ore.name}_${shape.name}',
+                                            ),
+                                            puzzleId: 'robot',
+                                            ore: ore,
+                                            label:
+                                                '${context.localized(ore.label)} · ${context.localized(shape.label)}',
+                                            count: count,
+                                            selected: tool == _selected,
+                                            icon: GlbMeshIcon(
+                                              mesh: FreeMesh.icon(tool),
+                                              zoom: 1.45,
+                                            ),
+                                            onTap: () {
+                                              GameFeedback.block(context);
+                                              GameAudio.play('ore_select');
+                                              setState(() {
+                                                _selected = tool;
+                                                _message = null;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 );
               },

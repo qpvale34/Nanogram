@@ -136,7 +136,41 @@ class StageSelector extends StatelessWidget {
   );
 }
 
+typedef CupScore = ({
+  int score,
+  int seconds,
+  int correct,
+  int errors,
+  bool demo,
+});
+
 class StageResult extends StatelessWidget {
+  factory StageResult.cup(
+    BuildContext context, {
+    required CupScore result,
+    required bool hex,
+    required int best,
+    required VoidCallback onReplay,
+    required VoidCallback onStages,
+  }) => StageResult(
+    cup: true,
+    title:
+        "${hex ? 'Hekzagram' : 'Nanogram'} 3D · ${context.tr('Altın Kupa', 'Gold Cup')}",
+    score: result.score,
+    best: best,
+    seconds: result.seconds,
+    correct: result.correct,
+    errors: result.errors,
+    demo: result.demo,
+    accent: const Color(0xffffd371),
+    replayKey: hex ? const ValueKey('hex_replay') : null,
+    nextKey: hex ? const ValueKey('hex_next') : null,
+    onReplay: onReplay,
+    onNext: onStages,
+    nextLabel: context.tr('Aşamalar', 'Stages'),
+  );
+
+  final bool cup;
   const StageResult({
     super.key,
     required this.title,
@@ -150,6 +184,7 @@ class StageResult extends StatelessWidget {
     required this.nextLabel,
     required this.onNext,
     this.demo = false,
+    this.cup = false,
     this.replayKey,
     this.nextKey,
   });
@@ -196,6 +231,17 @@ class StageResult extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
+          if (cup)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                context.tr(
+                  'Skorların korundu. Aşamalar yeniden kilitlendi.',
+                  'Your scores are saved. Stages are locked again.',
+                ),
+                style: const TextStyle(color: Color(0xffffdf94), fontSize: 13),
+              ),
+            ),
           if (score != null)
             FittedBox(
               fit: BoxFit.scaleDown,

@@ -141,6 +141,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('mode_continue')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
+      await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
@@ -152,6 +154,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('mode_continue')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
+      await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
@@ -159,6 +163,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('mode_new_game')));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('player_submit')),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('letter_A')), findsOneWidget);
+      for (final letter in ['A', 'D', 'A']) {
+        await tester.tap(find.byKey(ValueKey('letter_$letter')));
+        await tester.pump();
+      }
       await tester.tap(find.byKey(const ValueKey('player_submit')));
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);

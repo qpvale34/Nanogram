@@ -129,4 +129,59 @@ void main() {
       expect((await other.loadRuns([model]))['house']!.best, 196);
     },
   );
+
+  test(
+    'loadRuns backward-compatibly infers won from best when won key is absent',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('hex_record:ADA:legacy', 150);
+      final model = makeBlueprint('legacy', [(0, 0, 0)]);
+      final store = FreeStore('ADA');
+
+      final run = (await store.loadRuns([model]))['legacy']!;
+      expect(run.best, 150);
+      expect(run.won, isTrue);
+
+      await prefs.setBool('free_v1_ADA_won_legacy', false);
+      final explicitFalse = (await store.loadRuns([model]))['legacy']!;
+      expect(explicitFalse.best, 150);
+      expect(explicitFalse.won, isFalse);
+    },
+  );
+
+  test('finishCampaign grants cup, resets models and won flags, preserves best, and clear removes cup', () async {
+    final bp1 = makeBlueprint('bp1', [(0, 0, 0)]);
+    final bp2 = makeBlueprint('bp2', [(1, 1, 1)]);
+    final models = [bp1, bp2];
+    final store = FreeStore('ADA');
+
+    expect(await store.hasCup(), isFalse);
+
+    await store.save(bp1, {(0, 0, 0)}, seconds: 4);
+    await store.save(bp2, {(1, 1, 1)}, demo: true);
+    await store.select(bp1);
+
+    var runs = await store.loadRuns(models);
+    expect(runs['bp1']!.won, isTrue);
+    expect(runs['bp1']!.best, isNotNull);
+    expect(runs['bp2']!.won, isTrue);
+    expect(runs['bp2']!.best, isNull);
+
+    final bestBefore = runs['bp1']!.best;
+    await store.finishCampaign(models);
+
+    expect(await store.hasCup(), isTrue);
+    expect(await store.lastModel(), isNull);
+
+    runs = await store.loadRuns(models);
+    expect(runs['bp1']!.placed, isEmpty);
+    expect(runs['bp1']!.won, isFalse);
+    expect(runs['bp1']!.best, bestBefore);
+    expect(runs['bp2']!.placed, isEmpty);
+    expect(runs['bp2']!.won, isFalse);
+    expect(runs['bp2']!.best, isNull);
+
+    await store.clear(models);
+    expect(await store.hasCup(), isFalse);
+  });
 }

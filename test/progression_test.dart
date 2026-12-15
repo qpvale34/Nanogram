@@ -86,6 +86,7 @@ void main() {
     await launchOffline(tester);
     await tap(tester, 'free_mode_button');
     await tap(tester, 'mode_continue');
+    await tap(tester, 'saved_player_ADA');
     await tap(tester, 'free_piece_${last.value.$1.name}_${last.value.$2.name}');
     tester.widget<FreeView>(find.byType(FreeView)).onCell(last.key);
     await tester.pump(const Duration(milliseconds: 450));
@@ -95,6 +96,7 @@ void main() {
     await tap(tester, 'home_menu_button');
     await tap(tester, 'free_mode_button');
     await tap(tester, 'mode_continue');
+    await tap(tester, 'saved_player_ADA');
     expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
     expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
   });
@@ -115,6 +117,7 @@ void main() {
       await launchOffline(tester);
       await tap(tester, 'menu_new_game_button');
       await tap(tester, 'mode_continue');
+      await tap(tester, 'saved_player_ADA');
       final arrow = find.byKey(const ValueKey('next_puzzle'));
       expect(tester.widget<IconButton>(arrow).onPressed, isNull);
       await tap(tester, 'bench_tools');

@@ -237,16 +237,14 @@ void main() {
       expect(find.byType(ConfettiOverlay), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       if (i < kBuiltInPuzzles.length - 1) {
-        if (i % 3 == 2) {
+        if (i == 2) {
           await tester.tap(find.text('Video ile aç'));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('stage_offer')), findsOneWidget);
-          if (i == 2) {
-            await tester.tap(find.byKey(const ValueKey('reward_no')));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('Video ile aç'));
-            await tester.pumpAndSettle();
-          }
+          await tester.tap(find.byKey(const ValueKey('reward_no')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Video ile aç'));
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('reward_yes')));
         } else {
           await tester.tap(find.text('Sonraki Model'));
@@ -268,6 +266,10 @@ void main() {
     }
     expect(find.text('Nanogram 3D · Altın Kupa'), findsOneWidget);
     expect(find.byType(GoldCup), findsOneWidget);
+    expect(find.textContaining('Aşamalar yeniden kilitlendi'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('completed_trophies:ADA'), isEmpty);
+    expect(prefs.getBool('nano_cup:ADA'), isTrue);
     await tester.tap(find.byKey(const ValueKey('home_menu_button')));
     await tester.pumpAndSettle();
     expect(find.byType(GoldCup, skipOffstage: false), findsNothing);
@@ -276,8 +278,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mode_continue')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tekrar Oyna'));
-    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Stage 1 · 1/3'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('next_puzzle')))
+          .onPressed,
+      isNull,
+    );
     expect(find.byType(ConfettiOverlay), findsNothing);
   });
 }

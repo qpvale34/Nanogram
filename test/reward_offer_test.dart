@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/screens/home_shell.dart';
 import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
-import 'package:reklam_getirisi_uygulamasi/services/stage_rewards.dart';
 import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/reward_offer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,7 +86,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final key in ['menu_new_game_button', 'mode_continue']) {
+      for (final key in [
+        'menu_new_game_button',
+        'mode_continue',
+        'saved_player_ADA',
+      ]) {
         final button = find.byKey(ValueKey(key));
         await tester.ensureVisible(button);
         await tester.tap(button);
@@ -101,15 +104,20 @@ void main() {
       await tester.tap(no);
       await tester.pumpAndSettle();
       expect(stage, findsNothing);
-      expect(await StageRewards('ADA', hex: false).load(), isEmpty);
+      expect(pass.active, isFalse);
       await tester.tap(find.text('Video ile aç'));
       await tester.pumpAndSettle();
       await tester.tap(yes);
       await tester.pumpAndSettle();
       expect(stage, findsOneWidget);
-      expect(pass.active, isFalse);
-      expect(await StageRewards('ADA', hex: false).load(), {2});
-      expect(await StageRewards('ADA', hex: true).load(), isEmpty);
+      expect(pass.active, isTrue);
+      expect(pass.remaining.inMinutes, 29);
+      await tester.pump(pass.remaining);
+      await tester.pumpAndSettle();
+      expect(renewal, findsOneWidget);
+      await tester.tap(no);
+      await tester.pumpAndSettle();
+      expect(stage, findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

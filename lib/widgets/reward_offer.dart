@@ -80,8 +80,8 @@ Future<bool> showRewardOffer(
                               'Watch a rewarded video for 30 more minutes of Premium?',
                             )
                           : context.tr(
-                              'Bir ödüllü video izleyerek bu aşamanın üç modelini kalıcı olarak açmak ister misin? Modelleri sırayla oynayabilirsin.',
-                              'Watch one rewarded video to permanently unlock all three models in this stage? Play them in order.',
+                              'Bu aşama için Premium gerekiyor. Ödüllü video izleyerek iki oyunda da 30 dakika reklamsız Premium kullanmak ister misin?',
+                              'This stage requires Premium. Watch a rewarded video for 30 minutes of ad-free Premium in both games?',
                             ),
                     ),
                     if (busy)
