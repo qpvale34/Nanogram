@@ -95,7 +95,7 @@ void main() {
         MaterialApp(
           home: FreeScreen(
             player: 'ADA',
-            onRequestPremium: () async {
+            onUnlockStage: (stage) async {
               requests++;
               return false;
             },
@@ -202,7 +202,10 @@ void main() {
         MaterialApp(
           home: FreeScreen(
             player: 'ADA',
-            onRequestPremium: () async => ++requests == 2,
+            onUnlockStage: (stage) async {
+              expect(stage, 2);
+              return ++requests == 2;
+            },
           ),
         ),
       );

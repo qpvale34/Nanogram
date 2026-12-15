@@ -18,16 +18,11 @@ import '../settings/game_settings.dart';
 import '../widgets/game_app_bar.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
-import '../widgets/playable_ad.dart';
+import '../widgets/reward_offer.dart';
+import '../services/stage_rewards.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({
-    super.key,
-    required this.pass,
-    this.watchAd,
-    this.showAds = false,
-  });
-  final bool showAds;
+  const HomeShell({super.key, required this.pass, this.watchAd});
   final PremiumPass pass;
   final Future<RewardResult> Function()? watchAd;
   @override
@@ -50,13 +45,60 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.pass.addListener(_refreshAccess);
+    _maybeRenew();
     GameDataReset.changes.addListener(_onReset);
     unawaited(_loadCollection());
   }
 
-  void _refreshAccess() => setState(() {
-    if (!_premium) _showCup = false;
-  });
+  bool _offering = false;
+  Set<int> _nanoStages = {};
+
+  void _refreshAccess() {
+    setState(() {});
+    _maybeRenew();
+  }
+
+  void _maybeRenew() {
+    if (_offering || _appPaused || !widget.pass.renewalDue) return;
+    _offering = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted || _appPaused || !widget.pass.renewalDue) return;
+        final renewed = await showRewardOffer(
+          context,
+          watchAd: widget.watchAd,
+          grant: widget.pass.grantReward,
+        );
+        if (mounted && !renewed) await widget.pass.declineRenewal();
+      } finally {
+        _offering = false;
+      }
+    });
+  }
+
+  Future<bool> _unlockStage(
+    int stage, {
+    required bool hex,
+    required String player,
+  }) async {
+    if (_offering ||
+        widget.pass.renewalDue ||
+        !StageRewards.stages.contains(stage)) {
+      return false;
+    }
+    _offering = true;
+    try {
+      return await showRewardOffer(
+        context,
+        stage: stage,
+        game: hex ? 'Hekzagram 3D' : 'Nanogram 3D',
+        watchAd: widget.watchAd,
+        grant: () => StageRewards(player, hex: hex).unlock(stage),
+      );
+    } finally {
+      _offering = false;
+    }
+  }
 
   void _onReset() => setState(() {
     if (GameDataReset.changes.value > 0) {
@@ -69,6 +111,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _stage = 1;
       _checkpoint = null;
       _slots = {};
+      _nanoStages = {};
       _solvedIds.clear();
       _runNumber++;
     }
@@ -104,23 +147,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  bool get _wonAll =>
-      _premium && kBuiltInPuzzles.every((p) => _solvedIds.contains(p.id));
+  bool get _wonAll => kBuiltInPuzzles.every((p) => _solvedIds.contains(p.id));
 
   void _onPuzzleSolved(String id) {
-    _completionAd(id);
     if (_solvedIds.contains(id)) return;
     setState(() {
       _solvedIds.add(id);
       _showCup = _wonAll;
     });
     unawaited(_saveCollection());
-  }
-
-  void _completionAd(String modelId) {
-    if (widget.showAds && !_premium && !_appPaused) {
-      showPlayableAd(context, modelId);
-    }
   }
 
   @override
@@ -225,13 +260,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           builder: (_) => ListenableBuilder(
             listenable: widget.pass,
             builder: (_, _) => FreeScreen(
-              onCompleted: _completionAd,
+              suspended: widget.pass.renewalDue,
               player: player,
               onStageChanged: _hexStageChanged,
               fresh: !resume,
               hard: _hexHard,
               premium: _premium,
-              onRequestPremium: _requestPremium,
+              onUnlockStage: (stage) =>
+                  _unlockStage(stage, hex: true, player: player),
             ),
           ),
         ),
@@ -274,6 +310,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden;
     if (_appPaused != paused) {
       setState(() => _appPaused = paused);
+      if (!paused) _maybeRenew();
       _syncAudio();
     }
   }
@@ -298,9 +335,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (name == null || !mounted) return;
     final ids = <String>{};
     final slots = <String, String>{};
+    final stages = <int>{};
     _checkpoint = null;
     try {
       final prefs = await SharedPreferences.getInstance();
+      stages.addAll(await StageRewards(name, hex: false).load());
       final key = 'completed_trophies:$name';
       ids.addAll(prefs.getStringList(key) ?? []);
       if (!prefs.containsKey('last_player')) {
@@ -331,6 +370,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _name = name;
       _fresh = fresh;
       _slots = slots;
+      _nanoStages = stages;
       _showCup = false;
       _runNumber++;
       _solvedIds
@@ -405,7 +445,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
                 hard: _nanogramHard,
-                active: _inPlay && !_appPaused,
+                active: _inPlay && !_appPaused && !widget.pass.renewalDue,
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,
@@ -417,7 +457,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onRunChanged: (id, data) => _saveSlot(_name, id, data),
                 onCheckpoint: (data) => _saveCheckpoint(_name, data),
                 premium: _premium,
-                onRequestPremium: _requestPremium,
+                onUnlockStage: (stage) =>
+                    _unlockStage(stage, hex: false, player: _name),
+                rewardStages: _nanoStages,
                 initialPuzzleIndex: _fresh ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,

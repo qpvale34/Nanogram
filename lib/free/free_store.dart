@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/game_score.dart';
+import '../services/stage_rewards.dart';
 import 'free_model.dart';
 
 class HexRun {
@@ -176,6 +177,7 @@ class FreeStore {
         await _persist(prefs.remove(_legacyKey(id)));
       }
       await _persist(prefs.remove(_lastModelKey));
+      await StageRewards(player, hex: true).clear();
     });
   }
 

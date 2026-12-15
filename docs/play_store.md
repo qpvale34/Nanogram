@@ -8,7 +8,9 @@ Android uygulama kimliği ve ad alanı `com.nanogram3d.app`. Eski paketle aynı 
 
 Kalıcı Premium için Google Play butonu henüz pasif. Eski geliştirme kodu ve yerel test yetkisi geçersiz. Android'de yalnızca Google AdMob örnek uygulama kimliği ve test birimleri kullanılır. Test reklamları gelir sağlamaz.
 
-Ödüllü reklamı tamamlayın. İki oyunda da reklamların 30 dakika kaybolduğunu, uygulamayı kapatıp açınca sürenin devam ettiğini ve süre bitince ücretli aşamanın durduğunu doğrulayın. Reklamı atlamak veya yükleme hatası erişim vermemeli. Ayarlardan bir oyunu sıfırlamak diğer oyunu ve Premium süresini etkilememeli.
+İlk aşama ücretsiz. İki oyunda da her üç modelden sonra sonraki aşamaya geçerken tek ödüllü video teklifini sınayın. Ödül ilgili oyuncu ve oyunun o aşamasına kaydedilir. Üç model sırayla oynanır. Oyunu sıfırlamak o oyunun aşama ödüllerini siler.
+
+Premium ekranından video tamamlandığında iki oyunda da reklamların 30 dakika kaybolduğunu doğrulayın. Süre bitince video ile 30 dakika daha uzatma teklifini hem oyun içinde hem uygulamaya geri dönerken sınayın. Reddedilirse kayıtlar ve kazanılmış aşamalar korunmalı, Premium ayrıcalıkları sona ermeli. Reklamı atlamak veya yükleme hatası erişim vermemeli.
 
 Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlayın. Gerekli kullanıcı izinlerini ve bölgesel rıza akışını reklam SDK’sını başlatmadan önce uygulayın. Hedef yaş grubuna göre reklam politikalarını, gizlilik metinlerini ve Play beyanlarını güncelleyin. Oynanabilir içerik veya video seçimini ağ yapar. Yerel zaman damgası test içindir. Canlı sürümde ödülü ve süreyi sunucuda doğrulayın.
 

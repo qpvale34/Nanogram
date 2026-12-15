@@ -10,7 +10,6 @@ import 'package:reklam_getirisi_uygulamasi/services/game_data_reset.dart';
 import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/stage_controls.dart';
-import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
   test('Missing predecessors lock later models even with a legacy win', () {
@@ -76,9 +75,7 @@ void main() {
     },
   );
 
-  testWidgets('Hekzagram shows ad once on placement, never on restore', (
-    tester,
-  ) async {
+  testWidgets('Hekzagram has no ad on placement or restore', (tester) async {
     SharedPreferences.setMockInitialValues({'free_player': 'ADA'});
     final store = FreeStore('ADA');
     final model = blueprints.first;
@@ -93,12 +90,12 @@ void main() {
     tester.widget<FreeView>(find.byType(FreeView)).onCell(last.key);
     await tester.pump(const Duration(milliseconds: 450));
     await tester.pumpAndSettle();
-    await tap(tester, 'ad_close');
+    expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
     expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
     await tap(tester, 'home_menu_button');
     await tap(tester, 'free_mode_button');
     await tap(tester, 'mode_continue');
-    expect(find.byKey(const ValueKey('playable_ad')), findsNothing);
+    expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
     expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
   });
 
@@ -145,23 +142,7 @@ void main() {
       await tap(tester, 'bench_tools');
       await tester.tap(find.text('Hızlı Çöz'));
       await tester.pumpAndSettle();
-      final ad = find.byKey(const ValueKey('playable_ad'));
-      if (!premium) {
-        expect(ad, findsOneWidget);
-        final ores = tester
-            .widgetList<TrophyOreIcon>(
-              find.descendant(of: ad, matching: find.byType(TrophyOreIcon)),
-            )
-            .take(3)
-            .map((icon) => icon.ore)
-            .toList();
-        expect(ores.length, 3);
-        for (final ore in ores) {
-          await tap(tester, 'ad_piece_${ore.name}');
-        }
-        await tap(tester, 'ad_done');
-      }
-      expect(ad, findsNothing);
+      expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
       expect(tester.widget<IconButton>(arrow).onPressed, isNotNull);
       await tap(tester, 'next_puzzle');
       expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);

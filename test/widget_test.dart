@@ -237,23 +237,17 @@ void main() {
       expect(find.byType(ConfettiOverlay), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       if (i < kBuiltInPuzzles.length - 1) {
-        if (i == 2) {
-          await tester.tap(find.text('Premium ile aç'));
+        if (i % 3 == 2) {
+          await tester.tap(find.text('Video ile aç'));
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('premium_reward')), findsOneWidget);
-          await tester.ensureVisible(find.text('Kapat'));
-          await tester.tap(find.text('Kapat'));
-          await tester.pumpAndSettle();
-          expect(find.text('Premium ile aç'), findsOneWidget);
-          await tester.tap(find.text('Premium ile aç'));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(
-            find.byKey(const ValueKey('premium_reward')),
-          );
-          await tester.tap(find.byKey(const ValueKey('premium_reward')));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-          await tester.tap(find.byKey(const ValueKey('premium_done')));
+          expect(find.byKey(const ValueKey('stage_offer')), findsOneWidget);
+          if (i == 2) {
+            await tester.tap(find.byKey(const ValueKey('reward_no')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Video ile aç'));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.byKey(const ValueKey('reward_yes')));
         } else {
           await tester.tap(find.text('Sonraki Model'));
         }

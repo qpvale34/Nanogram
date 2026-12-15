@@ -16,6 +16,8 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _until;
   bool _disposed = false;
   bool ready = false;
+  bool _renewalDue = false;
+  bool get renewalDue => _renewalDue;
   bool get active => remaining > Duration.zero;
   Duration get remaining => _until?.difference(now()) ?? Duration.zero;
 
@@ -39,7 +41,20 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
       throw StateError('Reward could not be saved');
     }
     _until = end;
+    _renewalDue = false;
     _refresh();
+  }
+
+  Future<void> declineRenewal() async {
+    if (!_renewalDue) return;
+    _renewalDue = false;
+    _refresh();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!active) await prefs.remove(key);
+    } catch (_) {
+      // A stale timestamp cannot grant access, even if storage is unavailable.
+    }
   }
 
   void _refresh() {
@@ -50,6 +65,7 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
     if (left > Duration.zero && left <= duration) {
       _timer = Timer(left, _refresh);
     } else {
+      if (_until != null && left <= Duration.zero) _renewalDue = true;
       _until = null;
     }
     notifyListeners();

@@ -23,6 +23,7 @@ import 'blueprints.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
 import 'free_store.dart';
+import '../services/stage_rewards.dart';
 import '../l10n/language.dart';
 import 'free_view.dart';
 
@@ -34,16 +35,16 @@ class FreeScreen extends StatefulWidget {
     super.key,
     required this.player,
     this.onStageChanged,
-    this.onCompleted,
+    this.suspended = false,
     this.fresh = false,
     this.hard = false,
     this.premium = false,
-    this.onRequestPremium,
+    this.onUnlockStage,
   });
   final bool fresh, premium, hard;
-  final Future<bool> Function()? onRequestPremium;
+  final Future<bool> Function(int)? onUnlockStage;
   final ValueChanged<int>? onStageChanged;
-  final ValueChanged<String>? onCompleted;
+  final bool suspended;
   final String player;
   @override
   State<FreeScreen> createState() => _FreeScreenState();
@@ -58,18 +59,32 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   HexRun get run => _runs[model.id]!;
   int get _index => blueprints.indexOf(model);
   int get _stage => _index ~/ 3 + 1;
-  bool get _wonAll => _premium && blueprints.every((b) => _runs[b.id]!.won);
-  late bool _premium = widget.premium;
-  bool _paid(Blueprint b) => !_premium && blueprints.indexOf(b) >= 3;
+  bool get _wonAll => blueprints.every((b) => _runs[b.id]!.won);
+  final _rewardStages = <int>{};
+  int _stageOf(Blueprint b) => blueprints.indexOf(b) ~/ 3 + 1;
+  bool _paid(Blueprint b) =>
+      !widget.premium &&
+      _stageOf(b) > 1 &&
+      !_rewardStages.contains(_stageOf(b));
   bool _unlocked(Blueprint b) => !_paid(b) && _eligible(b);
   Future<void> _chooseModel(Blueprint b) async {
     if (!_eligible(b)) return;
     if (_paid(b)) {
-      final ok = await widget.onRequestPremium?.call() ?? false;
-      if (!mounted || !ok) return;
-      setState(() => _premium = true);
+      final stage = _stageOf(b);
+      _stopClock();
+      final ok = await widget.onUnlockStage?.call(stage) ?? false;
+      if (!mounted) return;
+      if (!ok) {
+        _startClock();
+        return;
+      }
+      setState(() => _rewardStages.add(stage));
     }
-    if (b != model) _open(b);
+    if (b != model) {
+      _open(b);
+    } else {
+      _startClock();
+    }
   }
 
   bool _eligible(Blueprint b) =>
@@ -89,7 +104,14 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _startClock() {
     _clock?.cancel();
     _clock = null;
-    if (_current == null || _paused || _modal || _busy || _paid(model)) return;
+    if (_current == null ||
+        widget.suspended ||
+        _paused ||
+        _modal ||
+        _busy ||
+        _paid(model)) {
+      return;
+    }
     _elapsed.value = run.seconds;
     widget.onStageChanged?.call(_stage);
     if (complete || _showCup) return;
@@ -180,11 +202,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(FreeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.premium == oldWidget.premium) return;
-    _premium = widget.premium;
-    if (!_premium) _showCup = false;
+    if (widget.premium == oldWidget.premium &&
+        widget.suspended == oldWidget.suspended) {
+      return;
+    }
     if (_current == null) return;
-    if (_paid(model)) {
+    if (widget.suspended || _paid(model)) {
       _stopClock();
     } else {
       _startClock();
@@ -208,6 +231,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('free_player', widget.player);
       final last = await _store.lastModel();
+      _rewardStages.addAll(await StageRewards(widget.player, hex: true).load());
       if (!mounted) return;
       _runs.addAll(progress);
       final saved = blueprints.where((m) => m.id == last).firstOrNull;
@@ -406,7 +430,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (complete) GameAudio.play('win_chimes');
     if (!complete && _clock == null) _startClock();
     _track(_save());
-    if (complete) widget.onCompleted?.call(model.id);
   }
 
   Future<void> _erase(Blueprint? target, {bool restart = false}) async {
@@ -447,6 +470,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     try {
       if (all) {
         await _store.clear(blueprints);
+        _rewardStages.clear();
       } else {
         await _store.delete(target);
       }
@@ -552,7 +576,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                               'Complete the previous model',
                             )
                           : _paid(b)
-                          ? context.tr('Premium ile aç', 'Unlock with Premium')
+                          ? context.tr('Video ile aç', 'Unlock with video')
                           : context.tr(
                               '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
                               '${_runs[b.id]!.placed.length}/${b.cells.length} blocks${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} pts"}',
@@ -649,7 +673,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       nextLabel: next == null
           ? context.tr('Aşamalar', 'Stages')
           : _paid(next)
-          ? context.tr('Premium ile aç', 'Unlock with Premium')
+          ? context.tr('Video ile aç', 'Unlock with video')
           : newStage
           ? context.tr('Sonraki Stage', 'Next Stage')
           : context.tr('Sonraki Model', 'Next Model'),
@@ -765,9 +789,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
             children: [
               FilledButton(
                 onPressed: () => _chooseModel(model),
-                child: Text(
-                  context.tr('Premium ile devam et', 'Continue with Premium'),
-                ),
+                child: Text(context.tr('Video ile aç', 'Unlock with video')),
               ),
               TextButton(
                 onPressed: () => _chooseModel(blueprints.first),

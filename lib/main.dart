@@ -65,6 +65,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
                     widget.showAds &&
                     _pass.ready &&
                     !_pass.active &&
+                    !_pass.renewalDue &&
                     media.size.width - media.padding.horizontal >= 320 &&
                     media.size.height - media.padding.vertical >= 580 &&
                     media.viewInsets.bottom == 0;
@@ -110,11 +111,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             indicatorColor: Color(0x28D4AF37),
           ),
         ),
-        home: HomeShell(
-          pass: _pass,
-          watchAd: widget.watchAd,
-          showAds: widget.showAds,
-        ),
+        home: HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),
   );

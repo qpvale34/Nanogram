@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../free/free_store.dart';
+import 'stage_rewards.dart';
 
 class GameDataReset {
   static final changes = ValueNotifier<int>(0);
@@ -13,14 +14,20 @@ class GameDataReset {
         ? const {'free_player', 'difficulty.hex.hard'}
         : const {'last_player', 'difficulty.nano.hard', 'completed_trophies'};
     final prefixes = hex
-        ? const ['free_v1_', 'hex_record:', 'blocks_seen_v1:hex:']
-        : const [
+        ? [
+            'free_v1_',
+            'hex_record:',
+            'blocks_seen_v1:hex:',
+            StageRewards.prefixFor(hex: true),
+          ]
+        : [
             'record:',
             'best_score_',
             'completed_trophies:',
             'nanogram_run:',
             'nanogram_slot:',
             'blocks_seen_v1:nano:',
+            StageRewards.prefixFor(hex: false),
           ];
     final keys = prefs
         .getKeys()

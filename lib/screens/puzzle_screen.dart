@@ -39,7 +39,8 @@ class PuzzleScreen extends StatefulWidget {
     this.onCheckpoint,
     this.savedRuns = const {},
     this.onRunChanged,
-    this.onRequestPremium,
+    this.onUnlockStage,
+    this.rewardStages = const {},
     this.premium = false,
     this.hard = false,
   });
@@ -58,7 +59,8 @@ class PuzzleScreen extends StatefulWidget {
   final Map<String, String> savedRuns;
   final void Function(String id, String? data)? onRunChanged;
   final ValueChanged<String?>? onCheckpoint;
-  final Future<bool> Function()? onRequestPremium;
+  final Future<bool> Function(int)? onUnlockStage;
+  final Set<int> rewardStages;
   final bool premium, hard;
 
   List<NonogramPuzzle> get _puzzles {
@@ -91,16 +93,22 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       _best = 0,
       _hints = 0;
   bool _demo = false;
+  bool _asking = false;
+  late final Set<int> _rewardStages = {...widget.rewardStages};
 
   bool _won(NonogramPuzzle p) => widget.solvedIds?.contains(p.id) ?? false;
   bool _eligible(NonogramPuzzle p) =>
       widget.puzzle != null || canStartModel(widget._puzzles, p, _won);
   bool _isLocked(NonogramPuzzle puzzle) =>
-      !_eligible(puzzle) || (puzzle.stage > 1 && !widget.premium);
+      !_eligible(puzzle) ||
+      (puzzle.stage > 1 &&
+          !widget.premium &&
+          !_rewardStages.contains(puzzle.stage));
 
   void _runClock() {
     _clock?.cancel();
-    if (_menuOpen ||
+    if (_asking ||
+        _menuOpen ||
         widget.showCup ||
         !widget.active ||
         _exploded ||
@@ -204,9 +212,23 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
   }
 
-  Future<void> _requestUnlockForActivePuzzle() async {
+  Future<bool> _askStage(NonogramPuzzle puzzle) async {
+    if (_asking || !_eligible(puzzle)) return false;
+    _asking = true;
     _clock?.cancel();
-    final unlocked = await widget.onRequestPremium?.call() ?? false;
+    try {
+      final unlocked = await widget.onUnlockStage?.call(puzzle.stage) ?? false;
+      if (!mounted || !unlocked) return false;
+      setState(() => _rewardStages.add(puzzle.stage));
+      return true;
+    } finally {
+      _asking = false;
+      if (mounted) _runClock();
+    }
+  }
+
+  Future<void> _requestUnlockForActivePuzzle() async {
+    final unlocked = await _askStage(_activePuzzle);
     if (!mounted) return;
     if (unlocked) {
       setState(() => _initPuzzleState(restoreCheckpoint: true));
@@ -366,15 +388,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (index == _puzzleIndex) return;
     final target = widget._puzzles[index];
     if (!_eligible(target)) return;
-    if (_isLocked(target)) {
-      _clock?.cancel();
-      final unlocked = await widget.onRequestPremium?.call() ?? false;
-      if (!mounted) return;
-      if (!unlocked) {
-        _runClock();
-        return;
-      }
-    }
+    if (_isLocked(target) && !await _askStage(target)) return;
+    if (!mounted) return;
     _saveCheckpoint();
     setState(() {
       _puzzleIndex = index;
@@ -583,8 +598,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                   )
                                 : locked
                                 ? context.tr(
-                                    'Premium ile aç',
-                                    'Unlock with Premium',
+                                    'Video ile aç',
+                                    'Unlock with video',
                                   )
                                 : progress,
                           ),
@@ -717,10 +732,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             FilledButton(
-              onPressed: widget.onRequestPremium,
-              child: Text(
-                context.tr('Premium ile devam et', 'Continue with Premium'),
-              ),
+              onPressed: () => _askStage(_activePuzzle),
+              child: Text(context.tr('Video ile aç', 'Unlock with video')),
             ),
             if (widget.puzzle == null)
               TextButton(
@@ -796,8 +809,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 nextModel != null &&
                                     _isLocked(puzzles[nextModel])
                                 ? context.tr(
-                                    'Premium ile aç',
-                                    'Unlock with Premium',
+                                    'Video ile aç',
+                                    'Unlock with video',
                                   )
                                 : nextModel == null
                                 ? context.tr('Aşamalar', 'Stages')
