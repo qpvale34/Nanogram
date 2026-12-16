@@ -1,5 +1,6 @@
 import 'package:reklam_getirisi_uygulamasi/free/free_store.dart';
 import 'package:flutter/material.dart';
+import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
@@ -171,11 +172,19 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.runAsync(() => FreeMesh.load(blueprints.first));
+      final settings = GameSettingsController();
+      addTearDown(settings.dispose);
       await tester.pumpWidget(
-        const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
+        GameSettingsScope(controller: settings, child: const MaterialApp(home: FreeScreen(player: 'TestPlayer'))),
       );
       await tester.pumpAndSettle();
-
+      final toggle = find.byKey(const ValueKey('swipe_fill_toggle'));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FreeView>(find.byType(FreeView)).onStroke,isNull);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FreeView>(find.byType(FreeView)).onStroke,isNotNull);
       expect(find.byType(Glb3DViewer), findsNothing);
 
       final holdFinder = find.byKey(const ValueKey('trophy_preview_hold'));
@@ -188,6 +197,14 @@ void main() {
 
       final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
       expect(viewer.autoRotate, isTrue);
+      final state = tester.state<Glb3DViewerState>(find.byType(Glb3DViewer));
+      expect(state.orientation, (0.0,0.0));
+      await tester.pump(const Duration(milliseconds:999));
+      expect(state.orientation, (0.0,0.0));
+      await tester.pump(const Duration(milliseconds:1));
+      await tester.pump(const Duration(milliseconds:100));
+      expect(state.orientation.$1, greaterThan(0));
+      expect(state.orientation.$2, 0);
       expect(viewer.initialZoom, Glb3DViewer.maxZoom);
       expect(viewer.mesh, same((await FreeMesh.load(blueprints.first)).full));
       final drag = await tester.startGesture(
@@ -196,6 +213,9 @@ void main() {
       await drag.moveBy(const Offset(64, 22));
       await tester.pump();
       await drag.up();
+      final manual = state.orientation;
+      await tester.pump(const Duration(milliseconds:1200));
+      expect(state.orientation,manual);
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(Glb3DViewer), findsOneWidget);
       expect(tester.widget<FreeView>(find.byType(FreeView)).placed, isEmpty);

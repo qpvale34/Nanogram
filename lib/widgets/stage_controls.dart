@@ -112,16 +112,20 @@ class StageSelector extends StatelessWidget {
         tooltip: context.tr('Önceki model', 'Previous model'),
         icon: const Icon(Icons.chevron_left),
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        constraints: const BoxConstraints.tightFor(width: 36, height: 48),
+        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         onPressed: previous,
       ),
       Expanded(
-        child: Text(
-          'Stage $stage · $level/3\n${context.localized(title)}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text('Stage $stage · $level/3',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+            Text(context.localized(title), maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, height: 1.13, fontWeight: FontWeight.w600)),
+          ],
         ),
       ),
       IconButton(
@@ -129,7 +133,8 @@ class StageSelector extends StatelessWidget {
         tooltip: context.tr('Sonraki model', 'Next model'),
         icon: const Icon(Icons.chevron_right),
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        constraints: const BoxConstraints.tightFor(width: 36, height: 48),
+        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         onPressed: next,
       ),
     ],

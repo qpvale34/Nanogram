@@ -17,6 +17,7 @@ import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
+import '../widgets/bench_tools.dart';
 import '../widgets/gold_cup.dart';
 import '../widgets/new_blocks.dart';
 import 'blueprints.dart';
@@ -749,7 +750,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     key: ValueKey(model),
     future: FreeMesh.load(model),
     builder: (context, snapshot) {
-      if (!snapshot.hasData) return const SizedBox(width: 48, height: 40);
+      if (!snapshot.hasData) return const SizedBox(width: 68, height: 60);
       final mesh = snapshot.requireData.full;
       return HoldModelPreview(
         key: const ValueKey('trophy_preview_hold'),
@@ -760,14 +761,15 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ),
           image: true,
           child: SizedBox(
-            width: 48,
-            height: 40,
+            width: 68,
+            height: 60,
             child: GlbMeshIcon(mesh: Future.value(mesh), zoom: 1.55),
           ),
         ),
         buildViewer: () => Glb3DViewer.fromMesh(
           mesh: mesh,
           autoRotate: true,
+          frontPreview: true,
           initialZoom: Glb3DViewer.maxZoom,
         ),
       );
@@ -793,6 +795,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ),
         ),
         _preview(),
+        const SwipeFillButton(),
         BenchTools(
           onOpened: _pauseMenu,
           onCanceled: _resumeMenu,
@@ -908,7 +911,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                     placed: placed,
                                     tool: _selected,
                                     onCell: _tap,
-                                    onStroke: complete ? null : _paintCells,
+                                    onStroke: complete || !GameSettingsScope.of(context).swipeFill ? null : _paintCells,
                                     rotating: _rotating && !_paused && !_modal,
                                     pendingCell: _pendingCell,
                                     explodingCell: _explodingCell,

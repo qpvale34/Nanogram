@@ -841,7 +841,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 explosion: _explosion,
                                 onPlatformCellTap: _onCellTap,
                                 onStroke:
-                                    _selectedOre == null || _puzzleCompleted
+                                    _selectedOre == null || _puzzleCompleted || !GameSettingsScope.of(context).swipeFill
                                     ? null
                                     : _paintCells,
                               ),

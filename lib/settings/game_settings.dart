@@ -25,6 +25,7 @@ class GameSettings {
     this.menuHapticsEnabled = true,
     this.hapticsEnabled = true,
     this.reducedMotion = false,
+    this.swipeFill = true,
     this.placementStyle = PlacementStyle.drop,
     this.accent = GameAccent.gold,
   });
@@ -36,6 +37,7 @@ class GameSettings {
   final bool menuHapticsEnabled;
   final bool hapticsEnabled;
   final bool reducedMotion;
+  final bool swipeFill;
   final PlacementStyle placementStyle;
   final GameAccent accent;
 
@@ -47,6 +49,7 @@ class GameSettings {
     bool? menuHapticsEnabled,
     bool? hapticsEnabled,
     bool? reducedMotion,
+    bool? swipeFill,
     PlacementStyle? placementStyle,
     GameAccent? accent,
   }) {
@@ -58,6 +61,7 @@ class GameSettings {
       menuHapticsEnabled: menuHapticsEnabled ?? this.menuHapticsEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       reducedMotion: reducedMotion ?? this.reducedMotion,
+      swipeFill: swipeFill ?? this.swipeFill,
       placementStyle: placementStyle ?? this.placementStyle,
       accent: accent ?? this.accent,
     );
@@ -74,6 +78,7 @@ class GameSettings {
         other.menuHapticsEnabled == menuHapticsEnabled &&
         other.hapticsEnabled == hapticsEnabled &&
         other.reducedMotion == reducedMotion &&
+        other.swipeFill == swipeFill &&
         other.placementStyle == placementStyle &&
         other.accent == accent;
   }
@@ -87,6 +92,7 @@ class GameSettings {
     menuHapticsEnabled,
     hapticsEnabled,
     reducedMotion,
+    swipeFill,
     placementStyle,
     accent,
   );
@@ -100,6 +106,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   static const _kMusicVolumeKey = 'settings_music_volume';
   static const _kMenuHapticsKey = 'settings_menu_haptics_enabled';
   static const _kHapticsKey = 'settings_haptics_enabled';
+  static const _kSwipeFillKey = 'settings_swipe_fill';
   static const _kReducedMotionKey = 'settings_reduced_motion';
   static const _kAccentKey = 'settings_accent';
 
@@ -127,6 +134,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
         menuHapticsEnabled: menuHaptics,
         hapticsEnabled: haptics,
         reducedMotion: reducedMotion,
+        swipeFill: prefs.getBool(_kSwipeFillKey),
         placementStyle: PlacementStyle.values
             .where((s) => s.name == prefs.getString('placement_style'))
             .firstOrNull,
@@ -149,6 +157,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       await prefs.setBool(_kMenuHapticsKey, value.menuHapticsEnabled);
       await prefs.setBool(_kHapticsKey, value.hapticsEnabled);
       await prefs.setBool(_kReducedMotionKey, value.reducedMotion);
+      await prefs.setBool(_kSwipeFillKey, value.swipeFill);
       await prefs.setString('placement_style', value.placementStyle.name);
       await prefs.setString(_kAccentKey, value.accent.name);
     } catch (_) {
@@ -197,6 +206,12 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
 
   void setPlacementStyle(PlacementStyle style) {
     value = value.copyWith(placementStyle: style);
+    _save();
+  }
+
+  void setSwipeFill(bool enabled) {
+    if (enabled == value.swipeFill) return;
+    value = value.copyWith(swipeFill: enabled);
     _save();
   }
 

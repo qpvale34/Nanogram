@@ -1,12 +1,13 @@
 import '../l10n/language.dart';
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/foundation.dart' show SynchronousFuture, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/nonogram_puzzle.dart';
@@ -784,6 +785,7 @@ class Glb3DViewer extends StatefulWidget {
     super.key,
     required String this.assetPath,
     this.autoRotate = false,
+    this.frontPreview = false,
     this.materialStyle,
     this.initialZoom = 1.0,
     this.showWireframe = false,
@@ -794,6 +796,7 @@ class Glb3DViewer extends StatefulWidget {
     super.key,
     required GlbMeshData this.mesh,
     this.autoRotate = false,
+    this.frontPreview = false,
     this.materialStyle,
     this.initialZoom = 1.0,
     this.showWireframe = false,
@@ -803,6 +806,7 @@ class Glb3DViewer extends StatefulWidget {
   final String? assetPath;
   final GlbMeshData? mesh;
   final bool autoRotate;
+  final bool frontPreview;
   final MaterialStyle? materialStyle;
   final double initialZoom;
   final bool showWireframe;
@@ -821,8 +825,11 @@ class Glb3DViewerState extends State<Glb3DViewer>
   GlbMeshData? _mesh;
   String? _error;
 
-  double _yaw = 0.65;
-  double _pitch = 0.42;
+  Timer? _rotationDelay;
+  late double _yaw = widget.frontPreview ? 0 : 0.65;
+  late double _pitch = widget.frontPreview ? 0 : 0.42;
+  @visibleForTesting
+  (double, double) get orientation => (_yaw, _pitch);
   late double _zoom = widget.initialZoom;
   double _baseZoom = 1.0;
   Offset _pan = Offset.zero;
@@ -841,12 +848,9 @@ class Glb3DViewerState extends State<Glb3DViewer>
               });
             }
           });
-    if (widget.autoRotate) {
-      _ticker.repeat();
-    }
     if (widget.mesh != null) {
       _mesh = widget.mesh;
-      widget.onTelemetry?.call(widget.mesh!);
+      _meshReady(widget.mesh!);
     } else {
       _loadAsset();
     }
@@ -859,22 +863,59 @@ class Glb3DViewerState extends State<Glb3DViewer>
       if (oldWidget.mesh != widget.mesh) {
         _mesh = widget.mesh;
         _error = null;
-        widget.onTelemetry?.call(widget.mesh!);
+        _meshReady(widget.mesh!);
       }
     } else if (oldWidget.assetPath != widget.assetPath ||
         oldWidget.mesh != null) {
       _loadAsset();
     }
-    if (oldWidget.autoRotate != widget.autoRotate) {
-      if (widget.autoRotate) {
-        _ticker.repeat();
-      } else {
-        _ticker.stop();
-      }
+    if (oldWidget.autoRotate != widget.autoRotate ||
+        oldWidget.frontPreview != widget.frontPreview) {
+      _startRotation();
+    }
+  }
+
+  // Bound the projected extents through a full upright turn, once per mesh.
+  // The preview is square and its optical centre sits at 52% of the height.
+  double _initialZoom(GlbMeshData mesh) {
+    if (!widget.frontPreview) return widget.initialZoom;
+    final vertices = mesh.vertices;
+    var extent = 0.0;
+    for (var i = 0; i < vertices.length; i += 3) {
+      final x = vertices[i], y = vertices[i+1], z = vertices[i+2];
+      final radius = math.sqrt(x*x + z*z);
+      final ratio = radius / _GlbPainter.eyeDistance;
+      extent = math.max(extent, radius / math.sqrt(1 - ratio * ratio));
+      extent = math.max(extent, y.abs() / (1 - ratio));
+    }
+    return math.min(widget.initialZoom, .46 / (_GlbPainter.scaleFactor * extent));
+  }
+
+  void _meshReady(GlbMeshData mesh) {
+    _zoom = _initialZoom(mesh);
+    _startRotation();
+    widget.onTelemetry?.call(mesh);
+  }
+
+  void _stopRotation() {
+    _rotationDelay?.cancel();
+    _ticker.stop();
+  }
+
+  void _startRotation() {
+    _stopRotation();
+    if (!widget.autoRotate || _mesh == null) return;
+    if (widget.frontPreview) {
+      _rotationDelay = Timer(const Duration(seconds: 1), () {
+        if (mounted) _ticker.repeat();
+      });
+    } else {
+      _ticker.repeat();
     }
   }
 
   Future<void> _loadAsset() async {
+    _stopRotation();
     final path = widget.assetPath;
     if (path == null) return;
     setState(() {
@@ -887,7 +928,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
       setState(() {
         _mesh = mesh;
       });
-      widget.onTelemetry?.call(mesh);
+      _meshReady(mesh);
     } catch (e) {
       if (!mounted || path != widget.assetPath) return;
       setState(() {
@@ -898,9 +939,9 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   void resetCamera() {
     setState(() {
-      _yaw = 0.65;
-      _pitch = 0.42;
-      _zoom = widget.initialZoom;
+      _yaw = widget.frontPreview ? 0 : 0.65;
+      _pitch = widget.frontPreview ? 0 : 0.42;
+      _zoom = _mesh == null ? widget.initialZoom : _initialZoom(_mesh!);
       _pan = Offset.zero;
     });
   }
@@ -913,6 +954,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   @override
   void dispose() {
+    _rotationDelay?.cancel();
     _ticker.dispose();
     super.dispose();
   }
@@ -941,7 +983,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
     }
 
     return Listener(
-      onPointerDown: (_) => _ticker.stop(),
+      onPointerDown: (_) => _stopRotation(),
       child: GestureDetector(
         onScaleStart: (ScaleStartDetails details) {
           if (_ticker.isAnimating) {
@@ -1013,6 +1055,8 @@ class _ProjectedTri {
 }
 
 class _GlbPainter extends CustomPainter {
+  static const eyeDistance = 3.2;
+  static const scaleFactor = 0.36;
   _GlbPainter({
     this.shadow = true,
     this.hideBase = false,
@@ -1039,7 +1083,7 @@ class _GlbPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double cx = size.width * 0.5 + pan.dx;
     final double cy = size.height * 0.52 + pan.dy;
-    final double scale = math.min(size.width, size.height) * 0.36 * zoom;
+    final double scale = math.min(size.width, size.height) * scaleFactor * zoom;
 
     // Soft studio floor shadow ellipse
     if (shadow && !hideBase) {
@@ -1082,7 +1126,6 @@ class _GlbPainter extends CustomPainter {
       tz[i] = z2;
     }
 
-    const eyeDistance = 3.2;
     final eyeHeight = mesh.normCenter[1] + eyeDistance * sinP * mesh.normRadius;
     final List<_ProjectedTri> projected = <_ProjectedTri>[];
     for (final GlbTriangle tri in mesh.triangles) {

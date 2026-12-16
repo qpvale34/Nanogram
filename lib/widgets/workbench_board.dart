@@ -1,66 +1,55 @@
-import 'stage_controls.dart';
-
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../services/game_feedback.dart';
+import '../settings/game_settings.dart';
 import '../viewer/voxel_canvas_3d.dart';
+import 'bench_tools.dart';
+import 'stage_controls.dart';
 
-enum _BenchAction { library, restart, quickSolve }
-
-class BenchTools extends StatelessWidget {
-  const BenchTools({
-    super.key,
-    required this.onLibrary,
-    required this.onRestart,
-    required this.onQuickSolve,
-    this.onOpened,
-    this.onCanceled,
-  });
-
-  final VoidCallback onLibrary;
-  final VoidCallback onRestart;
-  final VoidCallback onQuickSolve;
-  final VoidCallback? onOpened;
-  final VoidCallback? onCanceled;
+class SwipeFillButton extends StatelessWidget {
+  const SwipeFillButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<_BenchAction>(
-      key: const ValueKey('bench_tools'),
-      tooltip: '',
-      onOpened: onOpened,
-      onCanceled: onCanceled,
-      onSelected: (action) {
-        switch (action) {
-          case _BenchAction.library:
-            onLibrary();
-          case _BenchAction.restart:
-            onRestart();
-          case _BenchAction.quickSolve:
-            onQuickSolve();
-        }
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: _BenchAction.library,
-          child: Text(context.tr('Aşamalar ve kayıtlar', 'Stages & saves')),
-        ),
-        PopupMenuItem(
-          value: _BenchAction.restart,
-          child: Text(context.tr('Sıfırdan başla', 'Start over')),
-        ),
-        PopupMenuItem(
-          value: _BenchAction.quickSolve,
-          child: Text(context.tr('Hızlı Çöz', 'Quick Solve')),
-        ),
-      ],
-      child: Semantics(
-        label: context.tr('Masa araçları', 'Workbench tools'),
-        child: const Padding(
-          padding: EdgeInsets.all(6),
-          child: Icon(Icons.more_horiz),
+    final enabled = GameSettingsScope.of(context).swipeFill;
+    final label = context.tr('Kaydır-doldur', 'Swipe to fill');
+    final state = enabled ? context.tr('Açık','On') : context.tr('Kapalı','Off');
+    final color = enabled ? const Color(0xff5eeafa) : const Color(0xffa5b6c8);
+    return Semantics(
+      button: true,
+      toggled: enabled,
+      label: label,
+      child: Tooltip(
+        message: '$label · $state',
+        excludeFromSemantics: true,
+        child: Material(
+          color: enabled ? const Color(0xff10384e) : const Color(0xff0a1727),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: color.withValues(alpha: enabled ? .85 : .35)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('swipe_fill_toggle'),
+            onTap: () {
+              GameFeedback.button(context);
+              GameSettingsScope.controllerOf(context).setSwipeFill(!enabled);
+            },
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.swipe_rounded, size: 23, color: color),
+                  Icon(enabled ? Icons.toggle_on_rounded : Icons.toggle_off_rounded, size: 21, color: color),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -189,7 +178,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 40,
+              height: 60,
               child: Row(
                 children: [
                   Expanded(
@@ -218,8 +207,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       ),
                       image: true,
                       child: SizedBox(
-                        width: 48,
-                        height: 40,
+                        width: 68,
+                        height: 60,
                         child: TrophyThumbnail(
                           assetPath: widget.puzzle.glbAssetPath,
                         ),
@@ -231,10 +220,12 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         key: ValueKey(assetPath),
                         assetPath: assetPath,
                         autoRotate: true,
+                        frontPreview: true,
                         initialZoom: Glb3DViewer.maxZoom,
                       );
                     },
                   ),
+                  const SwipeFillButton(),
                   BenchTools(
                     onOpened: widget.onOpened,
                     onCanceled: widget.onCanceled,

@@ -127,6 +127,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
         expect(viewer.assetPath, puzzle.glbAssetPath);
+        expect(viewer.frontPreview, isTrue);
         expect(viewer.initialZoom, Glb3DViewer.maxZoom);
         expect(viewer.autoRotate, isTrue);
         expect(

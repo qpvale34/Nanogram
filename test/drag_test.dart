@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_model.dart';
@@ -9,6 +10,58 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Workbench popup and swipe switch keep tap placement available', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = GameSettingsController();
+    addTearDown(settings.dispose);
+    await tester.pumpWidget(GameSettingsScope(
+      controller: settings,
+      child: MaterialApp(home: Scaffold(body: PuzzleScreen(puzzle: kBuiltInPuzzles.first))),
+    ));
+    await tester.pumpAndSettle();
+    final thumb = find.byKey(const ValueKey('trophy_preview_hold'));
+    expect(tester.getSize(thumb).height, greaterThan(40));
+    final menu = find.byKey(const ValueKey('bench_tools'));
+    expect(find.descendant(of: menu, matching: find.byIcon(Icons.more_vert)), findsOneWidget);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bench_dialog')), findsOneWidget);
+    expect(find.text('Aşamalar ve kayıtlar'), findsOneWidget);
+    expect(find.text('Sıfırdan başla'), findsOneWidget);
+    expect(find.text('Hızlı Çöz'), findsOneWidget);
+    await tester.tapAt(const Offset(8, 50));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bench_dialog')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+    await tester.pump();
+    final toggle = find.byKey(const ValueKey('swipe_fill_toggle'));
+    final board = find.byType(VoxelCanvas3D);
+    VoxelCanvas3D read() => tester.widget<VoxelCanvas3D>(board);
+    Offset point(int x) => tester.getTopLeft(board) + tester.state<VoxelCanvas3DState>(board).getPlatformCellScreenCenter(2,x)!;
+    expect(read().onStroke, isNotNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(read().onStroke, isNull);
+    final saved = GameSettingsController();
+    await saved.load();
+    expect(saved.value.swipeFill, isFalse);
+    saved.dispose();
+    final from = point(1);
+    final finger = await tester.startGesture(from);
+    await finger.moveBy(const Offset(21,0));
+    await finger.moveBy(const Offset(12,0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(read().placed[2].whereType<OreType>(), isEmpty);
+    await tester.tapAt(point(2));
+    await tester.pumpAndSettle();
+    expect(read().placed[2][2], OreType.ruby);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(read().onStroke, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Fast swipe crosses all 19 slots in order', (tester) async {
     final puzzle = kBuiltInPuzzles.last;
     final hits = <(int, int)>[];
