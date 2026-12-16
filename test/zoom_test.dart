@@ -26,6 +26,7 @@ void main() {
             completed: false,
             explosion: null,
             onPlatformCellTap: (row, col) => taps.add((row, col)),
+            onStroke: taps.addAll,
           ),
         ),
       ),

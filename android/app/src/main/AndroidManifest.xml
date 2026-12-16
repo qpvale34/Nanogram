@@ -4,6 +4,10 @@
         android:label="Nanogram 3D"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Keep portrait on Android 16 large displays where supported. -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
         <!-- Google AdMob sample application. No live inventory. -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713"/>

@@ -239,6 +239,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       _zoom = _heroZoom;
     }
     if (widget.puzzle.glbAssetPath != _loadedAssetPath) {
+      _touching = false;
       _ticker.stop();
       _rotating = false;
       _yaw = _heroYaw;
@@ -623,9 +624,20 @@ class _VoxelBackdropPainter extends CustomPainter {
 // animated block or a particle can pass behind any other part of the model.
 class _BoardCache {
   Record? key;
+  Record? projection;
+  // Keep only the current camera's projected faces while a stroke fills cells.
+  // A null entry is uncomputed. Hidden faces use a distinct sentinel.
+  static const hidden = _DrawOp(depth: double.infinity);
+  List<_DrawOp?> faces = [];
+  final cages = <int, _DrawOp>{};
   final fixed = <_DrawOp>[];
   final pictures = <int, ui.Picture>{};
-  void clear() {
+  void clear({Record? nextProjection, int triangles = 0}) {
+    if (nextProjection == null || nextProjection != projection) {
+      projection = nextProjection;
+      faces = List.filled(triangles, null);
+      cages.clear();
+    }
     for (final picture in pictures.values) {
       picture.dispose();
     }
@@ -642,11 +654,9 @@ int _byDepth(_DrawOp a, _DrawOp b) {
 
 class _VoxelWorldPainter extends CustomPainter {
   final _BoardCache cache;
-  Record get _viewKey => (
+  Record get _projectionKey => (
     puzzle,
-    placed,
     completed,
-    pendingCell,
     glbMesh,
     camera.camPos.x,
     camera.camPos.y,
@@ -654,6 +664,7 @@ class _VoxelWorldPainter extends CustomPainter {
     camera.center,
     camera.focal,
   );
+  Record get _viewKey => (_projectionKey, placed, pendingCell);
   _VoxelWorldPainter({
     required this.cache,
     required this.puzzle,
@@ -727,7 +738,10 @@ class _VoxelWorldPainter extends CustomPainter {
     final key = _viewKey;
     final rebuild = cache.key != key;
     if (rebuild) {
-      cache.clear();
+      cache.clear(
+        nextProjection: (_projectionKey, size),
+        triangles: glbTriCells?.length ?? 0,
+      );
       cache.key = key;
     }
     final moving = <_DrawOp>[];
@@ -813,8 +827,15 @@ class _VoxelWorldPainter extends CustomPainter {
         for (int i = 0; i < cells.length; i++) {
           final cell = cells[i];
           if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
+          final projected = cache.faces[i];
+          if (projected != null) {
+            if (!identical(projected, _BoardCache.hidden)) ops.add(projected);
+            continue;
+          }
+          final before = ops.length;
           final face = mesh.triangles[i];
           drawFace(face, mesh.materials[face.materialIndex], wv, 0, 0, 1, 1);
+          cache.faces[i] = ops.length == before ? _BoardCache.hidden : ops.last;
         }
       }
       final pending = pendingCell;
@@ -870,6 +891,13 @@ class _VoxelWorldPainter extends CustomPainter {
           continue;
         }
         if (completed) continue;
+        final suggested = guideFirstBlock && y == 0 && c == n ~/ 2;
+        final cageId = suggested ? -1 : y * n + c;
+        final cached = cache.cages[cageId];
+        if (cached != null) {
+          ops.add(cached);
+          continue;
+        }
         final double cx = c - halfSpan;
         const cz = 0.0;
         const double h = 0.43;
@@ -909,16 +937,13 @@ class _VoxelWorldPainter extends CustomPainter {
           continue;
         }
         final cageCenter = _Vec3(cx, padY + 0.44, cz);
-        final suggested = guideFirstBlock && y == 0 && c == n ~/ 2;
-        ops.add(
-          _DrawOp(
-            depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
-            cage: points,
-            color: suggested
-                ? const Color(0xFFFFC873)
-                : const Color(0x887F9AAD),
-          ),
+        final cage = _DrawOp(
+          depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
+          cage: points,
+          color: suggested ? const Color(0xFFFFC873) : const Color(0x887F9AAD),
         );
+        cache.cages[cageId] = cage;
+        ops.add(cage);
       }
     }
     if (rebuild) ops.sort(_byDepth);

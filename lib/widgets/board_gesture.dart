@@ -54,7 +54,8 @@ class _BoardGestureState<T extends Object> extends State<BoardGesture<T>> {
     if (from == null || _multi) return;
     final delta = event.localPosition - from;
     final distance = delta.distance;
-    if (!_painting && distance <= kTouchSlop) return;
+    // Adjacent slots on a 19-wide phone board can be closer than touch slop.
+    if (!_painting && distance <= kTouchSlop / 2) return;
     _painting = true;
     // Interpolate fast flicks, emitting one ordered batch per pointer event.
     final steps = (distance / 3).ceil().clamp(1, 512);

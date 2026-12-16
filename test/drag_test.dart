@@ -9,6 +9,40 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Fast swipe crosses all 19 slots in order', (tester) async {
+    final puzzle = kBuiltInPuzzles.last;
+    final hits = <(int, int)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VoxelCanvas3D(
+            puzzle: puzzle,
+            placed: List.generate(
+              puzzle.height,
+              (_) => List.filled(puzzle.size, null),
+            ),
+            pendingCell: null,
+            pendingOre: null,
+            placementProgress: 0,
+            completed: false,
+            explosion: null,
+            onPlatformCellTap: (_, _) => fail('unexpected tap'),
+            onStroke: hits.addAll,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final board = find.byType(VoxelCanvas3D);
+    final state = tester.state<VoxelCanvas3DState>(board);
+    Offset point(int x) =>
+        tester.getTopLeft(board) + state.getPlatformCellScreenCenter(9, x)!;
+    final swipe = await tester.startGesture(point(0));
+    await swipe.moveTo(point(18));
+    await swipe.up();
+    expect(hits, List.generate(19, (x) => (9, x)));
+  });
+
   testWidgets('Manual selection, fast fill, retracing and first error', (
     tester,
   ) async {
@@ -23,10 +57,9 @@ void main() {
     VoxelCanvas3D read() => tester.widget<VoxelCanvas3D>(board);
     Offset point(int row, int col) =>
         tester.getTopLeft(board) +
-        tester.state<VoxelCanvas3DState>(board).getPlatformCellScreenCenter(
-          row,
-          col,
-        )!;
+        tester
+            .state<VoxelCanvas3DState>(board)
+            .getPlatformCellScreenCenter(row, col)!;
     await tester.tapAt(point(2, 0));
     await tester.pumpAndSettle();
     expect(read().placed[2][0], isNull);
@@ -77,8 +110,7 @@ void main() {
     await tester.pumpAndSettle();
     final board = find.byType(FreeView);
     final view = FreeProjection(model, tester.getSize(board), .52, .36);
-    Offset cell(int x) =>
-        tester.getTopLeft(board) + view.centerOf((x, 0, 0));
+    Offset cell(int x) => tester.getTopLeft(board) + view.centerOf((x, 0, 0));
     final swipe = await tester.startGesture(cell(-2));
     await swipe.moveTo(cell(2));
     await swipe.moveTo(cell(-2));

@@ -155,9 +155,29 @@ class FreeProjection {
   late final double scale;
   Offset centerOf(Cell cell) =>
       origin + _layers.firstWhere((e) => e.cell == cell).center * scale;
+
+  // Only index a projection when touched. Preserve the front-to-back order
+  // used by the painter, including ties between overlapping pieces.
+  late final _buckets = _indexLayers();
+
+  Map<(int, int), List<_Layer>> _indexLayers() {
+    final result = <(int, int), List<_Layer>>{};
+    for (final layer in _layers.reversed) {
+      final p = layer.center;
+      for (var x = (p.dx - .9).floor(); x <= (p.dx + .9).floor(); x++) {
+        for (var y = (p.dy - .9).floor(); y <= (p.dy + .9).floor(); y++) {
+          (result[(x, y)] ??= []).add(layer);
+        }
+      }
+    }
+    return result;
+  }
+
   Cell? pick(Offset local) {
     final p = (local - origin) / scale;
-    for (final layer in _layers.reversed) {
+    final nearby = _buckets[(p.dx.floor(), p.dy.floor())];
+    if (nearby == null) return null;
+    for (final layer in nearby) {
       final d = p - layer.center;
       if (d.distanceSquared < .8 && _cage.contains(d)) return layer.cell;
     }
@@ -521,6 +541,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
       _effect.value = 1;
     }
     if (oldWidget.model != widget.model) {
+      _touching = false;
       _projection = null;
       _yaw = .52;
       _pitch = .36;

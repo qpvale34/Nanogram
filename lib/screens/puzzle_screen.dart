@@ -840,7 +840,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 completed: _puzzleCompleted,
                                 explosion: _explosion,
                                 onPlatformCellTap: _onCellTap,
-                                onStroke: _selectedOre == null || _puzzleCompleted
+                                onStroke:
+                                    _selectedOre == null || _puzzleCompleted
                                     ? null
                                     : _paintCells,
                               ),
