@@ -257,7 +257,11 @@ void main() {
 
       expect(find.text('OYUNA DEVAM ET'), findsNothing);
 
-      for (final key in ['classic_mode_button', 'menu_new_game_button', 'free_mode_button']) {
+      for (final key in [
+        'classic_mode_button',
+        'menu_new_game_button',
+        'free_mode_button',
+      ]) {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsNothing);

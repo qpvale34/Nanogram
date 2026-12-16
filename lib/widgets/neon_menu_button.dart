@@ -9,6 +9,7 @@ class NeonMenuButton extends StatelessWidget {
     required this.neonColor,
     required this.onTap,
     this.enabled = true,
+    this.compact = false,
   });
 
   final String label;
@@ -17,6 +18,7 @@ class NeonMenuButton extends StatelessWidget {
   final Color neonColor;
   final VoidCallback onTap;
   final bool enabled;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +33,7 @@ class NeonMenuButton extends StatelessWidget {
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(18),
             child: Ink(
-              height: 56,
+              height: compact ? 48 : 56,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 gradient: highlighted

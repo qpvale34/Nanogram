@@ -462,6 +462,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted) return;
     }
     final previous = _classic;
+    // Home already saved the old run. Unmount its lifecycle observer before
+    // switching save namespaces, even if the player later cancels the dialog.
+    if (_started && previous != classic) {
+      setState(() => _started = false);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     _classic = classic;
     try {
       await _openCampaign(fresh);

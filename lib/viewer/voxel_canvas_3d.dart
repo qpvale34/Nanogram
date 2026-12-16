@@ -560,11 +560,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                             (zoom / _zoom);
                     _zoom = zoom;
                     if (board != null) {
+                      final next = _layout(_viewportSize);
                       _pan = ClueLayout(
                         _viewportSize,
                         widget.puzzle,
                         zoom / _heroZoom,
-                        pan,
+                        pan+zoomOrigin-next.window.center,
                       ).pan;
                       return;
                     }
@@ -623,10 +624,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
             ),
             if (board != null)
               IgnorePointer(
-                child: CustomPaint(
+                child: RepaintBoundary(child:CustomPaint(
                   key: const ValueKey('number_guides'),
                   painter: CluePainter(board, widget.placed),
-                ),
+                )),
               )
             else
               RotationButton(rotating: _rotating, onTap: _toggleRotation),

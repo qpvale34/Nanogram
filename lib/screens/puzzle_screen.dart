@@ -889,6 +889,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             context,
                             result: _cupScore!,
                             hex: false,
+                            classic: _activePuzzle.classic,
                             best: _best,
                             onReplay: widget.onHideCup!,
                             onStages: () {

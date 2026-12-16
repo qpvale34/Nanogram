@@ -123,7 +123,9 @@ class _BenchToolsDialog extends StatelessWidget {
                 ),
                 if (!classic) ...[
                   const SizedBox(height: 10),
-                  SwitchListTile.adaptive(
+                  Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile.adaptive(
                     key: const ValueKey('auto_rotate_preview_switch'),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                     activeThumbColor: _cyanAccent,
@@ -140,7 +142,7 @@ class _BenchToolsDialog extends StatelessWidget {
                       GameSettingsScope.controllerOf(context)
                           .setAutoRotatePreview(enabled);
                     },
-                  ),
+                  )),
                 ],
               ],
             ),

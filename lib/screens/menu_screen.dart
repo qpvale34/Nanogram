@@ -100,7 +100,7 @@ class MenuScreen extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 720;
             // Leave room for all five controls, the legal link and the masthead.
-            final heroHeight = (constraints.maxHeight - (compact ? 454 : 505))
+            final heroHeight = (constraints.maxHeight - (compact ? 390 : 505))
                 .clamp(100.0, 480.0);
             return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -167,6 +167,7 @@ class MenuScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           NeonMenuButton(
+                            compact: compact,
                             key: const ValueKey('classic_mode_button'),
                             label: 'Nanogram 3D',
                             icon: Icons.play_arrow_rounded,
@@ -175,8 +176,9 @@ class MenuScreen extends StatelessWidget {
                             onTap: () =>
                                 _choose(context, hex: false, classic: true),
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: compact ? 6 : 10),
                           NeonMenuButton(
+                            compact: compact,
                             key: const ValueKey('menu_new_game_button'),
                             label: 'Dihegram 3D',
                             icon: Icons.play_arrow_rounded,
@@ -184,8 +186,9 @@ class MenuScreen extends StatelessWidget {
                             neonColor: cyan,
                             onTap: () => _choose(context, hex: false),
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: compact ? 6 : 10),
                           NeonMenuButton(
+                            compact: compact,
                             key: const ValueKey('free_mode_button'),
                             label: 'Hekzagram 3D',
                             icon: Icons.play_arrow_rounded,
@@ -193,8 +196,9 @@ class MenuScreen extends StatelessWidget {
                             neonColor: cyan,
                             onTap: () => _choose(context, hex: true),
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: compact ? 6 : 10),
                           NeonMenuButton(
+                            compact: compact,
                             key: const ValueKey('menu_premium'),
                             label: premium
                                 ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
@@ -209,8 +213,9 @@ class MenuScreen extends StatelessWidget {
                               onPremium();
                             },
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: compact ? 6 : 10),
                           NeonMenuButton(
+                            compact: compact,
                             key: const ValueKey('menu_settings_button'),
                             label: context.tr('AYARLAR', 'SETTINGS'),
                             icon: Icons.settings_rounded,
