@@ -181,7 +181,11 @@ class StageResult extends StatelessWidget {
   }) => StageResult(
     cup: true,
     title:
-        "${hex ? 'Hekzagram' : classic ? 'Nanogram' : 'Dihegram'} 3D · ${context.tr('Altın Kupa', 'Gold Cup')}",
+        "${hex
+            ? 'Hekzagram'
+            : classic
+            ? 'Nanogram'
+            : 'Dihegram'} 3D · ${context.tr('Altın Kupa', 'Gold Cup')}",
     score: result.score,
     best: best,
     seconds: result.seconds,

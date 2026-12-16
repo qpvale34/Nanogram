@@ -54,15 +54,6 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Format sources
-        run: |
-          dart format lib test integration_test
-          git diff -- lib test integration_test > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .

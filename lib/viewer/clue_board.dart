@@ -27,18 +27,26 @@ class ClueLayout {
       math.min(w / (n + _lines.left), h / (n + _lines.top + 2)),
     );
     // Enlarge small digits on late boards without crowding out the cells.
-    final cap = math.min(24.0,math.min(w*.55/_lines.left,h*.55/_lines.top));
-    step = math.max(base,math.min(base*zoom,cap));
+    final cap = math.min(
+      24.0,
+      math.min(w * .55 / _lines.left, h * .55 / _lines.top),
+    );
+    step = math.max(base, math.min(base * zoom, cap));
     final left = step * _lines.left;
     final top = step * _lines.top;
-    final fit = math.min((w - base*_lines.left) / n, (h - base*_lines.top) / (n + 1.8));
+    final fit = math.min(
+      (w - base * _lines.left) / n,
+      (h - base * _lines.top) / (n + 1.8),
+    );
     tile = fit * zoom;
     final side = tile * n;
     final width = math.min(w - left, side);
     final height = math.min(h - top, side);
     window = Rect.fromLTWH(
       (size.width - width + left) / 2,
-      44 + (h - height + top) / 2 - math.min(fit*.8,(h-height-top).abs()/2),
+      44 +
+          (h - height + top) / 2 -
+          math.min(fit * .8, (h - height - top).abs() / 2),
       width,
       height,
     );
