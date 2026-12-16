@@ -18,39 +18,66 @@ void main() {
   testWidgets('Late-stage camera and sample rotation', (tester) async {
     final p = kBuiltInPuzzles.last;
     final h = blueprints.last;
-    final nano = await tester.runAsync(() => GlbLoader.fromAsset(p.glbAssetPath));
+    final nano = await tester.runAsync(
+      () => GlbLoader.fromAsset(p.glbAssetPath),
+    );
     final hex = await tester.runAsync(() => FreeMesh.load(h));
-    await tester.runAsync(() => Future.wait([
-      for (final ore in nanogramOres) TrophyBlocks.forOre(ore,puzzleId:p.id),
-    ]));
-    Future<void> measure(String name, Widget child,{bool toggle=false}) async {
-      final key=GlobalKey();
-      await tester.pumpWidget(MaterialApp(home:Center(child:SizedBox(
-        width:360,height:500,child:RepaintBoundary(key:key,child:child),
-      ))));
+    await tester.runAsync(
+      () => Future.wait([
+        for (final ore in nanogramOres)
+          TrophyBlocks.forOre(ore, puzzleId: p.id),
+      ]),
+    );
+    Future<void> measure(
+      String name,
+      Widget child, {
+      bool toggle = false,
+    }) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 360,
+              height: 500,
+              child: RepaintBoundary(key: key, child: child),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator),findsNothing);
-      if(toggle) {
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      if (toggle) {
         await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
       }
       await tester.pump();
       // Skip warmup. Advance a deterministic camera orbit per frame.
-      final samples=<int>[];
-      for(var frame=0;frame<48;frame++){
-        final clock=Stopwatch()..start();
-        await tester.pump(const Duration(milliseconds:125));
+      final samples = <int>[];
+      for (var frame = 0; frame < 48; frame++) {
+        final clock = Stopwatch()..start();
+        await tester.pump(const Duration(milliseconds: 125));
         clock.stop();
-        if(frame>=8)samples.add(clock.elapsedMicroseconds);
-        if(capture.isNotEmpty && (frame==10 || frame==36)){
-          final boundary=key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          await tester.runAsync(()async{
-            final image=await boundary.toImage();
-            try{
-              final bytes=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
-              final file=File('$capture/$name-$frame.rgba');
-              await file.create(recursive:true);
-              await file.writeAsBytes(bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes));
-            }finally{image.dispose();}
+        if (frame >= 8) samples.add(clock.elapsedMicroseconds);
+        if (capture.isNotEmpty && (frame == 10 || frame == 36)) {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            try {
+              final bytes = (await image.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              ))!;
+              final file = File('$capture/$name-$frame.rgba');
+              await file.create(recursive: true);
+              await file.writeAsBytes(
+                bytes.buffer.asUint8List(
+                  bytes.offsetInBytes,
+                  bytes.lengthInBytes,
+                ),
+              );
+            } finally {
+              image.dispose();
+            }
           });
         }
       }
@@ -58,17 +85,44 @@ void main() {
       debugPrint('SCENE $name median_us=${samples[20]} p95_us=${samples[37]}');
       await tester.pumpWidget(const SizedBox.shrink());
     }
-    for(final fill in [false,true]){
-      await measure(fill?'nano-built':'nano-empty',VoxelCanvas3D(
-        puzzle:p,placed:[for(final layer in p.layers) fill?layer.single:List<OreType?>.filled(p.size,null)],
-        pendingCell:null,pendingOre:null,placementProgress:1,completed:false,
-        explosion:null,onPlatformCellTap:(_,_){}),toggle:true);
-      await measure(fill?'hex-built':'hex-empty',FreeView(
-        model:h,placed:fill?h.cells.keys.toSet():{},tool:null,onCell:(_){},rotating:true,
-      ));
+
+    for (final fill in [false, true]) {
+      await measure(
+        fill ? 'nano-built' : 'nano-empty',
+        VoxelCanvas3D(
+          puzzle: p,
+          placed: [
+            for (final layer in p.layers)
+              fill ? layer.single : List<OreType?>.filled(p.size, null),
+          ],
+          pendingCell: null,
+          pendingOre: null,
+          placementProgress: 1,
+          completed: false,
+          explosion: null,
+          onPlatformCellTap: (_, _) {},
+        ),
+        toggle: true,
+      );
+      await measure(
+        fill ? 'hex-built' : 'hex-empty',
+        FreeView(
+          model: h,
+          placed: fill ? h.cells.keys.toSet() : {},
+          tool: null,
+          onCell: (_) {},
+          rotating: true,
+        ),
+      );
     }
-    for(final (name,mesh) in [('nano-preview',nano!),('hex-preview',hex!.full)]){
-      await measure(name,Glb3DViewer.fromMesh(mesh:mesh,autoRotate:true,initialZoom:1.55));
+    for (final (name, mesh) in [
+      ('nano-preview', nano!),
+      ('hex-preview', hex!.full),
+    ]) {
+      await measure(
+        name,
+        Glb3DViewer.fromMesh(mesh: mesh, autoRotate: true, initialZoom: 1.55),
+      );
     }
   });
 }

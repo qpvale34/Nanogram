@@ -13,6 +13,8 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/nonogram_puzzle.dart';
 
+part 'mesh_buffers.dart';
+
 /// Shared surface finish for previews, palette and placed blocks.
 void paintTrophySurface(
   Canvas canvas,
@@ -248,17 +250,27 @@ class GlbMeshData {
 
 class GlbLoader {
   static final _assets = <String, Future<GlbMeshData>>{};
-  static Future<GlbMeshData> fromAsset(String assetPath) =>
-      _assets.putIfAbsent(assetPath, () async {
-        try {
-          final mesh = await _readAsset(assetPath);
-          _assets[assetPath] = SynchronousFuture(mesh);
-          return mesh;
-        } catch (_) {
-          _assets.remove(assetPath);
-          rethrow;
-        }
-      });
+  static Future<GlbMeshData> fromAsset(String assetPath) {
+    final hit=_assets.remove(assetPath);
+    if(hit!=null)return _assets[assetPath]=hit;
+    // Small shape molds are shared by the whole Hekzagram campaign. Bound
+    // only the assembled trophies and their mesh-local rendering buffers.
+    if(assetPath.endsWith('_trophy.glb')){
+      final trophies=_assets.keys.where((key)=>key.endsWith('_trophy.glb'));
+      if(trophies.length>=6)_assets.remove(trophies.first);
+    }
+    late final Future<GlbMeshData> pending;
+    pending=_readAsset(assetPath).then((mesh){
+      if(identical(_assets[assetPath],pending)){
+        _assets[assetPath]=SynchronousFuture(mesh);
+      }
+      return mesh;
+    },onError:(Object error,StackTrace trace){
+      if(identical(_assets[assetPath],pending))_assets.remove(assetPath);
+      Error.throwWithStackTrace(error,trace);
+    });
+    return _assets[assetPath]=pending;
+  }
 
   static Future<GlbMeshData> _readAsset(String assetPath) async {
     final ByteData data = await rootBundle.load(assetPath);
@@ -570,6 +582,14 @@ class GlbLoader {
 
 // The shared Stage 1 Sculta molds use 0.20-unit blocks on a 0.22-unit pitch.
 extension TrophyGrid on GlbMeshData {
+  static final _indices = Expando<Map<int,List<int>>>();
+  List<int> triangleCells(int gridSize) {
+    final sizes = _indices[this] ??= {};
+    return sizes.putIfAbsent(gridSize, () => Int32List.fromList([
+      for (final face in triangles) stageCellForTriangle(face, gridSize:gridSize),
+    ]));
+  }
+
   int stageCellForTriangle(GlbTriangle triangle, {int gridSize = 5}) {
     final material = materials[triangle.materialIndex].name;
     if (material == 'slate_matte' || material == 'gold_trim') {
@@ -624,15 +644,21 @@ class TrophyBlocks {
           : 'assets/models/${model}_trophy.glb';
       final source = await GlbLoader.fromAsset(asset);
       final gridSize = usePuzzle ? puzzle.size : 5;
-      final faces = source.triangles.where((face) {
-        if (!usePuzzle) {
-          return source.materials[face.materialIndex].name == material;
+      final cells = source.triangleCells(gridSize);
+      // Extract just the first matching block. Other cells may have the
+      // same material, especially on large single-color panels.
+      var first=0;
+      for(;first<cells.length;first++){
+        final id=cells[first];
+        if(id<0)continue;
+        if(usePuzzle
+          ? puzzle.layers[id~/gridSize].single[id%gridSize]==ore
+          : source.materials[source.triangles[first].materialIndex].name==material){
+          break;
         }
-        final cell = source.stageCellForTriangle(face, gridSize: gridSize);
-        return cell >= 0 &&
-            puzzle.layers[cell ~/ gridSize].single[cell % gridSize] == ore;
-      }).toList();
-      final cell = source.stageCellForTriangle(faces.first, gridSize: gridSize);
+      }
+      if(first==cells.length)throw StateError('Missing block for $ore in $asset');
+      final cell = cells[first];
       final center = [
         (cell % gridSize - (gridSize - 1) / 2) * 0.22,
         0.65 + (cell ~/ gridSize) * 0.22,
@@ -651,10 +677,10 @@ class TrophyBlocks {
         }
         return index;
       });
-      for (final face in faces) {
-        if (source.stageCellForTriangle(face, gridSize: gridSize) != cell) {
-          continue;
-        }
+      for (var i=first;i<cells.length;i++) {
+        if(cells[i]!=cell)continue;
+        final face=source.triangles[i];
+        if(!usePuzzle && source.materials[face.materialIndex].name!=material)continue;
         triangles.add(
           GlbTriangle(
             i0: vertex(face.i0),
@@ -671,7 +697,7 @@ class TrophyBlocks {
               metallic: 0.92,
               roughness: 0.22,
             )
-          : source.materials[faces.first.materialIndex];
+          : source.materials[source.triangles[first].materialIndex];
       return GlbMeshData(
         vertices: vertices,
         triangles: triangles,
@@ -1037,27 +1063,6 @@ class Glb3DViewerState extends State<Glb3DViewer>
   }
 }
 
-class _ProjectedTri {
-  _ProjectedTri({
-    required this.x0,
-    required this.y0,
-    required this.x1,
-    required this.y1,
-    required this.x2,
-    required this.y2,
-    required this.depth,
-    required this.paintOrder,
-    required this.color,
-    required this.style,
-  });
-
-  final double x0, y0, x1, y1, x2, y2;
-  final double depth;
-  final int paintOrder;
-  final Color color;
-  final MaterialStyle? style;
-}
-
 class _GlbPainter extends CustomPainter {
   static const eyeDistance = 3.2;
   static const scaleFactor = 0.36;
@@ -1103,148 +1108,7 @@ class _GlbPainter extends CustomPainter {
         shadowPaint,
       );
     }
-    final double cosY = math.cos(yaw);
-    final double sinY = math.sin(yaw);
-    final double cosP = math.cos(pitch);
-    final double sinP = math.sin(pitch);
-
-    final int vCount = mesh.vertexCount;
-    final Float64List tx = Float64List(vCount);
-    final Float64List ty = Float64List(vCount);
-    final Float64List tz = Float64List(vCount);
-
-    for (int i = 0; i < vCount; i++) {
-      final double vx = mesh.vertices[i * 3];
-      final double vy = mesh.vertices[i * 3 + 1];
-      final double vz = mesh.vertices[i * 3 + 2];
-
-      // Rotate around Y (yaw)
-      final double x1 = vx * cosY - vz * sinY;
-      final double z1 = vx * sinY + vz * cosY;
-      // Rotate around X (pitch)
-      final double y2 = vy * cosP - z1 * sinP;
-      final double z2 = vy * sinP + z1 * cosP;
-
-      tx[i] = x1;
-      ty[i] = y2;
-      tz[i] = z2;
-    }
-
-    final eyeHeight = mesh.normCenter[1] + eyeDistance * sinP * mesh.normRadius;
-    final List<_ProjectedTri> projected = <_ProjectedTri>[];
-    for (final GlbTriangle tri in mesh.triangles) {
-      final material = mesh.materials[tri.materialIndex];
-      final isBase =
-          material.name == 'slate_matte' || material.name == 'gold_trim';
-      if (hideBase && isBase) continue;
-      final double ax = tx[tri.i0], ay = ty[tri.i0], az = tz[tri.i0];
-      final double bx = tx[tri.i1], by = ty[tri.i1], bz = tz[tri.i1];
-      final double cx3 = tx[tri.i2], cy3 = ty[tri.i2], cz3 = tz[tri.i2];
-
-      final double ux = bx - ax, uy = by - ay, uz = bz - az;
-      final double vx = cx3 - ax, vy = cy3 - ay, vz = cz3 - az;
-
-      double nx = uy * vz - uz * vy;
-      double ny = uz * vx - ux * vz;
-      double nz = ux * vy - uy * vx;
-
-      // Cull relative to the perspective eye, including at grazing angles.
-      if (nz * (eyeDistance - az) - nx * ax - ny * ay <= 0) continue;
-
-      final double nLen = math.sqrt(nx * nx + ny * ny + nz * nz);
-      if (nLen < 1e-6) continue;
-      nx /= nLen;
-      ny /= nLen;
-      nz /= nLen;
-
-      final double p0 = eyeDistance / (eyeDistance - az);
-      final double p1 = eyeDistance / (eyeDistance - bz);
-      final double p2 = eyeDistance / (eyeDistance - cz3);
-
-      projected.add(
-        _ProjectedTri(
-          style: isBase ? null : (materialStyle ?? mesh.materialStyle),
-          x0: cx + ax * scale * p0,
-          y0: cy - ay * scale * p0,
-          x1: cx + bx * scale * p1,
-          y1: cy - by * scale * p1,
-          x2: cx + cx3 * scale * p2,
-          y2: cy - cy3 * scale * p2,
-          depth: (az + bz + cz3) / 3.0,
-          paintOrder: mesh.materials[tri.materialIndex].trophyPaintOrder(
-            eyeHeight,
-          ),
-          color: mesh.materials[tri.materialIndex].studioColor(
-            nx,
-            ny,
-            nz,
-            materialStyle: isBase
-                ? null
-                : (materialStyle ?? mesh.materialStyle),
-          ),
-        ),
-      );
-    }
-
-    // Painter's algorithm (back to front)
-    projected.sort((a, b) {
-      final order = a.paintOrder.compareTo(b.paintOrder);
-      return order == 0 ? a.depth.compareTo(b.depth) : order;
-    });
-
-    if (projected.isNotEmpty) {
-      final Paint batchPaint = Paint()..isAntiAlias = false;
-      final List<Offset> batchPositions = <Offset>[];
-      final List<Color> batchColors = <Color>[];
-
-      void flushBatch() {
-        if (batchPositions.isEmpty) return;
-        final ui.Vertices vertices = ui.Vertices(
-          ui.VertexMode.triangles,
-          batchPositions,
-          colors: batchColors,
-        );
-        canvas.drawVertices(vertices, ui.BlendMode.dst, batchPaint);
-        batchPositions.clear();
-        batchColors.clear();
-      }
-
-      for (final tri in projected) {
-        if (tri.style == null || tri.style == MaterialStyle.metal) {
-          batchPositions.add(Offset(tri.x0, tri.y0));
-          batchPositions.add(Offset(tri.x1, tri.y1));
-          batchPositions.add(Offset(tri.x2, tri.y2));
-          batchColors.add(tri.color);
-          batchColors.add(tri.color);
-          batchColors.add(tri.color);
-        } else {
-          flushBatch();
-          final path = Path()
-            ..moveTo(tri.x0, tri.y0)
-            ..lineTo(tri.x1, tri.y1)
-            ..lineTo(tri.x2, tri.y2)
-            ..close();
-          paintTrophySurface(canvas, path, tri.color, tri.style);
-        }
-      }
-      flushBatch();
-
-      if (showWireframe) {
-        final Paint wirePaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.65
-          ..color = Colors.white.withValues(alpha: 0.22);
-        final Path wirePath = Path();
-        for (final _ProjectedTri tri in projected) {
-          wirePath
-            ..moveTo(tri.x0, tri.y0)
-            ..lineTo(tri.x1, tri.y1)
-            ..lineTo(tri.x2, tri.y2)
-            ..close();
-        }
-        canvas.drawPath(wirePath, wirePaint);
-      }
-    }
+    _MeshProjector.of(mesh).draw(canvas,this,cx,cy,scale);
   }
 
   @override

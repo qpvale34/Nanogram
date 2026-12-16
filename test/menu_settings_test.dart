@@ -13,7 +13,7 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
   PremiumPass makePass() {
-    final pass = PremiumPass();
+    final pass = PremiumPass(clock: () => TestWidgetsFlutterBinding.instance.clock.now());
     addTearDown(pass.dispose);
     return pass;
   }
@@ -381,9 +381,15 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byKey(const ValueKey('menu_new_game_button')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('menu_new_game_button')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('free_mode_button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('menu_settings_button')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('menu_settings_button')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('menu_premium')), findsNothing);
       expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
 
@@ -395,6 +401,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pump();
       expect(premiumTaps, 1);
+      await tester.pump(PremiumPass.duration);
+      await tester.pump();
+      expect(find.text('PREMIUM AKTİF'),findsNothing);
+      expect(find.text('PREMIUM'),findsOneWidget);
     },
   );
 }

@@ -229,7 +229,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       return Glb3DViewer(
                         key: ValueKey(assetPath),
                         assetPath: assetPath,
-                        autoRotate: GameSettingsScope.of(context).autoRotatePreview,
+                        autoRotate: GameSettingsScope.of(context)
+                            .autoRotatePreview,
                         frontPreview: true,
                         initialZoom: Glb3DViewer.maxZoom,
                       );

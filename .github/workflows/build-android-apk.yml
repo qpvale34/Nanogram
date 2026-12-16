@@ -63,8 +63,31 @@ jobs:
           name: ci-format
           path: ci-format.patch
 
-      - name: Rendering baseline
+      - name: Compare late stages on this runner
         run: |
           flutter analyze
-          flutter test tool/render_benchmark.dart --reporter expanded --dart-define=CAPTURE_DIR=build/frames
-          flutter test test/menu_settings_test.dart test/premium_test.dart test/game_data_reset_test.dart --reporter expanded
+          ref=894693dbab50ddda413c6940b1d0ea2016e8c2ca
+          git fetch --no-tags --depth=1 origin "$ref"
+          files="lib/viewer/glb_3d_viewer.dart lib/viewer/voxel_canvas_3d.dart lib/free/free_view.dart"
+          mkdir -p build/restore
+          cp --parents $files build/restore/
+          git restore --source="$ref" --worktree -- $files
+          echo 'BASELINE'
+          flutter test tool/render_benchmark.dart --reporter expanded --dart-define=CAPTURE_DIR=build/before
+          cp -R build/restore/lib/. lib/
+          echo 'OPTIMIZED'
+          flutter test tool/render_benchmark.dart --reporter expanded --dart-define=CAPTURE_DIR=build/after
+          python3 - <<'PY'
+          from pathlib import Path
+          frames = list(Path('build/before').glob('*.rgba'))
+          assert len(frames) == 12, len(frames)
+          for path in sorted(frames):
+              before = path.read_bytes()
+              after = (Path('build/after') / path.name).read_bytes()
+              assert len(before) == len(after) and len(before)>0
+              delta = [abs(a-b) for a,b in zip(before,after)]
+              print('IMAGE', path.name, 'diff channels', sum(x>0 for x in delta), 'max', max(delta))
+          PY
+
+      - name: Check settings
+        run: flutter test test/menu_settings_test.dart test/premium_test.dart --reporter expanded

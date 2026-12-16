@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -107,10 +108,13 @@ class FreeProjection {
     Offset pan = Offset.zero,
   }) : _camera = _Camera(yaw, pitch) {
     _cage = _Cage(_camera);
-    Rect? bounds;
-    void include(Offset p, double margin) {
-      final r = Rect.fromCircle(center: p, radius: margin);
-      bounds = bounds?.expandToInclude(r) ?? r;
+    var left=double.infinity, top=double.infinity;
+    var right=double.negativeInfinity,bottom=double.negativeInfinity;
+    void include(Offset p,double margin){
+      left=math.min(left,p.dx-margin);
+      top=math.min(top,p.dy-margin);
+      right=math.max(right,p.dx+margin);
+      bottom=math.max(bottom,p.dy+margin);
     }
 
     var minX = 0, minZ = 0, maxX = 0, maxZ = 0;
@@ -143,7 +147,7 @@ class FreeProjection {
       }
     }
     _layers.sort((a, b) => a.depth.compareTo(b.depth));
-    final box = bounds!;
+    final box=Rect.fromLTRB(left,top,right,bottom);
     scale = zoom * math.min(size.width / box.width, size.height / box.height);
     origin = size.center(pan) - box.center * scale;
   }
@@ -187,50 +191,73 @@ class FreeProjection {
   // One shaded vertex batch per distinct material/shape/turn and _camera.
   final _batches = <GlbMeshData, ui.Vertices>{};
   ui.Vertices batch(GlbMeshData mesh, {bool pedestal = false}) =>
-      _batches.putIfAbsent(mesh, () {
-        double raw(int i) =>
-            mesh.vertices[i] * mesh.normRadius + mesh.normCenter[i % 3];
-        final points = [
-          for (int i = 0; i < mesh.vertices.length; i += 3)
-            _Vec(raw(i), raw(i + 1), raw(i + 2)),
-        ];
-        final xy = points.map(_camera.project).toList();
-        final visible = <(int, double, GlbTriangle, Color)>[];
-        for (final t in mesh.triangles) {
-          final a = points[t.i0], b = points[t.i1], c = points[t.i2];
-          final normal = (b - a).cross(c - a);
-          if (normal.dot(_camera.eye) <= 1e-10) continue;
-          final n = normal.unit;
-          final mat = mesh.materials[t.materialIndex];
-          final color = mat.studioColor(
-            n.dot(_camera.right),
-            n.dot(_camera.up),
-            n.dot(_camera.eye),
-            materialStyle: pedestal ? null : MaterialStyle.metal,
-          );
-          visible.add((
-            mat.trophyPaintOrder(1),
-            (a + b + c).dot(_camera.eye),
-            t,
-            color,
-          ));
-        }
-        visible.sort(
-          (a, b) => a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1),
-        );
-        final vertices = <Offset>[], colors = <Color>[];
-        for (final (_, _, t, color) in visible) {
-          vertices
-            ..add(xy[t.i0])
-            ..add(xy[t.i1])
-            ..add(xy[t.i2]);
-          colors
-            ..add(color)
-            ..add(color)
-            ..add(color);
-        }
-        return ui.Vertices(ui.VertexMode.triangles, vertices, colors: colors);
-      });
+      _batches.putIfAbsent(mesh, () => _OrthographicPiece.of(mesh).project(_camera, pedestal));
+
+  void _releaseBatches(){
+    for(final batch in _batches.values){batch.dispose();}
+    _batches.clear();
+  }
+}
+
+// Mesh coordinates and triangle centers never change as the camera moves.
+// Only one batch per distinct ore/shape/turn is needed at a given angle.
+class _OrthographicPiece {
+  static final _cache=Expando<_OrthographicPiece>();
+  static _OrthographicPiece of(GlbMeshData mesh)=>_cache[mesh]??=_OrthographicPiece(mesh);
+
+  _OrthographicPiece(this.mesh):table=MeshSurfaceTable.of(mesh){
+    double raw(int i)=>mesh.vertices[i]*mesh.normRadius+mesh.normCenter[i%3];
+    for(var i=0;i<mesh.vertices.length;i+=3){
+      points.add(_Vec(raw(i),raw(i+1),raw(i+2)));
+    }
+    for(final face in mesh.triangles){
+      centers.add(points[face.i0]+points[face.i1]+points[face.i2]);
+    }
+  }
+  final GlbMeshData mesh;
+  final MeshSurfaceTable table;
+  final points=<_Vec>[],centers=<_Vec>[];
+  final visible=<int>[];
+  late final _depth=Float64List(mesh.triangleCount);
+  late final _xy=Float32List(mesh.triangleCount*6);
+  late final _colors=Int32List(mesh.triangleCount*3);
+  late final _light=Uint32List(table.facets.length);
+  late final _order=Uint8List(table.facets.length);
+
+  ui.Vertices project(_Camera cam,bool pedestal){
+    final slots=table.surfaces;
+    for(var i=0;i<table.facets.length;i++){
+      final f=table.facets[i];
+      final n=_Vec(f.x,f.y,f.z);
+      final facing=n.dot(cam.eye);
+      if(facing<=0){_light[i]=0;continue;}
+      _order[i]=f.material.trophyPaintOrder(1);
+      _light[i]=f.material.studioColor(n.dot(cam.right),n.dot(cam.up),facing,
+        materialStyle:pedestal?null:MaterialStyle.metal).toARGB32();
+    }
+    visible.clear();
+    for(var i=0;i<centers.length;i++){
+      if(slots[i]<0||_light[slots[i]]==0)continue;
+      _depth[i]=centers[i].dot(cam.eye);
+      visible.add(i);
+    }
+    visible.sort((a,b){
+      final order=_order[slots[a]]-_order[slots[b]];
+      return order!=0?order:_depth[a].compareTo(_depth[b]);
+    });
+    int k=0;
+    void emit(int id,int color){
+      final p=points[id];
+      _xy[2*k]=p.dot(cam.right);
+      _xy[2*k+1]=-p.dot(cam.up);
+      _colors[k++]=color;
+    }
+    for(final i in visible){
+      final t=mesh.triangles[i],color=_light[slots[i]];
+      emit(t.i0,color);emit(t.i1,color);emit(t.i2,color);
+    }
+    return ui.Vertices.raw(ui.VertexMode.triangles,Float32List.sublistView(_xy,0,2*k),colors:Int32List.sublistView(_colors,0,k));
+  }
 }
 
 // At a fixed camera angle the layers before and after the moving piece
@@ -467,12 +494,13 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
     _lastTick = elapsed;
     setState(() {
       _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi);
-      _projection = null;
+      _invalidateView();
     });
   }
 
   @override
   void dispose() {
+    _invalidateView();
     _cache.clear();
     _ticker.dispose();
     _effect.dispose();
@@ -482,13 +510,17 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   double _yaw = .52, _pitch = .36, _zoom = 1, _startZoom = 1;
   Offset _pan = Offset.zero;
   FreeProjection? _projection;
+  void _invalidateView(){
+    _projection?._releaseBatches();
+    _projection=null;
+  }
   Size _size = Size.zero;
   void orient([ViewSide? side]) => setState(() {
     _yaw = side?.yaw ?? 0.52;
     _pitch = side?.pitch ?? 0.36;
     _pan = Offset.zero;
     _zoom = 1;
-    _projection = null;
+    _invalidateView();
   });
   @override
   void didUpdateWidget(FreeView oldWidget) {
@@ -542,7 +574,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
     }
     if (oldWidget.model != widget.model) {
       _touching = false;
-      _projection = null;
+      _invalidateView();
       _yaw = .52;
       _pitch = .36;
       _pan = Offset.zero;
@@ -557,7 +589,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
       if (size.isEmpty) return const SizedBox.shrink();
       if (_size != size) {
         _size = size;
-        _projection = null;
+        _invalidateView();
       }
       final view = _projection ??= FreeProjection(
         widget.model,
@@ -599,7 +631,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                   math.pi / 2,
                 );
               }
-              _projection = null;
+              _invalidateView();
             }),
             onTapUp: (d) {
               final cell = view.pick(d.localPosition);

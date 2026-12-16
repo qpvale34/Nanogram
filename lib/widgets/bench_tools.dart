@@ -60,7 +60,6 @@ class BenchTools extends StatelessWidget {
 class _BenchToolsDialog extends StatelessWidget {
   const _BenchToolsDialog();
 
-
   static const Color _navySurface = Color(0xFF0A142D);
   static const Color _cyanAccent = Color(0xFF22D3EE);
 
@@ -118,31 +117,28 @@ class _BenchToolsDialog extends StatelessWidget {
                   onTap: () =>
                       Navigator.of(context).pop(_BenchAction.quickSolve),
                 ),
-                  const SizedBox(height: 10),
-                  Material(
-                    type: MaterialType.transparency,
-                    child: SwitchListTile.adaptive(
-                      key: const ValueKey('auto_rotate_preview_switch'),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                      activeThumbColor: _cyanAccent,
-                      title: Text(
-                        context.tr(
-                          'Örnek modeli döndür',
-                          'Rotate sample model',
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                const SizedBox(height: 10),
+                Material(
+                  type: MaterialType.transparency,
+                  child: SwitchListTile.adaptive(
+                    key: const ValueKey('auto_rotate_preview_switch'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    activeThumbColor: _cyanAccent,
+                    title: Text(
+                      context.tr('Örnek modeli döndür', 'Rotate sample model'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
-                      value: GameSettingsScope.of(context).autoRotatePreview,
-                      onChanged: (enabled) {
-                        GameSettingsScope.controllerOf(context)
-                            .setAutoRotatePreview(enabled);
-                      },
                     ),
+                    value: GameSettingsScope.of(context).autoRotatePreview,
+                    onChanged: (enabled) {
+                      GameSettingsScope.controllerOf(context)
+                          .setAutoRotatePreview(enabled);
+                    },
                   ),
+                ),
               ],
             ),
           ),

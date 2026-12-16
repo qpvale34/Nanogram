@@ -75,22 +75,22 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: <Widget>[
-            NeonMenuButton(
-              key: const ValueKey('menu_premium'),
-              label: premium
-                  ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
-                  : 'PREMIUM',
-              icon: premium
-                  ? Icons.workspace_premium_rounded
-                  : Icons.diamond_outlined,
-              highlighted: true,
-              neonColor: const Color(0xffffd374),
-              onTap: () {
-                GameFeedback.button(context);
-                onPremium();
-              },
-            ),
-            const SizedBox(height: 16),
+          NeonMenuButton(
+            key: const ValueKey('menu_premium'),
+            label: premium
+                ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
+                : 'PREMIUM',
+            icon: premium
+                ? Icons.workspace_premium_rounded
+                : Icons.diamond_outlined,
+            highlighted: true,
+            neonColor: const Color(0xffffd374),
+            onTap: () {
+              GameFeedback.button(context);
+              onPremium();
+            },
+          ),
+          const SizedBox(height: 16),
           NeonMenuButton(
             label: context.tr('Ses ve Ortam', 'Sound & Audio'),
             icon: Icons.volume_up_rounded,
