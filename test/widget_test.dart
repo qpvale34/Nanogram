@@ -112,6 +112,8 @@ void main() {
       expect(find.byKey(const ValueKey('wb_slot_0')), findsNothing);
       final bench = find.byKey(const ValueKey('workbench'));
       expect(tester.getRect(bench).top, greaterThan(760 * 2 / 3));
+      await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+      await tester.pump();
       await tapCell(tester, 0, 2);
       await tester.pump(const Duration(milliseconds: 350));
       for (final puzzle in kBuiltInPuzzles.take(2)) {
@@ -168,6 +170,8 @@ void main() {
     'Wrong ore animates, explodes, then offers retry after one second',
     (tester) async {
       await start(tester);
+      await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+      await tester.pump();
       const channel = MethodChannel('com.nanogram3d.app/game_audio');
       final cues = <String>[];
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -272,6 +276,13 @@ void main() {
         }
       }
     }
+    expect(find.byType(GoldCup), findsNothing);
+    expect(find.text('Nanogram 3D · Altın Kupa'), findsNothing);
+    expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
+    expect(find.text('Kupayı Kaldır'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lift_cup')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Nanogram 3D · Altın Kupa'), findsOneWidget);
     expect(find.byType(GoldCup), findsOneWidget);
     expect(find.textContaining('Aşamalar yeniden kilitlendi'), findsOneWidget);

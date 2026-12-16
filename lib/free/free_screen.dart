@@ -358,6 +358,25 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     _startClock();
   }
 
+  void _paintCells(List<Cell> cells) {
+    if (_selected == null || complete || _busy) return;
+    final hits = <Cell>[];
+    Cell? miss;
+    for (final cell in cells) {
+      if (placed.contains(cell)) continue;
+      if (model.cells[cell]!.tool != _selected) {
+        miss = cell;
+        break;
+      }
+      hits.add(cell);
+    }
+    if (hits.isNotEmpty) {
+      GameFeedback.stroke(context);
+      _finishMove(hits);
+    }
+    if (miss != null) _tap(miss);
+  }
+
   void _tap(Cell cell) {
     if (complete || _busy) return;
     if (_selected == null) {
@@ -415,7 +434,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   void _confirm(Cell cell) {
     GameFeedback.confirmPlacement(context);
-    _finishMove(cell);
+    _finishMove([cell]);
   }
 
   void _resetRuns() {
@@ -425,32 +444,33 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _finishMove(Cell? cell) {
+  void _finishMove(List<Cell>? cells) {
     setState(() {
       _pendingCell = null;
-      if (cell == null) {
+      if (cells == null) {
         run.demo = true;
         run.placed = model.cells.keys.toSet();
       } else {
-        run.placed = {...placed, cell};
+        run.placed = {...placed, ...cells};
       }
       _message = null;
       _updateTools();
       _celebrate = complete;
       if (complete) {
-        final earned = !_wonAll;
         run.legacyWin = true;
         if (!run.demo) {
           run.best = math.max(run.score, run.best ?? 0);
         }
-        _showCup = earned && _wonAll;
         _startClock();
       }
     });
     if (complete) GameAudio.play('win_chimes');
     if (!complete && _clock == null) _startClock();
     _track(_save());
-    if (_showCup && _wonAll) {
+  }
+
+  void _liftCup() {
+    if (complete && _wonAll) {
       final result = (
         score: run.score,
         seconds: run.seconds,
@@ -689,9 +709,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     final newStage =
         next != null && blueprints.indexOf(next) ~/ 3 > _index ~/ 3;
     return StageResult(
-      title: _wonAll
-          ? context.tr('Hekzagram 3D · Altın Kupa', 'Hekzagram 3D · Gold Cup')
-          : newStage
+      title: _wonAll || newStage
           ? context.tr('Stage $_stage tamamlandı!', 'Stage $_stage complete!')
           : context.tr('Yapı tamamlandı!', 'Structure complete!'),
       score: run.best == null && !run.demo ? null : run.score,
@@ -702,16 +720,22 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       seconds: run.seconds,
       accent: accent,
       replayKey: const ValueKey('hex_replay'),
-      nextKey: const ValueKey('hex_next'),
+      nextKey: _wonAll
+          ? const ValueKey('lift_cup')
+          : const ValueKey('hex_next'),
       onReplay: () {
         run.restart();
         _open(model);
         _track(_save());
       },
-      onNext: () => next == null
-          ? _pauseFor(_library)
-          : _pauseFor(() => _chooseModel(next)),
-      nextLabel: next == null
+      onNext: _wonAll
+          ? _liftCup
+          : () => next == null
+                ? _pauseFor(_library)
+                : _pauseFor(() => _chooseModel(next)),
+      nextLabel: _wonAll
+          ? context.tr('Kupayı Kaldır', 'Lift the Cup')
+          : next == null
           ? context.tr('Aşamalar', 'Stages')
           : _paid(next)
           ? context.tr('Video ile aç', 'Unlock with video')
@@ -884,6 +908,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                     placed: placed,
                                     tool: _selected,
                                     onCell: _tap,
+                                    onStroke: complete ? null : _paintCells,
                                     rotating: _rotating && !_paused && !_modal,
                                     pendingCell: _pendingCell,
                                     explodingCell: _explodingCell,

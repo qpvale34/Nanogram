@@ -9,6 +9,7 @@ import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../viewer/voxel_canvas_3d.dart' show VoxelCanvas3D, VoxelExplosionState;
 import '../widgets/placement_result.dart';
+import '../widgets/board_gesture.dart';
 import 'free_mesh.dart';
 import 'free_model.dart';
 
@@ -212,8 +213,29 @@ class FreeProjection {
       });
 }
 
+// At a fixed camera angle the layers before and after the moving piece
+// never change. Keep them as vector pictures, preserving occlusion and detail.
+class _SceneCache {
+  Record? key;
+  ui.Picture? behind, ahead;
+  void clear() {
+    behind?.dispose();
+    ahead?.dispose();
+    behind = ahead = null;
+    key = null;
+  }
+
+  ui.Picture record(void Function(Canvas) paint) {
+    final recorder = ui.PictureRecorder();
+    paint(Canvas(recorder));
+    return recorder.endRecording();
+  }
+}
+
 class _Scene extends CustomPainter {
+  final _SceneCache cache;
   _Scene(
+    this.cache,
     this.model,
     this.view,
     this.placed,
@@ -266,38 +288,76 @@ class _Scene extends CustomPainter {
         : expected?.tool == attempt
         ? mesh.pieces[expected]
         : mesh.pieces.entries.firstWhere((e) => e.key.tool == attempt).value;
-    for (final layer in view._layers) {
-      final active = layer.cell == target && t < 1;
-      canvas.save();
-      canvas.translate(layer.center.dx, layer.center.dy);
-      final preview =
-          layer.cell == target && event == null && attemptedMesh != null;
-      if (placed.contains(layer.cell) || preview) {
-        if (active && !reduced) {
-          final left = 1 - Curves.easeOutCubic.transform(t);
-          switch (style) {
-            case PlacementStyle.drop:
-              canvas.translate(0, -1.2 * left);
-            case PlacementStyle.grow:
-              canvas.scale(1 - left);
-            case PlacementStyle.spiral:
-              canvas.rotate(left * math.pi);
-              canvas.scale(1 - left * .8);
+    final layers = view._layers;
+    final margin = .87 + 18 / view.scale;
+    final bounds = Rect.fromLTRB(
+      -view.origin.dx / view.scale,
+      -view.origin.dy / view.scale,
+      (size.width - view.origin.dx) / view.scale,
+      (size.height - view.origin.dy) / view.scale,
+    ).inflate(margin);
+    void drawLayers(Canvas canvas, int start, int end) {
+      ui.Picture? cage;
+      for (var index = start; index < end; index++) {
+        final layer = layers[index];
+        if (layer.cell != target && !bounds.contains(layer.center)) continue;
+        final active = layer.cell == target && t < 1;
+        canvas.save();
+        canvas.translate(layer.center.dx, layer.center.dy);
+        final preview =
+            layer.cell == target && event == null && attemptedMesh != null;
+        if (placed.contains(layer.cell) || preview) {
+          if (active && !reduced) {
+            final left = 1 - Curves.easeOutCubic.transform(t);
+            switch (style) {
+              case PlacementStyle.drop:
+                canvas.translate(0, -1.2 * left);
+              case PlacementStyle.grow:
+                canvas.scale(1 - left);
+              case PlacementStyle.spiral:
+                canvas.rotate(left * math.pi);
+                canvas.scale(1 - left * .8);
+            }
           }
+          final part = preview
+              ? attemptedMesh
+              : mesh.pieces[model.cells[layer.cell]!]!;
+          canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
+        } else {
+          cage ??= cache.record((c) {
+            edge.color = const Color(0xbb8eafc6);
+            fill.color = const Color(0xe011283e);
+            for (final face in view._cage.faces) {
+              c.drawPath(face, fill);
+              c.drawPath(face, edge);
+            }
+          });
+          canvas.drawPicture(cage);
         }
-        final part = preview
-            ? attemptedMesh
-            : mesh.pieces[model.cells[layer.cell]!]!;
-        canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
-      } else {
-        edge.color = const Color(0xbb8eafc6);
-        fill.color = const Color(0xe011283e);
-        for (final face in view._cage.faces) {
-          canvas.drawPath(face, fill);
-          canvas.drawPath(face, edge);
-        }
+        canvas.restore();
       }
-      canvas.restore();
+
+      cage?.dispose();
+    }
+
+    final key = (view, placed, mesh, target);
+    if (cache.key != key) {
+      cache.clear();
+      cache.key = key;
+    }
+    final pivot = target == null
+        ? -1
+        : layers.indexWhere((l) => l.cell == target);
+    if (pivot < 0) {
+      drawLayers(canvas, 0, layers.length);
+    } else {
+      cache.behind ??= cache.record((c) => drawLayers(c, 0, pivot));
+      cache.ahead ??= cache.record(
+        (c) => drawLayers(c, pivot + 1, layers.length),
+      );
+      canvas.drawPicture(cache.behind!);
+      drawLayers(canvas, pivot, pivot + 1);
+      canvas.drawPicture(cache.ahead!);
     }
     canvas.restore();
     if (event != null && t < 1) {
@@ -334,6 +394,7 @@ class FreeView extends StatefulWidget {
     required this.placed,
     required this.tool,
     required this.onCell,
+    this.onStroke,
     this.pendingCell,
     this.explodingCell,
     this.rotating = false,
@@ -342,6 +403,7 @@ class FreeView extends StatefulWidget {
   final Set<Cell> placed;
   final Tool? tool;
   final ValueChanged<Cell> onCell;
+  final ValueChanged<List<Cell>>? onStroke;
   final Cell? pendingCell, explodingCell;
   final bool rotating;
 
@@ -350,6 +412,8 @@ class FreeView extends StatefulWidget {
 }
 
 class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
+  final _cache = _SceneCache();
+  bool _touching = false;
   late final _effect = AnimationController(
     vsync: this,
     duration: placementDuration,
@@ -369,7 +433,8 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   }
 
   void _onTick(Duration elapsed) {
-    if (VoxelCanvas3D.previewHoldNotifier.value ||
+    if (_touching ||
+        VoxelCanvas3D.previewHoldNotifier.value ||
         widget.pendingCell != null ||
         widget.explodingCell != null) {
       _lastTick = elapsed;
@@ -388,6 +453,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _cache.clear();
     _ticker.dispose();
     _effect.dispose();
     super.dispose();
@@ -491,10 +557,13 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onScaleStart: (_) => _startZoom = _zoom,
-            onScaleUpdate: (d) => setState(() {
+          return BoardGesture<Cell>(
+            pick: view.pick,
+            canPaint: (cell) => !widget.placed.contains(cell),
+            onPaint: widget.tool == null ? null : widget.onStroke,
+            onContact: (down) => _touching = down,
+            onCameraStart: (_) => _startZoom = _zoom,
+            onCameraUpdate: (d) => setState(() {
               if (d.pointerCount > 1) {
                 _zoom = (_startZoom * d.scale).clamp(.85, 2.7);
                 final delta = _pan + d.focalPointDelta;
@@ -519,6 +588,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
               child: CustomPaint(
                 size: size,
                 painter: _Scene(
+                  _cache,
                   widget.model,
                   view,
                   widget.placed,

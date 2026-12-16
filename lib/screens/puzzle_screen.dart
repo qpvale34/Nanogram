@@ -34,6 +34,7 @@ class PuzzleScreen extends StatefulWidget {
     this.active = true,
     this.onStageChanged,
     this.showCup = false,
+    this.onLiftCup,
     this.onHideCup,
     this.checkpoint,
     this.onCheckpoint,
@@ -48,6 +49,7 @@ class PuzzleScreen extends StatefulWidget {
   final bool active;
   final ValueChanged<int>? onStageChanged;
   final bool showCup;
+  final VoidCallback? onLiftCup;
   final VoidCallback? onHideCup;
   final NonogramPuzzle? puzzle;
   final int? initialPuzzleIndex;
@@ -137,7 +139,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
   }
 
-  late OreType _selectedOre;
+  OreType? _selectedOre;
   late List<List<OreType?>> _placed;
   (int, int)? _pendingCell;
   OreType? _pendingOre;
@@ -272,7 +274,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _pendingCell = null;
     _pendingOre = null;
     _placed = _emptyBoard();
-    _selectedOre = _activePuzzle.primaryOre;
+    _selectedOre = null;
     _blast.cancel();
     _exploded = false;
     _showExplosionPopup = false;
@@ -289,7 +291,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       );
       if (restored != null) {
         _placed = restored.placed;
-        _selectedOre = restored.selectedOre;
         _seconds = restored.seconds;
         _errors = restored.errors;
         _correct = restored.correct;
@@ -332,7 +333,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       PuzzleCheckpoint(
         puzzleId: _activePuzzle.id,
         placed: reset ? _emptyBoard() : _placed,
-        selectedOre: _selectedOre,
         seconds: _seconds,
         errors: _errors + (miss ? 1 : 0),
         correct: reset ? 0 : _correct,
@@ -401,8 +401,42 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _notifyNewBlocks();
   }
 
+  void _paintCells(List<(int, int)> cells) {
+    final ore = _selectedOre;
+    if (ore == null || _exploded || _puzzleCompleted || _pendingCell != null) {
+      return;
+    }
+    final edits = <int, List<OreType?>>{};
+    final total = _activePuzzle.totalTargetCells;
+    (int, int)? miss;
+    for (final (row, col) in cells) {
+      if (_placed[row][col] != null) continue;
+      if (_activePuzzle.layers[row].single[col] != ore) {
+        miss = (row, col);
+        break;
+      }
+      edits.putIfAbsent(row, () => List.of(_placed[row]))[col] = ore;
+      _correct++;
+      if (_correct == total) break;
+    }
+    if (edits.isNotEmpty) {
+      setState(() {
+        _placed = List.of(_placed);
+        edits.forEach((row, values) => _placed[row] = values);
+      });
+      GameFeedback.stroke(context);
+      if (_correct == total) {
+        _onPuzzleCompleted();
+        return;
+      }
+      _saveCheckpoint();
+    }
+    if (miss != null) _onCellTap(miss.$1, miss.$2);
+  }
+
   void _onCellTap(int row, int col) {
     if (_exploded ||
+        _selectedOre == null ||
         _puzzleCompleted ||
         _pendingCell != null ||
         _placed[row][col] != null) {
@@ -434,7 +468,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     }
     setState(() {
       _correct++;
-      _placed[row][col] = ore;
+      // A new board identity invalidates the renderer's static geometry.
+      _placed = List.of(_placed)..[row] = (List.of(_placed[row])..[col] = ore);
     });
     GameFeedback.confirmPlacement(context);
     if (_remainingOreCounts.values.every((n) => n == 0)) {
@@ -686,31 +721,28 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     unawaited(_record(_activePuzzle.id, _score));
     unawaited(GameAudio.play('win_chimes'));
     _writeCheckpoint(null);
-    final finished =
-        widget.puzzle == null &&
-        !_won(_activePuzzle) &&
-        widget._puzzles.every((p) => p.id == _activePuzzle.id || _won(p));
     widget.onPuzzleSolved?.call(_activePuzzle.id);
-    if (finished && widget.onHideCup != null) {
-      _cupModel = _activePuzzle.id;
-      _cupScore = (
-        score: _score,
-        seconds: _seconds,
-        correct: _correct,
-        errors: _errors,
-        demo: _demo,
-      );
-      _slots.clear();
-      setState(() {
-        _puzzleIndex = 0;
-        _initPuzzleState();
-        _best = _cupScore!.score;
-        _clock?.cancel();
-      });
-      return;
-    }
+    setState(() => _puzzleCompleted = true);
+  }
+
+  void _liftCup() {
+    if (!_puzzleCompleted || !widget._puzzles.every(_won)) return;
+    final best = _best;
+    widget.onLiftCup!();
+    _cupModel = _activePuzzle.id;
+    _cupScore = (
+      score: _score,
+      seconds: _seconds,
+      correct: _correct,
+      errors: _errors,
+      demo: _demo,
+    );
+    _slots.clear();
     setState(() {
-      _puzzleCompleted = true;
+      _puzzleIndex = 0;
+      _initPuzzleState();
+      _best = best;
+      _clock?.cancel();
     });
   }
 
@@ -728,9 +760,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
               p.id == _activePuzzle.id ||
               (widget.solvedIds?.contains(p.id) ?? false),
         );
-    if (_nextModelIndex == null) {
-      return context.tr('Nanogram 3D · Altın Kupa', 'Nanogram 3D · Gold Cup');
-    }
     return complete
         ? context.tr('Stage $stage Tamamlandı!', 'Stage $stage complete!')
         : title;
@@ -769,6 +798,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       );
     }
     final nextModel = _nextModelIndex;
+    final canLift =
+        _puzzleCompleted &&
+        widget.onLiftCup != null &&
+        widget._puzzles.every(_won);
     final List<NonogramPuzzle> puzzles = widget._puzzles;
 
     return PlacementResult(
@@ -807,6 +840,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 completed: _puzzleCompleted,
                                 explosion: _explosion,
                                 onPlatformCellTap: _onCellTap,
+                                onStroke: _selectedOre == null || _puzzleCompleted
+                                    ? null
+                                    : _paintCells,
                               ),
                             ),
                           ),
@@ -841,9 +877,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                               widget.onHideCup?.call();
                               setState(_initPuzzleState);
                             },
-                            nextLabel:
-                                nextModel != null &&
-                                    _isLocked(puzzles[nextModel])
+                            nextKey: canLift
+                                ? const ValueKey('lift_cup')
+                                : null,
+                            nextLabel: canLift
+                                ? context.tr('Kupayı Kaldır', 'Lift the Cup')
+                                : nextModel != null &&
+                                      _isLocked(puzzles[nextModel])
                                 ? context.tr(
                                     'Video ile aç',
                                     'Unlock with video',
@@ -851,7 +891,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 : nextModel == null
                                 ? context.tr('Aşamalar', 'Stages')
                                 : context.tr('Sonraki Model', 'Next model'),
-                            onNext: widget.puzzle == null && nextModel != null
+                            onNext: canLift
+                                ? _liftCup
+                                : widget.puzzle == null && nextModel != null
                                 ? () => _selectPuzzle(nextModel)
                                 : widget.puzzle == null
                                 ? _library

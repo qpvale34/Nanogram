@@ -121,7 +121,8 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       value = value.copyWith(
         english: prefs.getString('settings_language') == 'en',
         effectsVolume: effects?.clamp(0.0, 1.0),
-        menuMusicVolume: menuMusic?.clamp(0.0, 1.0),
+        menuMusicVolume:
+            menuMusic?.clamp(0.0, 1.0) ?? const GameSettings().menuMusicVolume,
         musicVolume: music?.clamp(0.0, 1.0),
         menuHapticsEnabled: menuHaptics,
         hapticsEnabled: haptics,
@@ -132,7 +133,9 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
         accent: accent,
       );
     } catch (_) {
-      // Ignore storage errors in restricted/test environments.
+      value = value.copyWith(
+        menuMusicVolume: const GameSettings().menuMusicVolume,
+      );
     }
   }
 

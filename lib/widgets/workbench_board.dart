@@ -158,7 +158,7 @@ class ElectronicsWorkbench extends StatefulWidget {
 
   final NonogramPuzzle puzzle;
   final List<NonogramPuzzle> puzzles;
-  final OreType selectedOre;
+  final OreType? selectedOre;
   final Map<OreType, int> remainingCounts;
   final ValueChanged<OreType> onSelectOre;
   final ValueChanged<int> onSelectPuzzle;

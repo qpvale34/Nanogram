@@ -41,6 +41,10 @@ class MainActivity : FlutterActivity() {
     private var isPlayingDesired: Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        // Prepare during Flutter startup. Playback still requires resume and
+        // the user's volume from the first Dart configuration.
+        currentTrack = "menu"
+        startAmbienceDecode("menu", R.raw.menu_music)
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
 
@@ -335,7 +339,16 @@ class MainActivity : FlutterActivity() {
         val gen = trackGeneration.incrementAndGet()
         decodeExecutor.execute {
             if (gen != trackGeneration.get()) return@execute
-            val decoded = decodeRawToPcm(resId)
+            // Same gapless loop as menu_music.ogg, decoded ahead of time to
+            // stereo signed 16-bit PCM. Avoid a full MediaCodec pass on launch.
+            val decoded = if (resId == R.raw.menu_music) {
+                runCatching {
+                    val bytes = resources.openRawResource(R.raw.menu_intro).use { it.readBytes() }
+                    DecodedPcm(bytes, 44100, 2)
+                }.getOrNull() ?: decodeRawToPcm(resId)
+            } else {
+                decodeRawToPcm(resId)
+            }
             val audioTrack = decoded?.let { pcm ->
                 runCatching { buildStaticLoopTrack(pcm) }.getOrNull()
             }

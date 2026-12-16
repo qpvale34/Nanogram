@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'services/premium_pass.dart';
 import 'services/sample_ads.dart';
@@ -9,7 +10,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/home_shell.dart';
 import 'settings/game_settings.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   runApp(
     Nanogram3DApp(showAds: android, watchAd: android ? SampleAds.watch : null),
@@ -25,7 +28,10 @@ class Nanogram3DApp extends StatefulWidget {
 }
 
 class _Nanogram3DAppState extends State<Nanogram3DApp> {
-  final _controller = GameSettingsController();
+  // Stay silent until the saved menu volume is known.
+  final _controller = GameSettingsController(
+    const GameSettings(menuMusicVolume: 0),
+  );
   final _pass = PremiumPass();
   @override
   void initState() {

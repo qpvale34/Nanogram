@@ -130,6 +130,8 @@ void main() {
       final canvas = find.byType(VoxelCanvas3D);
       final state = tester.state<VoxelCanvas3DState>(canvas);
       final point = state.getPlatformCellScreenCenter(0, 2)!;
+      await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+      await tester.pump();
       await tester.tapAt(tester.getTopLeft(canvas) + point);
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);

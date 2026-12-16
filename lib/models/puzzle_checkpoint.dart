@@ -6,7 +6,6 @@ class PuzzleCheckpoint {
   const PuzzleCheckpoint({
     required this.puzzleId,
     required this.placed,
-    required this.selectedOre,
     required this.seconds,
     required this.errors,
     required this.correct,
@@ -15,7 +14,6 @@ class PuzzleCheckpoint {
 
   final String puzzleId;
   final List<List<OreType?>> placed;
-  final OreType selectedOre;
   final int seconds;
   final int errors;
   final int correct;
@@ -27,7 +25,6 @@ class PuzzleCheckpoint {
       'placed': <List<String?>>[
         for (final row in placed) <String?>[for (final ore in row) ore?.name],
       ],
-      'selectedOre': selectedOre.name,
       'seconds': seconds,
       'errors': errors,
       'correct': correct,
@@ -72,13 +69,6 @@ class PuzzleCheckpoint {
 
       if (placedCount >= puzzle.totalTargetCells) return null;
 
-      final OreType selectedOre =
-          _oreByName(
-            decoded['selectedOre'] is String
-                ? decoded['selectedOre'] as String
-                : null,
-          ) ??
-          puzzle.primaryOre;
       final int seconds = _nonNegativeInt(decoded['seconds']) ?? 0;
       final int errors = _nonNegativeInt(decoded['errors']) ?? 0;
       final int correct = placedCount;
@@ -87,7 +77,6 @@ class PuzzleCheckpoint {
       return PuzzleCheckpoint(
         puzzleId: puzzle.id,
         placed: placed,
-        selectedOre: selectedOre,
         seconds: seconds,
         errors: errors,
         correct: correct,

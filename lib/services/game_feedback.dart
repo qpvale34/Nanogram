@@ -7,6 +7,16 @@ import 'game_audio.dart';
 class GameFeedback {
   GameFeedback._();
 
+  static final _sinceSnap = Stopwatch();
+
+  static void stroke(BuildContext context) {
+    if (_sinceSnap.isRunning && _sinceSnap.elapsedMilliseconds < 80) return;
+    _sinceSnap
+      ..reset()
+      ..start();
+    confirmPlacement(context);
+  }
+
   static void beginPlacement(BuildContext context) {
     block(context);
     GameAudio.play('placement_suspense');

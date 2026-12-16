@@ -1,4 +1,5 @@
 import '../widgets/stage_controls.dart';
+import '../widgets/board_gesture.dart';
 // ignore_for_file: library_private_types_in_public_api
 
 import 'dart:math' as math;
@@ -170,6 +171,7 @@ class VoxelCanvas3D extends StatefulWidget {
     required this.completed,
     required this.explosion,
     required this.onPlatformCellTap,
+    this.onStroke,
   });
 
   final NonogramPuzzle puzzle;
@@ -180,6 +182,7 @@ class VoxelCanvas3D extends StatefulWidget {
   final bool completed;
   final VoxelExplosionState? explosion;
   final void Function(int row, int col) onPlatformCellTap;
+  final ValueChanged<List<(int, int)>>? onStroke;
 
   /// Pauses hidden board rendering while the preview overlay is held.
   static final ValueNotifier<bool> previewHoldNotifier = ValueNotifier<bool>(
@@ -196,8 +199,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   static const double _heroYaw = 0.18;
   static const double _heroPitch = 0.25;
   static const double _minZoom = 0.72;
-  static const double _maxZoom = 1.65;
-  static const double _heroZoom = _maxZoom;
+  static const double _heroZoom = 1.65;
+  static const double _maxZoom = _heroZoom * 4;
+  final _cache = _BoardCache();
+  bool _touching = false;
 
   double _yaw = _heroYaw;
   double _pitch = _heroPitch;
@@ -229,6 +234,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   @override
   void didUpdateWidget(covariant VoxelCanvas3D oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.completed && !oldWidget.completed) {
+      _pan = Offset.zero;
+      _zoom = _heroZoom;
+    }
     if (widget.puzzle.glbAssetPath != _loadedAssetPath) {
       _ticker.stop();
       _rotating = false;
@@ -290,12 +299,13 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   @override
   void dispose() {
+    _cache.clear();
     _ticker.dispose();
     super.dispose();
   }
 
   void _onTick(Duration elapsed) {
-    if (VoxelCanvas3D.previewHoldNotifier.value) {
+    if (_touching || VoxelCanvas3D.previewHoldNotifier.value) {
       _lastTick = elapsed;
       return;
     }
@@ -334,7 +344,9 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   _CameraBasis _buildCameraBasis(Size size) {
-    const double r = 19.0;
+    // Even the nearest platform corner must stay in front of the camera
+    // when a wide board rotates through a diagonal view.
+    final r = math.max(19.0, widget.puzzle.size * 2.1);
     final double focusY = _pedestalTop + widget.puzzle.height * 0.42;
     final double cosP = math.cos(_pitch);
     final double sinP = math.sin(_pitch);
@@ -353,7 +365,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final _Vec3 right = forward.cross(worldUp).normalized();
     final _Vec3 up = right.cross(forward).normalized();
 
-    // Frame all five rows while editing. Pull back to include the whole plinth on confirmation.
+    // Fit the editable grid at the starting zoom, then allow close inspection.
     final double width = math.max(1.0, size.width);
     final double height = math.max(
       1.0,
@@ -378,7 +390,11 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
           if (!base || widget.completed) {
             focal = math.min(
               focal,
-              width * 0.46 * depth / delta.dot(right).abs(),
+              width *
+                  0.46 *
+                  depth /
+                  delta.dot(right).abs() /
+                  (widget.completed ? 1 : _heroZoom),
             );
           }
           focal = math.min(focal, height * 0.47 * depth / delta.dot(up).abs());
@@ -395,18 +411,32 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     );
   }
 
-  void _handleTapUp(TapUpDetails details) {
-    if (_viewportSize.isEmpty) return;
-    final cam = _buildCameraBasis(_viewportSize);
-    final offset = details.localPosition - cam.center;
+  (int, int)? _pick(_CameraBasis cam, Offset point) {
+    final offset = point - cam.center;
     final ray =
         cam.forward +
         cam.right * (offset.dx / cam.focal) +
         cam.up * (-offset.dy / cam.focal);
     double closest = double.infinity;
     (int, int)? hit;
-    for (int row = 0; row < widget.puzzle.height; row++) {
-      for (int col = 0; col < widget.puzzle.size; col++) {
+    // Only visit boxes crossed between the two faces of the board slab.
+    final w = widget.puzzle.size;
+    final h = widget.puzzle.height;
+    int left = 0, right = w - 1, bottom = 0, top = h - 1;
+    if (ray.z.abs() > 1e-9) {
+      final mid = -cam.camPos.z / ray.z;
+      final halfDepth = .46 / ray.z.abs();
+      final x = cam.camPos.x + mid * ray.x + (w - 1) / 2;
+      final y = cam.camPos.y + mid * ray.y - _pedestalTop - .5;
+      final dx = halfDepth * ray.x.abs() + .461;
+      final dy = halfDepth * ray.y.abs() + .461;
+      left = math.max(0, (x - dx).ceil());
+      right = math.min(right, (x + dx).floor());
+      bottom = math.max(0, (y - dy).ceil());
+      top = math.min(top, (y + dy).floor());
+    }
+    for (int row = bottom; row <= top; row++) {
+      for (int col = left; col <= right; col++) {
         final center = _Vec3(
           col - (widget.puzzle.size - 1) / 2,
           _pedestalTop + row + 0.5,
@@ -439,7 +469,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         }
       }
     }
-    if (hit != null) widget.onPlatformCellTap(hit.$1, hit.$2);
+    return hit;
   }
 
   @override
@@ -448,6 +478,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       builder: (BuildContext context, BoxConstraints constraints) {
         _viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
         final _CameraBasis cam = _buildCameraBasis(_viewportSize);
+        final zoomOrigin = cam.center - _pan;
 
         Offset shake = Offset.zero;
         if (widget.explosion != null &&
@@ -465,32 +496,33 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 painter: _VoxelBackdropPainter(camera: cam),
               ),
             ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onScaleStart: (ScaleStartDetails details) {
+            BoardGesture<(int, int)>(
+              key: ValueKey(widget.puzzle.id),
+              pick: (point) => _pick(cam, point),
+              canPaint: (cell) => widget.placed[cell.$1][cell.$2] == null,
+              onPaint: widget.onStroke,
+              onContact: (down) => _touching = down,
+              onCameraStart: (ScaleStartDetails details) {
                 _baseZoom = _zoom;
               },
-              onScaleUpdate: (ScaleUpdateDetails details) {
+              onCameraUpdate: (ScaleUpdateDetails details) {
                 setState(() {
                   if (details.pointerCount >= 2) {
-                    if (details.scale != 1.0) {
-                      _zoom = (_baseZoom * details.scale).clamp(
-                        _minZoom,
-                        _maxZoom,
-                      );
-                    }
-                    final maxPanX = _viewportSize.width * 0.45;
-                    final maxPanY = _viewportSize.height * 0.45;
-                    _pan = Offset(
-                      (_pan.dx + details.focalPointDelta.dx).clamp(
-                        -maxPanX,
-                        maxPanX,
-                      ),
-                      (_pan.dy + details.focalPointDelta.dy).clamp(
-                        -maxPanY,
-                        maxPanY,
-                      ),
+                    final zoom = (_baseZoom * details.scale).clamp(
+                      _minZoom,
+                      _maxZoom,
                     );
+                    final focus = details.localFocalPoint - zoomOrigin;
+                    // Keep the cell under the fingers fixed as the scale changes.
+                    final pan =
+                        focus -
+                        (focus - details.focalPointDelta - _pan) *
+                            (zoom / _zoom);
+                    _zoom = zoom;
+                    final limit = math.max(.45, (_zoom - 1) * .5 + .15);
+                    final x = _viewportSize.width * limit;
+                    final y = _viewportSize.height * limit;
+                    _pan = Offset(pan.dx.clamp(-x, x), pan.dy.clamp(-y, y));
                   } else {
                     _yaw += details.focalPointDelta.dx * 0.01;
                     _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
@@ -499,12 +531,16 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 });
               },
 
-              onTapUp: _handleTapUp,
+              onTapUp: (d) {
+                final hit = _pick(cam, d.localPosition);
+                if (hit != null) widget.onPlatformCellTap(hit.$1, hit.$2);
+              },
               child: Transform.translate(
                 offset: shake,
                 child: CustomPaint(
                   size: _viewportSize,
                   painter: _VoxelWorldPainter(
+                    cache: _cache,
                     puzzle: widget.puzzle,
                     placed: widget.placed,
                     pendingCell: widget.pendingCell,
@@ -583,8 +619,43 @@ class _VoxelBackdropPainter extends CustomPainter {
   }
 }
 
+// Cache only the current view. Keep static geometry in depth order so an
+// animated block or a particle can pass behind any other part of the model.
+class _BoardCache {
+  Record? key;
+  final fixed = <_DrawOp>[];
+  final pictures = <int, ui.Picture>{};
+  void clear() {
+    for (final picture in pictures.values) {
+      picture.dispose();
+    }
+    pictures.clear();
+    fixed.clear();
+    key = null;
+  }
+}
+
+int _byDepth(_DrawOp a, _DrawOp b) {
+  final order = a.paintOrder.compareTo(b.paintOrder);
+  return order == 0 ? b.depth.compareTo(a.depth) : order;
+}
+
 class _VoxelWorldPainter extends CustomPainter {
+  final _BoardCache cache;
+  Record get _viewKey => (
+    puzzle,
+    placed,
+    completed,
+    pendingCell,
+    glbMesh,
+    camera.camPos.x,
+    camera.camPos.y,
+    camera.camPos.z,
+    camera.center,
+    camera.focal,
+  );
   _VoxelWorldPainter({
+    required this.cache,
     required this.puzzle,
     required this.placed,
     required this.pendingCell,
@@ -620,6 +691,7 @@ class _VoxelWorldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect fullRect = Offset.zero & size;
+    final visible = fullRect.inflate(18);
 
     final renderer = _VoxelRenderer(camera);
     final int n = puzzle.size;
@@ -652,7 +724,14 @@ class _VoxelWorldPainter extends CustomPainter {
         dropY = 0.45 * (1 - t);
         scaleFactor = 0.25 + 0.75 * t;
     }
-    final List<_DrawOp> ops = <_DrawOp>[];
+    final key = _viewKey;
+    final rebuild = cache.key != key;
+    if (rebuild) {
+      cache.clear();
+      cache.key = key;
+    }
+    final moving = <_DrawOp>[];
+    final ops = cache.fixed;
     final bool hasGlb =
         glbMesh != null && glbTriCells != null && glbWorldVerts != null;
 
@@ -681,18 +760,16 @@ class _VoxelWorldPainter extends CustomPainter {
         final v0 = vertex(i0);
         final v1 = vertex(i1);
         final v2 = vertex(i2);
+        final normalRaw = (v1 - v0).cross(v2 - v0);
+        if (normalRaw.dot(camera.camPos - v0) <= 0) return;
         final _ProjectedPoint? p0 = camera.project(v0);
         final _ProjectedPoint? p1 = camera.project(v1);
         final _ProjectedPoint? p2 = camera.project(v2);
         if (p0 == null || p1 == null || p2 == null) return;
 
-        final _Vec3 edge1 = v1 - v0;
-        final _Vec3 edge2 = v2 - v0;
-        final _Vec3 normal = edge1.cross(edge2).normalized();
-        final _Vec3 center = (v0 + v1 + v2) * (1.0 / 3.0);
-        final _Vec3 toCam = (camera.camPos - center).normalized();
-        if (normal.dot(toCam) <= 0.0) return;
-
+        if (_outside(p0.offset, p1.offset, p2.offset, visible)) return;
+        final normal = normalRaw.normalized();
+        final center = (v0 + v1 + v2) * (1.0 / 3.0);
         final Color shaded = mat
             .studioColor(
               normal.dot(camera.right),
@@ -712,7 +789,7 @@ class _VoxelWorldPainter extends CustomPainter {
                       ? 0.86
                       : 1),
             );
-        ops.add(
+        (identical(vertices, wv) ? ops : moving).add(
           _DrawOp(
             paintOrder: mat.trophyPaintOrder(
               (camera.camPos.y - _pedestalTop) * 0.22 + 0.54,
@@ -732,11 +809,13 @@ class _VoxelWorldPainter extends CustomPainter {
         );
       }
 
-      for (int i = 0; i < cells.length; i++) {
-        final cell = cells[i];
-        if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
-        final face = mesh.triangles[i];
-        drawFace(face, mesh.materials[face.materialIndex], wv, 0, 0, 1, 1);
+      if (rebuild) {
+        for (int i = 0; i < cells.length; i++) {
+          final cell = cells[i];
+          if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
+          final face = mesh.triangles[i];
+          drawFace(face, mesh.materials[face.materialIndex], wv, 0, 0, 1, 1);
+        }
       }
       final pending = pendingCell;
       final block = pendingBlock;
@@ -763,6 +842,7 @@ class _VoxelWorldPainter extends CustomPainter {
       final padY = _pedestalTop + y + 0.06;
       for (int c = 0; c < n; c++) {
         final pending = pendingCell == (y, c);
+        if (!rebuild && !pending) continue;
         final ore = pending ? pendingOre : placed[y][c];
         if (ore != null) {
           if (!hasGlb || (pending && pendingBlock == null)) {
@@ -780,7 +860,7 @@ class _VoxelWorldPainter extends CustomPainter {
               shimmerGold: false,
               drawFlecks: false,
             );
-            ops.add(
+            (pending ? moving : ops).add(
               _DrawOp(
                 depth: (center - camera.camPos).dot(camera.forward),
                 draw: (canvas) => renderer._drawQuads(canvas, quads),
@@ -812,30 +892,101 @@ class _VoxelWorldPainter extends CustomPainter {
             t3 == null) {
           continue;
         }
-        final _Vec3 cageCenter = _Vec3(cx, padY + 0.44, cz);
+        final points = [
+          b0.offset,
+          b1.offset,
+          b2.offset,
+          b3.offset,
+          t0.offset,
+          t1.offset,
+          t2.offset,
+          t3.offset,
+        ];
+        if (points.every((p) => p.dx < -18) ||
+            points.every((p) => p.dy < -18) ||
+            points.every((p) => p.dx > size.width + 18) ||
+            points.every((p) => p.dy > size.height + 18)) {
+          continue;
+        }
+        final cageCenter = _Vec3(cx, padY + 0.44, cz);
+        final suggested = guideFirstBlock && y == 0 && c == n ~/ 2;
         ops.add(
           _DrawOp(
             depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
-            draw: (Canvas c2) => _drawHollowSlotCage(
-              c2,
-              <Offset>[b0.offset, b1.offset, b2.offset, b3.offset],
-              <Offset>[t0.offset, t1.offset, t2.offset, t3.offset],
-              suggested: guideFirstBlock && y == 0 && c == n ~/ 2,
-            ),
+            cage: points,
+            color: suggested
+                ? const Color(0xFFFFC873)
+                : const Color(0x887F9AAD),
           ),
         );
       }
     }
-
+    if (rebuild) ops.sort(_byDepth);
     if (explosion != null) {
-      renderer.addBlast(ops, explosion!, halfSpan, halfDepthSpan);
+      renderer.addBlast(moving, explosion!, halfSpan, halfDepthSpan);
     }
+    if (pendingCell == null && explosion == null) {
+      _draw(canvas, ops, 0, ops.length);
+      return;
+    }
+    moving.sort(_byDepth);
+    int start = 0;
+    for (int i = 0; i < moving.length;) {
+      final split = _split(ops, moving[i], start);
+      _drawFixed(canvas, start, split);
+      start = split;
+      final first = i++;
+      while (i < moving.length &&
+          (start == ops.length || _byDepth(moving[i], ops[start]) < 0)) {
+        i++;
+      }
+      _draw(canvas, moving, first, i);
+    }
+    _drawFixed(canvas, start, ops.length);
+    if (explosion != null) {
+      renderer.drawWave(canvas, fullRect, explosion!, halfSpan, halfDepthSpan);
+    }
+  }
 
-    // Painter's algorithm back-to-front per voxel cube / pad / debris block
-    ops.sort((a, b) {
-      final order = a.paintOrder.compareTo(b.paintOrder);
-      return order == 0 ? b.depth.compareTo(a.depth) : order;
-    });
+  static bool _outside(Offset a, Offset b, Offset c, Rect r) =>
+      (a.dx < r.left && b.dx < r.left && c.dx < r.left) ||
+      (a.dy < r.top && b.dy < r.top && c.dy < r.top) ||
+      (a.dx > r.right && b.dx > r.right && c.dx > r.right) ||
+      (a.dy > r.bottom && b.dy > r.bottom && c.dy > r.bottom);
+
+  int _split(List<_DrawOp> fixed, _DrawOp op, int lo) {
+    var hi = fixed.length;
+    while (lo < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (_byDepth(fixed[mid], op) <= 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  void _drawFixed(Canvas canvas, int start, int end) {
+    const chunk = 64;
+    while (start < end) {
+      final stop = math.min(end, start + chunk - start % chunk);
+      if (stop - start == chunk) {
+        final picture = cache.pictures.putIfAbsent(start, () {
+          final recorder = ui.PictureRecorder();
+          _draw(Canvas(recorder), cache.fixed, start, stop);
+          return recorder.endRecording();
+        });
+        canvas.drawPicture(picture);
+      } else {
+        _draw(canvas, cache.fixed, start, stop);
+      }
+      start = stop;
+    }
+  }
+
+  void _draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
+    if (start == end) return;
     final Paint batchPaint = Paint()..isAntiAlias = false;
     final List<Offset> batchPositions = <Offset>[];
     final List<Color> batchColors = <Color>[];
@@ -852,7 +1003,35 @@ class _VoxelWorldPainter extends CustomPainter {
       batchColors.clear();
     }
 
-    for (final _DrawOp op in ops) {
+    for (int i = start; i < end; i++) {
+      final op = ops[i];
+      if (op.cage != null) {
+        flushBatch();
+        final lines = <Offset>[];
+        do {
+          final points = ops[i].cage!;
+          for (int j = 0; j < 4; j++) {
+            final next = (j + 1) % 4;
+            lines
+              ..add(points[j])
+              ..add(points[next])
+              ..add(points[j + 4])
+              ..add(points[next + 4])
+              ..add(points[j])
+              ..add(points[j + 4]);
+          }
+          i++;
+        } while (i < end && ops[i].cage != null && ops[i].color == op.color);
+        i--;
+        canvas.drawPoints(
+          ui.PointMode.lines,
+          lines,
+          Paint()
+            ..color = op.color
+            ..strokeWidth = 1,
+        );
+        continue;
+      }
       if (op.draw == null &&
           (op.style == null || op.style == MaterialStyle.metal)) {
         batchPositions.add(Offset(op.x0, op.y0));
@@ -876,29 +1055,17 @@ class _VoxelWorldPainter extends CustomPainter {
       }
     }
     flushBatch();
-    if (explosion != null) {
-      renderer.drawWave(canvas, fullRect, explosion!, halfSpan, halfDepthSpan);
-    }
-  }
-
-  void _drawHollowSlotCage(
-    Canvas canvas,
-    List<Offset> b,
-    List<Offset> t, {
-    required bool suggested,
-  }) {
-    final wire = Paint()
-      ..color = suggested ? const Color(0xFFFFC873) : const Color(0x887F9AAD)
-      ..strokeWidth = 1;
-    for (int i = 0; i < 4; i++) {
-      canvas.drawLine(t[i], t[(i + 1) % 4], wire);
-      canvas.drawLine(b[i], b[(i + 1) % 4], wire);
-      canvas.drawLine(t[i], b[i], wire);
-    }
   }
 
   @override
-  bool shouldRepaint(covariant _VoxelWorldPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _VoxelWorldPainter old) =>
+      _viewKey != old._viewKey ||
+      explosion != old.explosion ||
+      pendingOre != old.pendingOre ||
+      pendingBlock != old.pendingBlock ||
+      placementProgress != old.placementProgress ||
+      placementStyle != old.placementStyle ||
+      reducedMotion != old.reducedMotion;
 }
 
 class _VoxelRenderer {
@@ -1233,7 +1400,9 @@ class _RenderQuad {
 }
 
 class _DrawOp {
+  final List<Offset>? cage;
   const _DrawOp({
+    this.cage,
     required this.depth,
     this.draw,
     this.paintOrder = 2,

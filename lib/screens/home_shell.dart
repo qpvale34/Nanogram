@@ -167,17 +167,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _onPuzzleSolved(String id) {
     if (_solvedIds.contains(id)) return;
+    setState(() => _solvedIds.add(id));
+    unawaited(_saveCollection());
+  }
+
+  void _liftCup() {
+    if (!_wonAll) return;
     setState(() {
-      _solvedIds.add(id);
-      _showCup = _wonAll;
-      if (_showCup) {
-        _hasCup = true;
-        _solvedIds.clear();
-        _slots = {};
-        _checkpoint = null;
-      }
+      _showCup = true;
+      _hasCup = true;
+      _solvedIds.clear();
+      _slots = {};
+      _checkpoint = null;
     });
-    unawaited(_saveCollection(finished: _showCup));
+    unawaited(_saveCollection(finished: true));
   }
 
   @override
@@ -554,6 +557,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,
+                onLiftCup: _liftCup,
                 onHideCup: () {
                   if (_showCup) setState(() => _showCup = false);
                 },

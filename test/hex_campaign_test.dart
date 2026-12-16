@@ -62,9 +62,22 @@ void main() {
       tester.widget<FreeView>(find.byType(FreeView)).onCell(missingEntry.key);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(Glb3DViewer), findsOneWidget);
+      expect(find.byType(Glb3DViewer), findsNothing);
+      expect(
+        tester.widget<FreeView>(find.byType(FreeView)).placed.length,
+        last.cells.length,
+      );
+
+      expect(find.byKey(const ValueKey('hex_cup')), findsNothing);
+      expect(find.textContaining('Senin skorun'), findsOneWidget);
+      expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
+      expect(find.text('Kupayı Kaldır'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('lift_cup')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.byKey(const ValueKey('hex_cup')), findsOneWidget);
+      expect(find.byType(Glb3DViewer), findsOneWidget);
       expect(find.textContaining('Senin skorun'), findsOneWidget);
       expect(
         find.textContaining('Aşamalar yeniden kilitlendi'),

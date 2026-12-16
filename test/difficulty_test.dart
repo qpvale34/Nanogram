@@ -105,6 +105,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     VoxelCanvas3D board() => tester.widget(find.byType(VoxelCanvas3D));
+    await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+    await tester.pump();
     board().onPlatformCellTap(0, 2);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
