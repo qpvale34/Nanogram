@@ -396,16 +396,30 @@ class GlbLoader {
         final int? posAccIdx = attrs['POSITION'] as int?;
         if (posAccIdx == null) continue;
 
-        final int baseVertexOffset = allVertices.length ~/ 3;
         final List<double> positions = _readVec3Accessor(
           accessors[posAccIdx] as Map<String, dynamic>,
           bufferViews,
           binChunk!,
         );
+        // Sculta repeats corners for hard normals. Our lighting is per face,
+        // so coincident positions can share a projection without smoothing.
+        final shared = <(double, double, double), int>{};
+        final remap = Uint32List(positions.length ~/ 3);
         for (int i = 0; i < positions.length; i += 3) {
-          allVertices.add(positions[i] * scale[0] + translation[0]);
-          allVertices.add(positions[i + 1] * scale[1] + translation[1]);
-          allVertices.add(positions[i + 2] * scale[2] + translation[2]);
+          final x = positions[i] * scale[0] + translation[0];
+          final y = positions[i + 1] * scale[1] + translation[1];
+          final z = positions[i + 2] * scale[2] + translation[2];
+          final key = (x, y, z);
+          final prior = shared[key];
+          if (prior != null) {
+            remap[i ~/ 3] = prior;
+            continue;
+          }
+          remap[i ~/ 3] = shared[key] = allVertices.length ~/ 3;
+          allVertices
+            ..add(x)
+            ..add(y)
+            ..add(z);
         }
 
         final int matIdx = ((prim['material'] as int?) ?? 0).clamp(
@@ -422,9 +436,9 @@ class GlbLoader {
           for (int i = 0; i + 2 < indices.length; i += 3) {
             allTriangles.add(
               GlbTriangle(
-                i0: baseVertexOffset + indices[i],
-                i1: baseVertexOffset + indices[i + 1],
-                i2: baseVertexOffset + indices[i + 2],
+                i0: remap[indices[i]],
+                i1: remap[indices[i + 1]],
+                i2: remap[indices[i + 2]],
                 materialIndex: matIdx,
               ),
             );
@@ -434,9 +448,9 @@ class GlbLoader {
           for (int i = 0; i + 2 < count; i += 3) {
             allTriangles.add(
               GlbTriangle(
-                i0: baseVertexOffset + i,
-                i1: baseVertexOffset + i + 1,
-                i2: baseVertexOffset + i + 2,
+                i0: remap[i],
+                i1: remap[i + 1],
+                i2: remap[i + 2],
                 materialIndex: matIdx,
               ),
             );
@@ -518,7 +532,7 @@ class GlbLoader {
     }
 
     return GlbMeshData(
-      vertices: allVertices,
+      vertices: Float64List.fromList(allVertices),
       triangles: allTriangles,
       materials: materials,
       normCenter: <double>[cx, cy, cz],
@@ -690,7 +704,8 @@ class TrophyBlocks {
       for (var i = first; i < cells.length; i++) {
         if (cells[i] != cell) continue;
         final face = source.triangles[i];
-        if (!usePuzzle && source.materials[face.materialIndex].name != material) {
+        if (!usePuzzle &&
+            source.materials[face.materialIndex].name != material) {
           continue;
         }
         triangles.add(

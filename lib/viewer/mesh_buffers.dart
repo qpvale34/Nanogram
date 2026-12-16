@@ -116,7 +116,11 @@ class _MeshProjector {
   late final _eye = Float64List(table.facets.length);
   late final _order = Uint8List(table.facets.length);
   late final _colors = Uint32List(table.facets.length);
-  final _visible = <int>[];
+  // Split large models into depth ranges within the three pedestal/body
+  // passes. Every range is still sorted by exact, unrounded camera depth.
+  late final _stride = depth.length > 2500 ? 512 : 1;
+  late final _bands = List.generate(_stride * 3, (_) => <int>[]);
+  int _byDepth(int a, int b) => depth[a].compareTo(depth[b]);
   final _batch = TriangleBatch();
   final _wire = Paint()
     ..style = PaintingStyle.stroke
@@ -169,20 +173,23 @@ class _MeshProjector {
       z[i] = d;
     }
     final surfaces = table.surfaces;
-    final visible = _visible..clear();
+    for (final band in _bands) {
+      band.clear();
+    }
     for (var i = 0; i < mesh.triangleCount; i++) {
       final slot = surfaces[i];
       if (slot < 0 || _eye[slot] <= table.planes[i]) continue;
       final t = mesh.triangles[i];
       depth[i] = (z[t.i0] + z[t.i1] + z[t.i2]) / 3;
-      visible.add(i);
+      final range = ((depth[i] + 1) * .5 * _stride).floor().clamp(0, _stride - 1);
+      _bands[_order[slot] * _stride + range].add(i);
     }
-    visible.sort((a, b) {
-      final order = _order[surfaces[a]] - _order[surfaces[b]];
-      return order != 0 ? order : depth[a].compareTo(depth[b]);
-    });
     final wire = scene.showWireframe ? Path() : null;
-    for (final i in visible) {
+    final compare = _byDepth;
+    for (final band in _bands) {
+      if (band.isEmpty) continue;
+      if (band.length > 1) band.sort(compare);
+      for (final i in band) {
       final tri = mesh.triangles[i], slot = surfaces[i];
       final a = tri.i0, b = tri.i1, c = tri.i2;
       final color = _colors[slot];
@@ -205,6 +212,7 @@ class _MeshProjector {
           ..lineTo(x[c], y[c])
           ..close();
       }
+    }
     }
     _batch.flush(canvas);
     if (wire != null) canvas.drawPath(wire, _wire);

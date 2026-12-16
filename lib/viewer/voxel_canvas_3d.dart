@@ -129,9 +129,7 @@ class VoxelExplosionState {
     final normal = _Vec3(eye.$1, eye.$2, eye.$3);
     final horizontal = _Vec3(right.$1, right.$2, right.$3);
     final camera = _CameraBasis(
-      camPos:
-          normal * 100 +
-          const _Vec3(0, _pedestalTop + .5, 0),
+      camPos: normal * 100 + const _Vec3(0, _pedestalTop + .5, 0),
       forward: normal * -1,
       right: horizontal,
       up: normal.cross(horizontal),
