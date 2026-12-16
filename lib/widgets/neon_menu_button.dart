@@ -64,17 +64,20 @@ class NeonMenuButton extends StatelessWidget {
                   Icon(icon, color: Colors.white, size: 24),
                   const SizedBox(width: 10),
                   Flexible(
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: Colors.white,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: Colors.white,
+                        ),
                       ),
-                    )),
+                    ),
                   ),
                 ],
               ),

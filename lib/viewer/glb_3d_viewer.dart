@@ -7,7 +7,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show SynchronousFuture, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../models/nonogram_puzzle.dart';
@@ -882,13 +883,16 @@ class Glb3DViewerState extends State<Glb3DViewer>
     final vertices = mesh.vertices;
     var extent = 0.0;
     for (var i = 0; i < vertices.length; i += 3) {
-      final x = vertices[i], y = vertices[i+1], z = vertices[i+2];
-      final radius = math.sqrt(x*x + z*z);
+      final x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
+      final radius = math.sqrt(x * x + z * z);
       final ratio = radius / _GlbPainter.eyeDistance;
       extent = math.max(extent, radius / math.sqrt(1 - ratio * ratio));
       extent = math.max(extent, y.abs() / (1 - ratio));
     }
-    return math.min(widget.initialZoom, .46 / (_GlbPainter.scaleFactor * extent));
+    return math.min(
+      widget.initialZoom,
+      .46 / (_GlbPainter.scaleFactor * extent),
+    );
   }
 
   void _meshReady(GlbMeshData mesh) {

@@ -113,18 +113,36 @@ class StageSelector extends StatelessWidget {
         icon: const Icon(Icons.chevron_left),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 36, height: 48),
-        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         onPressed: previous,
       ),
       Expanded(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(fit: BoxFit.scaleDown, child: Text('Stage $stage · $level/3',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
-            Text(context.localized(title), maxLines: 2, overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, height: 1.13, fontWeight: FontWeight.w600)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Stage $stage · $level/3',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            Text(
+              context.localized(title),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),
@@ -134,7 +152,9 @@ class StageSelector extends StatelessWidget {
         icon: const Icon(Icons.chevron_right),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 36, height: 48),
-        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         onPressed: next,
       ),
     ],

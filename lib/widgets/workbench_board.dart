@@ -16,7 +16,9 @@ class SwipeFillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = GameSettingsScope.of(context).swipeFill;
     final label = context.tr('Kaydır-doldur', 'Swipe to fill');
-    final state = enabled ? context.tr('Açık','On') : context.tr('Kapalı','Off');
+    final state = enabled
+        ? context.tr('Açık', 'On')
+        : context.tr('Kapalı', 'Off');
     final color = enabled ? const Color(0xff5eeafa) : const Color(0xffa5b6c8);
     return Semantics(
       button: true,
@@ -29,7 +31,9 @@ class SwipeFillButton extends StatelessWidget {
           color: enabled ? const Color(0xff10384e) : const Color(0xff0a1727),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: color.withValues(alpha: enabled ? .85 : .35)),
+            side: BorderSide(
+              color: color.withValues(alpha: enabled ? .85 : .35),
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -45,7 +49,13 @@ class SwipeFillButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.swipe_rounded, size: 23, color: color),
-                  Icon(enabled ? Icons.toggle_on_rounded : Icons.toggle_off_rounded, size: 21, color: color),
+                  Icon(
+                    enabled
+                        ? Icons.toggle_on_rounded
+                        : Icons.toggle_off_rounded,
+                    size: 21,
+                    color: color,
+                  ),
                 ],
               ),
             ),

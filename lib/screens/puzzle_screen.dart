@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_audio.dart';
 import '../services/game_feedback.dart';
+import '../settings/game_settings.dart';
 import '../viewer/voxel_canvas_3d.dart';
 import '../widgets/confetti_overlay.dart';
 import '../widgets/workbench_board.dart';
@@ -841,7 +842,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 explosion: _explosion,
                                 onPlatformCellTap: _onCellTap,
                                 onStroke:
-                                    _selectedOre == null || _puzzleCompleted || !GameSettingsScope.of(context).swipeFill
+                                    _selectedOre == null ||
+                                        _puzzleCompleted ||
+                                        !GameSettingsScope.of(context).swipeFill
                                     ? null
                                     : _paintCells,
                               ),

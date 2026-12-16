@@ -911,7 +911,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                     placed: placed,
                                     tool: _selected,
                                     onCell: _tap,
-                                    onStroke: complete || !GameSettingsScope.of(context).swipeFill ? null : _paintCells,
+                                    onStroke:
+                                        complete ||
+                                            !GameSettingsScope.of(context)
+                                                .swipeFill
+                                        ? null
+                                        : _paintCells,
                                     rotating: _rotating && !_paused && !_modal,
                                     pendingCell: _pendingCell,
                                     explodingCell: _explodingCell,
