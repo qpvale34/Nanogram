@@ -356,6 +356,15 @@ class NonogramPuzzle {
   final String pngAssetPath;
   final List<List<List<OreType?>>> layers;
   final bool classic;
+
+  // Only these two pictures need starting marks for line-by-line deduction.
+  // Coordinates use the same bottom-up indexing as the 3D grid.
+  List<(int,int)> get initialCrosses => !classic ? const [] : switch(id) {
+    'butterfly' => const [(0,0),(0,8)],
+    'phoenix' => const [(6,3)],
+    _ => const [],
+  };
+
   bool accepts(int row,int col,OreType? ore) {
     final target=layers[row].single[col];
     return classic && ore == crossMark ? target == null : target == ore;

@@ -304,10 +304,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _runClock();
   }
 
-  List<List<OreType?>> _emptyBoard() => List.generate(
-    _activePuzzle.height,
-    (_) => List<OreType?>.filled(_activePuzzle.size, null),
-  );
+  List<List<OreType?>> _emptyBoard() {
+    final board=List.generate(_activePuzzle.height, (_) => List<OreType?>.filled(_activePuzzle.size, null));
+    for(final (y,x) in _activePuzzle.initialCrosses){
+      board[y][x]=crossMark;
+    }
+    return board;
+  }
 
   void _writeCheckpoint(String? data) {
     final id = _activePuzzle.id;
@@ -543,7 +546,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       builder: (ctx) => AlertDialog(
         title: Text(label),
         content: Text(
-          context.tr(
+          puzzle.classic ? context.tr('Bulmaca ilerlemesi silinecek. Rekorlar ve ödüller korunacak.', 'Delete puzzle progress? Your high scores and awards will be kept.') : context.tr(
             '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
             'Delete progress for ${context.localized(puzzle.title)}? Your high scores and awards will be kept.',
           ),

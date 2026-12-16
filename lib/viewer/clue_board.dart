@@ -55,10 +55,10 @@ class CluePainter extends CustomPainter {
       final color=clue.ore?.baseColor ?? const Color(0xff344960);
       final dark=color.computeLuminance()>.31;
       final rect=RRect.fromRectAndRadius(Rect.fromCenter(center:point,width:s*.93,height:s*.93),Radius.circular(s*.2));
-      canvas.drawRRect(rect,pen..style=PaintingStyle.fill..color=color.withValues(alpha:done?.38:1));
+      canvas.drawRRect(rect,pen..style=PaintingStyle.fill..color=color.withValues(alpha:done ? 0.38 : 1.0));
       canvas.drawRRect(rect,pen..style=PaintingStyle.stroke..strokeWidth=.65..color=done?const Color(0xff38b3bb):const Color(0x99dbfbff));
       final label=labels.putIfAbsent((clue.count,dark && !done),()=>TextPainter(
-        text:TextSpan(text:clue.count.toString(),style:TextStyle(height:1,color:dark && !done?const Color(0xff071427):Colors.white,fontWeight:FontWeight.w900,fontSize:s*(clue.count>9?.64:.79))),
+        text:TextSpan(text:clue.count.toString(),style:TextStyle(height:1,color:dark && !done?const Color(0xff071427):Colors.white,fontWeight:FontWeight.w900,fontSize:s*(clue.count>9 ? 0.64 : 0.79))),
         textDirection:TextDirection.ltr,
       )..layout());
       label.paint(canvas,point-Offset(label.width,label.height)/2);

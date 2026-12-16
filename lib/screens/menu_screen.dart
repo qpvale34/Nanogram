@@ -323,7 +323,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                       child: widget.classic ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       const Icon(Icons.grid_on_rounded, color:_cyan, size:36),
       const SizedBox(height:6),
-      Flexible(child:Center(child:Text(context.tr('Sayılar aynı renkteki ardışık blokları gösterir. Aynı renkli gruplar arasına boşluk bırak. Boş yerleri X ile işaretleyebilirsin.', 'Numbers count consecutive blocks of one color. Leave a gap between groups of the same color. Mark empty cells with X.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white, fontSize:13))))
+      Flexible(child:Center(child:Text(context.tr('Sayılar aynı renkteki ardışık blokları gösterir. Aynı renkli gruplar arasında boşluk bırak. Farklı renkler bitişebilir. X boş hücreyi işaretler.', 'Numbers count consecutive blocks of one color. Leave a gap between groups of the same color. Different colors can touch. X marks an empty cell.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white, fontSize:13))))
     ]) : GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
                     ),
                     const SizedBox(height: 16),
