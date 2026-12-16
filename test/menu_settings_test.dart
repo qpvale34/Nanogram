@@ -13,7 +13,9 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
   PremiumPass makePass() {
-    final pass = PremiumPass(clock: () => TestWidgetsFlutterBinding.instance.clock.now());
+    final pass = PremiumPass(
+      clock: () => TestWidgetsFlutterBinding.instance.clock.now(),
+    );
     addTearDown(pass.dispose);
     return pass;
   }
@@ -403,8 +405,8 @@ void main() {
       expect(premiumTaps, 1);
       await tester.pump(PremiumPass.duration);
       await tester.pump();
-      expect(find.text('PREMIUM AKTİF'),findsNothing);
-      expect(find.text('PREMIUM'),findsOneWidget);
+      expect(find.text('PREMIUM AKTİF'), findsNothing);
+      expect(find.text('PREMIUM'), findsOneWidget);
     },
   );
 }

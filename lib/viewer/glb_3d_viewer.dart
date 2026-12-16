@@ -251,25 +251,28 @@ class GlbMeshData {
 class GlbLoader {
   static final _assets = <String, Future<GlbMeshData>>{};
   static Future<GlbMeshData> fromAsset(String assetPath) {
-    final hit=_assets.remove(assetPath);
-    if(hit!=null)return _assets[assetPath]=hit;
+    final hit = _assets.remove(assetPath);
+    if (hit != null) return _assets[assetPath] = hit;
     // Small shape molds are shared by the whole Hekzagram campaign. Bound
     // only the assembled trophies and their mesh-local rendering buffers.
-    if(assetPath.endsWith('_trophy.glb')){
-      final trophies=_assets.keys.where((key)=>key.endsWith('_trophy.glb'));
-      if(trophies.length>=6)_assets.remove(trophies.first);
+    if (assetPath.endsWith('_trophy.glb')) {
+      final trophies = _assets.keys.where((key) => key.endsWith('_trophy.glb'));
+      if (trophies.length >= 6) _assets.remove(trophies.first);
     }
     late final Future<GlbMeshData> pending;
-    pending=_readAsset(assetPath).then((mesh){
-      if(identical(_assets[assetPath],pending)){
-        _assets[assetPath]=SynchronousFuture(mesh);
-      }
-      return mesh;
-    },onError:(Object error,StackTrace trace){
-      if(identical(_assets[assetPath],pending))_assets.remove(assetPath);
-      Error.throwWithStackTrace(error,trace);
-    });
-    return _assets[assetPath]=pending;
+    pending = _readAsset(assetPath).then(
+      (mesh) {
+        if (identical(_assets[assetPath], pending)) {
+          _assets[assetPath] = SynchronousFuture(mesh);
+        }
+        return mesh;
+      },
+      onError: (Object error, StackTrace trace) {
+        if (identical(_assets[assetPath], pending)) _assets.remove(assetPath);
+        Error.throwWithStackTrace(error, trace);
+      },
+    );
+    return _assets[assetPath] = pending;
   }
 
   static Future<GlbMeshData> _readAsset(String assetPath) async {
@@ -582,12 +585,16 @@ class GlbLoader {
 
 // The shared Stage 1 Sculta molds use 0.20-unit blocks on a 0.22-unit pitch.
 extension TrophyGrid on GlbMeshData {
-  static final _indices = Expando<Map<int,List<int>>>();
+  static final _indices = Expando<Map<int, List<int>>>();
   List<int> triangleCells(int gridSize) {
     final sizes = _indices[this] ??= {};
-    return sizes.putIfAbsent(gridSize, () => Int32List.fromList([
-      for (final face in triangles) stageCellForTriangle(face, gridSize:gridSize),
-    ]));
+    return sizes.putIfAbsent(
+      gridSize,
+      () => Int32List.fromList([
+        for (final face in triangles)
+          stageCellForTriangle(face, gridSize: gridSize),
+      ]),
+    );
   }
 
   int stageCellForTriangle(GlbTriangle triangle, {int gridSize = 5}) {
@@ -647,17 +654,20 @@ class TrophyBlocks {
       final cells = source.triangleCells(gridSize);
       // Extract just the first matching block. Other cells may have the
       // same material, especially on large single-color panels.
-      var first=0;
-      for(;first<cells.length;first++){
-        final id=cells[first];
-        if(id<0)continue;
-        if(usePuzzle
-          ? puzzle.layers[id~/gridSize].single[id%gridSize]==ore
-          : source.materials[source.triangles[first].materialIndex].name==material){
+      var first = 0;
+      for (; first < cells.length; first++) {
+        final id = cells[first];
+        if (id < 0) continue;
+        if (usePuzzle
+            ? puzzle.layers[id ~/ gridSize].single[id % gridSize] == ore
+            : source.materials[source.triangles[first].materialIndex].name ==
+                  material) {
           break;
         }
       }
-      if(first==cells.length)throw StateError('Missing block for $ore in $asset');
+      if (first == cells.length) {
+        throw StateError('Missing block for $ore in $asset');
+      }
       final cell = cells[first];
       final center = [
         (cell % gridSize - (gridSize - 1) / 2) * 0.22,
@@ -677,10 +687,12 @@ class TrophyBlocks {
         }
         return index;
       });
-      for (var i=first;i<cells.length;i++) {
-        if(cells[i]!=cell)continue;
-        final face=source.triangles[i];
-        if(!usePuzzle && source.materials[face.materialIndex].name!=material)continue;
+      for (var i = first; i < cells.length; i++) {
+        if (cells[i] != cell) continue;
+        final face = source.triangles[i];
+        if (!usePuzzle && source.materials[face.materialIndex].name != material) {
+          continue;
+        }
         triangles.add(
           GlbTriangle(
             i0: vertex(face.i0),
@@ -1108,7 +1120,7 @@ class _GlbPainter extends CustomPainter {
         shadowPaint,
       );
     }
-    _MeshProjector.of(mesh).draw(canvas,this,cx,cy,scale);
+    _MeshProjector.of(mesh).draw(canvas, this, cx, cy, scale);
   }
 
   @override
