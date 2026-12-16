@@ -51,9 +51,9 @@ void main() {
       expect(tester.getSize(find.byType(Scaffold).last), const Size(360, 640));
       expect(find.text('Premium Avantajları'), findsOneWidget);
       expect(find.text('Reklamsız oyun'), findsOneWidget);
-      expect(find.text('2–5. aşamalarda 12 ek model.'), findsOneWidget);
+      expect(find.text('2–11. aşamalarda 30 ek model.'), findsOneWidget);
       expect(
-        find.text('2–5. aşamalarda ilerledikçe 12 ek model açılır.'),
+        find.text('2–11. aşamalarda ilerledikçe 30 ek model açılır.'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('premium_code')), findsNothing);

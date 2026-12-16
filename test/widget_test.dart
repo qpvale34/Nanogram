@@ -15,25 +15,33 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
-  test('5x5x1 sculpture integrity, UTF-8 metadata, and clues', () {
-    expect(kBuiltInPuzzles.length, 15);
-    for (final NonogramPuzzle p in kBuiltInPuzzles) {
-      expect(p.height, p.size);
-      expect(p.size, isIn([5, 7, 9, 11, 13]));
-      expect(p.depth, 1);
-      expect(p.subtitle, contains('${p.size}×${p.height}×1'));
-      expect(p.subtitle.contains('\uFFFD'), isFalse);
-      expect(p.subtitle.contains('?'), isFalse);
-      expect(p.totalTargetCells, greaterThan(0));
-      expect(p.colClues.length, p.size);
-
-      for (int y = 0; y < p.height; y++) {
-        expect(p.rowCluesForLayer(y).length, 1);
-        expect(p.colCluesForLayer(y).length, p.size);
-        expect(p.requiredOreCountsForLayer(y).isNotEmpty, isTrue);
+  test(
+    '11 Nanogram stages with three single-depth models and valid clues each',
+    () {
+      expect(kBuiltInPuzzles.length, 33);
+      expect(kBuiltInPuzzles.map((p) => p.id).toSet(), hasLength(33));
+      for (final (index, puzzle) in kBuiltInPuzzles.indexed) {
+        expect(puzzle.stage, index ~/ 3 + 1);
+        expect(puzzle.level, index % 3 + 1);
       }
-    }
-  });
+      for (final NonogramPuzzle p in kBuiltInPuzzles) {
+        expect(p.height, p.size);
+        expect(p.size, isIn([5, 7, 9, 11, 13, 15, 17, 19]));
+        expect(p.depth, 1);
+        expect(p.subtitle, contains('${p.size}×${p.height}×1'));
+        expect(p.subtitle.contains('\uFFFD'), isFalse);
+        expect(p.subtitle.contains('?'), isFalse);
+        expect(p.totalTargetCells, greaterThan(0));
+        expect(p.colClues.length, p.size);
+
+        for (int y = 0; y < p.height; y++) {
+          expect(p.rowCluesForLayer(y).length, 1);
+          expect(p.colCluesForLayer(y).length, p.size);
+          expect(p.requiredOreCountsForLayer(y).isNotEmpty, isTrue);
+        }
+      }
+    },
+  );
 
   test('Stage 1 occupied cells and ores match every original GLB face', () {
     const ores = {

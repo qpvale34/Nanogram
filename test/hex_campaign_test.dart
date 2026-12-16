@@ -154,11 +154,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.runAsync(() async {
-      for (final model in blueprints) {
-        await FreeMesh.load(model);
-      }
-    });
+    await tester.runAsync(() => FreeMesh.load(blueprints.first));
 
     await tester.pumpWidget(const MaterialApp(home: FreeScreen(player: 'ADA')));
     await tester.pumpAndSettle();

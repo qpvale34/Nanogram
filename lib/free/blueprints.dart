@@ -13,6 +13,7 @@ final List<Blueprint> blueprints = [
   _buildClockTower(),
   _buildTieredPalace(),
   ...advancedBlueprints,
+  ...masterBlueprints,
 ];
 
 Blueprint _buildHouse() {

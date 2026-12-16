@@ -80,7 +80,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Future<bool> _unlockStage(int stage, {required bool hex}) async {
-    if (_offering || widget.pass.renewalDue || stage < 2 || stage > 5) {
+    if (_offering ||
+        widget.pass.renewalDue ||
+        stage < 2 ||
+        stage > (hex ? blueprints.length : kBuiltInPuzzles.length) ~/ 3) {
       return false;
     }
     _offering = true;
@@ -361,6 +364,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
+  // Keep the two campaigns offset and cycle the five available tracks.
+  String _stageMusic(int stage) =>
+      const ['game', 'game2', 'game3', 'game4', 'game5'][(stage - 1) % 5];
+
   void _syncAudio() => unawaited(
     GameAudio.configure(
       effects: _settings.effectsVolume,
@@ -369,9 +376,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           : _settings.menuMusicVolume,
       playing: !_appPaused,
       track: _inFree
-          ? (_hexStage == 5 ? 'game' : 'game${_hexStage + 1}')
+          ? _stageMusic(_hexStage + 1)
           : _inPlay
-          ? (_stage == 1 ? 'game' : 'game$_stage')
+          ? _stageMusic(_stage)
           : 'menu',
     ),
   );

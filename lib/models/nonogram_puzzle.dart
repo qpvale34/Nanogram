@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+part 'pixel_models.dart';
+
 enum OreType {
   ruby,
   gold,
@@ -529,7 +531,46 @@ class NonogramPuzzle {
   }
 }
 
-const List<NonogramPuzzle> kBuiltInPuzzles = <NonogramPuzzle>[
+final List<NonogramPuzzle> kBuiltInPuzzles = List.unmodifiable([
+  ..._originalPuzzles,
+  for (final (i, art) in _pixelArt.indexed)
+    _pixelPuzzle(_originalPuzzles.length + i, art.id, art.title, art.rows),
+]);
+
+NonogramPuzzle _pixelPuzzle(
+  int index,
+  String id,
+  String title,
+  List<String> rows,
+) {
+  const codes = 'RGEBKPATWS';
+  final layers = [
+    for (final row in rows.reversed)
+      [
+        [
+          for (final c in row.split(''))
+            c == '.' ? null : nanogramOres[codes.indexOf(c)],
+        ],
+      ],
+  ];
+  final colors = layers.expand((l) => l.single).whereType<OreType>().toSet();
+  final n = rows.length;
+  return NonogramPuzzle(
+    id: id,
+    title: title,
+    gemLabel: title,
+    subtitle: '$n×$n×1 • ${colors.length} Cevher • Metal',
+    stage: index ~/ 3 + 1,
+    level: index % 3 + 1,
+    accentColor: colors.firstWhere((c) => c != OreType.obsidian).baseColor,
+    glbAssetPath: 'assets/models/${id}_trophy.glb',
+    pngAssetPath: 'assets/images/trophy_preview.png',
+    materialStyle: MaterialStyle.metal,
+    layers: layers,
+  );
+}
+
+const _originalPuzzles = <NonogramPuzzle>[
   NonogramPuzzle(
     id: 'heart',
     title: 'Yakut Kalp',

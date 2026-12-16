@@ -1,6 +1,8 @@
 import '../models/nonogram_puzzle.dart';
 import 'free_model.dart';
 
+part 'master_blueprints.dart';
+
 // Horizontal half-width, half-depth, corner cut. Each course has a convex
 // footprint. Keep the outside rim plus exposed decks and the whole underside.
 // This leaves no interior slots a player would have to tap through a wall.

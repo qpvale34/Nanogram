@@ -596,9 +596,11 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                       height: 52,
                       child: !_unlocked(b)
                           ? const Icon(Icons.lock_outline)
-                          : GlbMeshIcon(
-                              mesh: FreeMesh.load(b).then((m) => m.full),
-                              zoom: 1.55,
+                          : Builder(
+                              builder: (context) => GlbMeshIcon(
+                                mesh: FreeMesh.load(b).then((m) => m.full),
+                                zoom: 1.55,
+                              ),
                             ),
                     ),
                     title: Text(

@@ -179,8 +179,8 @@ class _BenefitsCard extends StatelessWidget {
           icon: Icons.grid_on_rounded,
           title: 'Nanogram 3D',
           text: context.tr(
-            '2–5. aşamalarda 12 ek model.',
-            '12 extra models across stages 2–5.',
+            '2–11. aşamalarda 30 ek model.',
+            '30 extra models across stages 2–11.',
           ),
         ),
         const SizedBox(height: 10),
@@ -188,8 +188,8 @@ class _BenefitsCard extends StatelessWidget {
           icon: Icons.hexagon_outlined,
           title: 'Hekzagram 3D',
           text: context.tr(
-            '2–5. aşamalarda ilerledikçe 12 ek model açılır.',
-            '12 extra models unlock as you progress through stages 2–5.',
+            '2–11. aşamalarda ilerledikçe 30 ek model açılır.',
+            '30 extra models unlock as you progress through stages 2–11.',
           ),
         ),
       ],

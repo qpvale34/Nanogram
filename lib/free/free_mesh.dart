@@ -17,11 +17,18 @@ class FreeMesh {
   static final Map<Tool, Future<GlbMeshData>> _iconCache = {};
 
   static Future<FreeMesh> load(Blueprint model) {
-    return _modelCache.putIfAbsent(model, () async {
-      final mesh = await _build(model);
-      _modelCache[model] = SynchronousFuture(mesh);
+    // Keep nearby models warm without retaining a whole campaign of meshes.
+    final cached = _modelCache.remove(model);
+    if (cached != null) return _modelCache[model] = cached;
+    if (_modelCache.length >= 4) _modelCache.remove(_modelCache.keys.first);
+    late final Future<FreeMesh> pending;
+    pending = _build(model).then((mesh) {
+      if (identical(_modelCache[model], pending)) {
+        _modelCache[model] = SynchronousFuture(mesh);
+      }
       return mesh;
     });
+    return _modelCache[model] = pending;
   }
 
   static Future<GlbMeshData> icon(Tool tool) {

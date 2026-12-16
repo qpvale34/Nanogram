@@ -38,10 +38,10 @@ bool _isReachable(Cell cell, Set<Cell> allCells) {
 }
 
 void main() {
-  test('five stages contain three unique models each', () {
-    expect(blueprints.length, 15);
+  test('eleven stages contain three unique models each', () {
+    expect(blueprints.length, 33);
     final ids = blueprints.map((b) => b.id).toSet();
-    expect(ids.length, 15);
+    expect(ids.length, 33);
     for (final bp in blueprints) {
       expect(bp.id.isNotEmpty, isTrue);
       expect(bp.title.isNotEmpty, isTrue);
@@ -93,7 +93,14 @@ void main() {
       final cells = bp.cells;
       expect(
         cells.length,
-        inInclusiveRange(65, blueprints.indexOf(bp) < 9 ? 300 : 600),
+        inInclusiveRange(
+          65,
+          blueprints.indexOf(bp) < 9
+              ? 300
+              : blueprints.indexOf(bp) < 15
+              ? 600
+              : 825,
+        ),
         reason: '${bp.id} has ${cells.length} cells',
       );
       expect(
@@ -120,7 +127,11 @@ void main() {
       final height = maxY - minY + 1;
       final depth = maxZ - minZ + 1;
 
-      final limit = blueprints.indexOf(bp) < 12 ? 9 : 11;
+      final limit = blueprints.indexOf(bp) < 12
+          ? 9
+          : blueprints.indexOf(bp) < 15
+          ? 11
+          : 15;
       expect(width, lessThanOrEqualTo(limit), reason: '${bp.id} width=$width');
       expect(depth, lessThanOrEqualTo(limit), reason: '${bp.id} depth=$depth');
       expect(width, greaterThanOrEqualTo(3), reason: '${bp.id} width=$width');
