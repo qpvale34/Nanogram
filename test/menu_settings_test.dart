@@ -223,6 +223,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
+      'classic_record:EGE:heart': 730,
       'record:ALI:p1': 950,
       'hex_record:VELI:house': 820,
     });
@@ -230,6 +231,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
     await tester.pumpAndSettle();
 
+    expect(find.text('EGE'), findsOneWidget);
+    expect(find.text('ALI'), findsNothing);
     await tester.tap(find.text('Dihegram 3D'));
     await tester.pumpAndSettle();
     expect(find.text('ALI'), findsOneWidget);
@@ -246,7 +249,7 @@ void main() {
   });
 
   testWidgets(
-    'Home has no OYUNA DEVAM ET and both mode buttons open full-screen mode route',
+    'Home has no OYUNA DEVAM ET and all three mode buttons open full-screen mode route',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(const Nanogram3DApp());
@@ -254,7 +257,7 @@ void main() {
 
       expect(find.text('OYUNA DEVAM ET'), findsNothing);
 
-      for (final key in ['menu_new_game_button', 'free_mode_button']) {
+      for (final key in ['classic_mode_button', 'menu_new_game_button', 'free_mode_button']) {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsNothing);

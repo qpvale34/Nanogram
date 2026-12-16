@@ -23,7 +23,8 @@ class PuzzleCheckpoint {
     return jsonEncode(<String, dynamic>{
       'puzzleId': puzzleId,
       'placed': <List<String?>>[
-        for (final row in placed) <String?>[for (final ore in row) ore==crossMark?'X':ore?.name],
+        for (final row in placed)
+          <String?>[for (final ore in row) ore == crossMark ? 'X' : ore?.name],
       ],
       'seconds': seconds,
       'errors': errors,
@@ -55,10 +56,12 @@ class PuzzleCheckpoint {
           if (cell == null) {
             row.add(null);
           } else if (cell is String) {
-            final ore = puzzle.classic && cell == 'X' ? crossMark : _oreByName(cell);
-            if (ore == null || !puzzle.accepts(r,c,ore)) return null;
+            final ore = puzzle.classic && cell == 'X'
+                ? crossMark
+                : _oreByName(cell);
+            if (ore == null || !puzzle.accepts(r, c, ore)) return null;
             row.add(ore);
-            if(ore!=crossMark) placedCount++;
+            if (ore != crossMark) placedCount++;
           } else {
             return null;
           }

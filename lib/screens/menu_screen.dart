@@ -42,15 +42,27 @@ class MenuScreen extends StatelessWidget {
   final bool canContinueNano, canContinueHex;
   final void Function(bool hex, bool hard)? onDifficultyChanged;
 
-  Future<void> _choose(BuildContext context, {required bool hex, bool classic = false}) async {
+  Future<void> _choose(
+    BuildContext context, {
+    required bool hex,
+    bool classic = false,
+  }) async {
     GameFeedback.button(context);
     final result = await Navigator.of(context).push<({bool fresh, bool hard})>(
       MaterialPageRoute<({bool fresh, bool hard})>(
         builder: (_) => _ModeSelectScreen(
           hex: hex,
           classic: classic,
-          initialHard: classic ? classicHard : hex ? hexHard : nanogramHard,
-          canContinue: classic ? canContinueClassic : hex ? canContinueHex : canContinueNano,
+          initialHard: classic
+              ? classicHard
+              : hex
+              ? hexHard
+              : nanogramHard,
+          canContinue: classic
+              ? canContinueClassic
+              : hex
+              ? canContinueHex
+              : canContinueNano,
         ),
       ),
     );
@@ -160,7 +172,8 @@ class MenuScreen extends StatelessWidget {
                             icon: Icons.play_arrow_rounded,
                             highlighted: true,
                             neonColor: cyan,
-                            onTap: () => _choose(context, hex: false, classic: true),
+                            onTap: () =>
+                                _choose(context, hex: false, classic: true),
                           ),
                           const SizedBox(height: 10),
                           NeonMenuButton(
@@ -274,7 +287,11 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.hex ? 'Hekzagram 3D' : widget.classic ? 'Nanogram 3D' : 'Dihegram 3D';
+    final name = widget.hex
+        ? 'Hekzagram 3D'
+        : widget.classic
+        ? 'Nanogram 3D'
+        : 'Dihegram 3D';
     return Scaffold(
       backgroundColor: const Color(0xFF020C14),
       appBar: AppBar(
@@ -320,11 +337,34 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                         100.0,
                         170.0,
                       ),
-                      child: widget.classic ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Icon(Icons.grid_on_rounded, color:_cyan, size:36),
-      const SizedBox(height:6),
-      Flexible(child:Center(child:Text(context.tr('Sayılar aynı renkteki ardışık blokları gösterir. Aynı renkli gruplar arasında boşluk bırak. Farklı renkler bitişebilir. X boş hücreyi işaretler.', 'Numbers count consecutive blocks of one color. Leave a gap between groups of the same color. Different colors can touch. X marks an empty cell.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white, fontSize:13))))
-    ]) : GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
+                      child: widget.classic
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.grid_on_rounded,
+                                  color: _cyan,
+                                  size: 36,
+                                ),
+                                const SizedBox(height: 6),
+                                Flexible(
+                                  child: Center(
+                                    child: Text(
+                                      context.tr(
+                                        'Sayılar aynı renkteki ardışık blokları gösterir. Aynı renkli gruplar arasında boşluk bırak. Farklı renkler bitişebilir. X boş hücreyi işaretler.',
+                                        'Numbers count consecutive blocks of one color. Leave a gap between groups of the same color. Different colors can touch. X marks an empty cell.',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
                     ),
                     const SizedBox(height: 16),
                     Container(

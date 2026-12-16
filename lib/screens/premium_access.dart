@@ -186,10 +186,13 @@ class _BenefitsCard extends StatelessWidget {
         const SizedBox(height: 10),
         _BenefitRow(
           icon: Icons.view_in_ar,
-          title:'Dihegram 3D',
-          text:context.tr('2–11. aşamalarda 30 ek yapı.', '30 extra builds across stages 2–11.'),
+          title: 'Dihegram 3D',
+          text: context.tr(
+            '2–11. aşamalarda 30 ek yapı.',
+            '30 extra builds across stages 2–11.',
+          ),
         ),
-        const SizedBox(height:10),
+        const SizedBox(height: 10),
         _BenefitRow(
           icon: Icons.hexagon_outlined,
           title: 'Hekzagram 3D',

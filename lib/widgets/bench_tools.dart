@@ -137,9 +137,8 @@ class _BenchToolsDialog extends StatelessWidget {
                     ),
                     value: GameSettingsScope.of(context).autoRotatePreview,
                     onChanged: (enabled) {
-                      GameSettingsScope.controllerOf(
-                        context,
-                      ).setAutoRotatePreview(enabled);
+                      GameSettingsScope.controllerOf(context)
+                          .setAutoRotatePreview(enabled);
                     },
                   ),
                 ],

@@ -311,10 +311,15 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
 
   Future<void> _confirmAndReset(
     BuildContext context, {
-    required bool hex, bool classic = false,
+    required bool hex,
+    bool classic = false,
   }) async {
     GameFeedback.button(context);
-    final gameName = hex ? 'Hekzagram 3D' : classic ? 'Nanogram 3D' : 'Dihegram 3D';
+    final gameName = hex
+        ? 'Hekzagram 3D'
+        : classic
+        ? 'Nanogram 3D'
+        : 'Dihegram 3D';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -410,12 +415,16 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
                     icon: Icons.delete_outline_rounded,
                     highlighted: true,
                     neonColor: accent,
-                    onTap: () => _confirmAndReset(context, hex: false,classic:true),
+                    onTap: () =>
+                        _confirmAndReset(context, hex: false, classic: true),
                   ),
                   const SizedBox(height: 16),
                   NeonMenuButton(
                     key: const ValueKey('reset_nano'),
-                    label:context.tr('Dihegram 3D verilerini temizle','Clear Dihegram 3D data'),
+                    label: context.tr(
+                      'Dihegram 3D verilerini temizle',
+                      'Clear Dihegram 3D data',
+                    ),
                     icon: Icons.delete_outline_rounded,
                     highlighted: true,
                     neonColor: accent,

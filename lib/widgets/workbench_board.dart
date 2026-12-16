@@ -197,7 +197,9 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                     child: StageSelector(
                       stage: widget.puzzle.stage,
                       level: widget.puzzle.level,
-                      title: widget.classic ? '${widget.puzzle.size} × ${widget.puzzle.size}' : widget.puzzle.title,
+                      title: widget.classic
+                          ? '${widget.puzzle.size} × ${widget.puzzle.size}'
+                          : widget.puzzle.title,
                       previous: hasPrev
                           ? () => widget.onSelectPuzzle(currentIndex - 1)
                           : null,
@@ -232,9 +234,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         return Glb3DViewer(
                           key: ValueKey(assetPath),
                           assetPath: assetPath,
-                          autoRotate: GameSettingsScope.of(
-                            context,
-                          ).autoRotatePreview,
+                          autoRotate: GameSettingsScope.of(context)
+                              .autoRotatePreview,
                           frontPreview: true,
                           initialZoom: Glb3DViewer.maxZoom,
                         );
@@ -254,8 +255,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
               ),
             ),
             const SizedBox(height: 6),
-            if(widget.classic)
-              _ClueTray(bench:widget)
+            if (widget.classic)
+              _ClueTray(bench: widget)
             else if (widget.puzzle.stage < 4)
               SizedBox(
                 height: 92,
@@ -328,26 +329,69 @@ class _ClueTray extends StatelessWidget {
   final ElectronicsWorkbench bench;
   @override
   Widget build(BuildContext context) {
-    final tools=[...nanogramOres.where(bench.remainingCounts.containsKey),crossMark];
-    final columns=tools.length>6?(tools.length+1)~/2:tools.length;
-    return Column(mainAxisSize:MainAxisSize.min,children:[
-      for(int start=0;start<tools.length;start+=columns)
-        SizedBox(height:tools.length>6?74:92,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          for(final ore in tools.skip(start).take(columns))
-            Flexible(child:Container(constraints:const BoxConstraints(maxWidth:100),padding:const EdgeInsets.all(3),child:MoldedOreTray(
-              trayKey:ValueKey(ore==crossMark?'ore_tray_x':'ore_tray_${ore.name}'),
-              puzzleId:bench.puzzle.id,ore:ore,
-              label:ore==crossMark?context.tr('X · Boş','X · Empty'):context.localized(ore.shortLabel),
-              count:bench.remainingCounts[ore]??0,
-              selected:bench.selectedOre==ore,
-              icon:ore==crossMark?const Stack(fit:StackFit.expand,alignment:Alignment.center,children:[
-                TrophyOreIcon(ore:crossMark),
-                Center(child:Icon(Icons.close_rounded,color:Color(0xff071424),size:26,shadows:[Shadow(color:Colors.white,blurRadius:4)]))
-              ]):null,
-              onTap:()=>bench.onSelectOre(ore),
-            )))
-        ])),
-    ]);
+    final tools = [
+      ...nanogramOres.where(bench.remainingCounts.containsKey),
+      crossMark,
+    ];
+    final columns = tools.length > 6 ? (tools.length + 1) ~/ 2 : tools.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int start = 0; start < tools.length; start += columns)
+          SizedBox(
+            height: tools.length > 6 ? 74 : 92,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final ore in tools.skip(start).take(columns))
+                  Flexible(
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 100),
+                      padding: const EdgeInsets.all(3),
+                      child: MoldedOreTray(
+                        trayKey: ValueKey(
+                          ore == crossMark
+                              ? 'ore_tray_x'
+                              : 'ore_tray_${ore.name}',
+                        ),
+                        puzzleId: bench.puzzle.id,
+                        ore: ore,
+                        label: ore == crossMark
+                            ? context.tr('X · Boş', 'X · Empty')
+                            : context.localized(ore.shortLabel),
+                        count: bench.remainingCounts[ore] ?? 0,
+                        selected: bench.selectedOre == ore,
+                        icon: ore == crossMark
+                            ? const Stack(
+                                fit: StackFit.expand,
+                                alignment: Alignment.center,
+                                children: [
+                                  TrophyOreIcon(ore: crossMark),
+                                  Center(
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      color: Color(0xff071424),
+                                      size: 26,
+                                      shadows: [
+                                        Shadow(
+                                          color: Colors.white,
+                                          blurRadius: 4,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : null,
+                        onTap: () => bench.onSelectOre(ore),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 

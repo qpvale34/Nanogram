@@ -7,7 +7,7 @@ class GameDataReset {
   static final changes = ValueNotifier<int>(0);
 
   static bool lastClassic = false;
-  static Future<void> clear({required bool hex,bool classic=false}) async {
+  static Future<void> clear({required bool hex, bool classic = false}) async {
     if (hex) await FreeStore.flushAll();
     final prefs = await SharedPreferences.getInstance();
     final exact = hex
@@ -37,7 +37,11 @@ class GameDataReset {
           ];
     final keys = prefs
         .getKeys()
-        .where((key) => classic ? key.startsWith('classic_') : exact.contains(key) || prefixes.any(key.startsWith))
+        .where(
+          (key) => classic
+              ? key.startsWith('classic_')
+              : exact.contains(key) || prefixes.any(key.startsWith),
+        )
         .toList();
     for (final key in keys) {
       if (!await prefs.remove(key)) throw StateError('Reset failed');

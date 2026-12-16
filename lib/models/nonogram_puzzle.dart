@@ -359,16 +359,19 @@ class NonogramPuzzle {
 
   // Only these two pictures need starting marks for line-by-line deduction.
   // Coordinates use the same bottom-up indexing as the 3D grid.
-  List<(int,int)> get initialCrosses => !classic ? const [] : switch(id) {
-    'butterfly' => const [(0,0),(0,8)],
-    'phoenix' => const [(6,3)],
-    _ => const [],
-  };
+  List<(int, int)> get initialCrosses => !classic
+      ? const []
+      : switch (id) {
+          'butterfly' => const [(0, 0), (0, 8)],
+          'phoenix' => const [(6, 3)],
+          _ => const [],
+        };
 
-  bool accepts(int row,int col,OreType? ore) {
-    final target=layers[row].single[col];
+  bool accepts(int row, int col, OreType? ore) {
+    final target = layers[row].single[col];
     return classic && ore == crossMark ? target == null : target == ore;
   }
+
   final int stage;
   final int level;
   final MaterialStyle materialStyle;
@@ -552,13 +555,28 @@ const crossMark = OreType.silver;
 final List<NonogramPuzzle> classicPuzzles = List.unmodifiable([
   for (final p in kBuiltInPuzzles)
     NonogramPuzzle(
-      classic:true,id:p.id,title:p.title,subtitle:p.subtitle,gemLabel:p.gemLabel,
-      accentColor:p.accentColor,glbAssetPath:p.glbAssetPath,pngAssetPath:p.pngAssetPath,
-      stage:p.stage,level:p.level,materialStyle:p.materialStyle,
-      layers: p.stage == 1 ? [
-        for(final slice in p.layers)
-          [[for(final ore in slice.single) if(ore==null) null else OreType.obsidian]]
-      ] : p.layers,
+      classic: true,
+      id: p.id,
+      title: p.title,
+      subtitle: p.subtitle,
+      gemLabel: p.gemLabel,
+      accentColor: p.accentColor,
+      glbAssetPath: p.glbAssetPath,
+      pngAssetPath: p.pngAssetPath,
+      stage: p.stage,
+      level: p.level,
+      materialStyle: p.materialStyle,
+      layers: p.stage == 1
+          ? [
+              for (final slice in p.layers)
+                [
+                  [
+                    for (final ore in slice.single)
+                      if (ore == null) null else OreType.obsidian,
+                  ],
+                ],
+            ]
+          : p.layers,
     ),
 ]);
 

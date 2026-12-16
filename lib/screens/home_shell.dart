@@ -38,7 +38,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _hasClassic = false, _hasDihe = false;
   String get _prefix => _classic ? 'classic_' : '';
   String get _game => _classic ? 'Nanogram 3D' : 'Dihegram 3D';
-  List<NonogramPuzzle> get _models => _classic ? classicPuzzles : kBuiltInPuzzles;
+  List<NonogramPuzzle> get _models =>
+      _classic ? classicPuzzles : kBuiltInPuzzles;
   bool _fresh = false;
   String get _collectionKey => '${_prefix}completed_trophies:$_name';
   final Set<String> _solvedIds = {};
@@ -283,8 +284,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  String _playerIndex(bool hex, bool classic) =>
-      hex ? 'saved_players:hex' : classic ? 'classic_saved_players:nano' : 'saved_players:nano';
+  String _playerIndex(bool hex, bool classic) => hex
+      ? 'saved_players:hex'
+      : classic
+      ? 'classic_saved_players:nano'
+      : 'saved_players:nano';
 
   Future<void> _remember(
     SharedPreferences prefs,
@@ -292,15 +296,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     String player,
   ) async {
     // Older installations sometimes only stored a last-player pointer.
-    final players = {player, ..._players(prefs, hex, classic: !hex && _classic)};
-    await prefs.setStringList(_playerIndex(hex, !hex && _classic), players.toList());
+    final players = {
+      player,
+      ..._players(prefs, hex, classic: !hex && _classic),
+    };
+    await prefs.setStringList(
+      _playerIndex(hex, !hex && _classic),
+      players.toList(),
+    );
   }
 
-  List<String> _players(SharedPreferences prefs, bool hex, {bool classic=false}) {
+  List<String> _players(
+    SharedPreferences prefs,
+    bool hex, {
+    bool classic = false,
+  }) {
     final names = <String>{};
-    final last = prefs.getString(hex ? 'free_player' : classic ? 'classic_last_player' : 'last_player');
+    final last = prefs.getString(
+      hex
+          ? 'free_player'
+          : classic
+          ? 'classic_last_player'
+          : 'last_player',
+    );
     if (last != null && last.isNotEmpty) names.add(last);
-    names.addAll(prefs.getStringList(_playerIndex(hex,classic)) ?? const []);
+    names.addAll(prefs.getStringList(_playerIndex(hex, classic)) ?? const []);
     final pattern = hex
         ? RegExp(r'^free_v1_([^_]+)_(?:last_model|bp_|cup|won_)')
         : RegExp(
@@ -308,7 +328,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           );
     for (final key in prefs.getKeys()) {
       if (classic && !key.startsWith('classic_')) continue;
-      final name = pattern.firstMatch(classic ? key.substring(8) : key)?.group(1);
+      final name = pattern
+          .firstMatch(classic ? key.substring(8) : key)
+          ?.group(1);
       if (name == null) continue;
       try {
         names.add(hex ? Uri.decodeComponent(name) : name);
@@ -326,8 +348,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            SavedPlayersScreen(players: _players(prefs, hex, classic: !hex && _classic), hex: hex, classic: !hex && _classic),
+        builder: (_) => SavedPlayersScreen(
+          players: _players(prefs, hex, classic: !hex && _classic),
+          hex: hex,
+          classic: !hex && _classic,
+        ),
       ),
     );
   }
@@ -425,7 +450,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _syncAudio();
   }
 
-  Future<void> _enter(bool fresh, {bool classic = false, bool hard = false}) async {
+  Future<void> _enter(
+    bool fresh, {
+    bool classic = false,
+    bool hard = false,
+  }) async {
     if (classic) {
       _classicHard = hard;
       final prefs = await SharedPreferences.getInstance();
@@ -434,7 +463,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     final previous = _classic;
     _classic = classic;
-    try { await _openCampaign(fresh); } finally {
+    try {
+      await _openCampaign(fresh);
+    } finally {
       if (!_inPlay) _classic = previous;
     }
   }
@@ -491,7 +522,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await prefs.setString('${_prefix}last_player', name);
       if (fresh) {
         await prefs.remove('${_prefix}nanogram_run:$name');
-        await prefs.remove('${_prefix}nanogram_slot:$name:${kBuiltInPuzzles.first.id}');
+        await prefs.remove(
+          '${_prefix}nanogram_slot:$name:${kBuiltInPuzzles.first.id}',
+        );
       }
       for (final p in _models) {
         final data = prefs.getString('${_prefix}nanogram_slot:$name:${p.id}');
@@ -504,7 +537,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     setState(() {
-      if (_classic) { _hasClassic = true; } else { _hasDihe = true; }
+      if (_classic) {
+        _hasClassic = true;
+      } else {
+        _hasDihe = true;
+      }
       _name = name;
       _fresh = fresh;
       _slots = slots;
@@ -567,7 +604,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               canContinueNano: _hasDihe,
               classicHard: _classicHard,
               canContinueClassic: _hasClassic,
-              onClassic: (fresh, hard) => _enter(fresh, classic: true, hard: hard),
+              onClassic: (fresh, hard) =>
+                  _enter(fresh, classic: true, hard: hard),
               canContinueHex: _freeName?.isNotEmpty ?? false,
               nanogramHard: _nanogramHard,
               hexHard: _hexHard,
