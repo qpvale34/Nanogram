@@ -14,7 +14,6 @@ class BenchTools extends StatelessWidget {
     required this.onQuickSolve,
     this.onOpened,
     this.onCanceled,
-    this.classic = false,
   });
 
   final VoidCallback onLibrary;
@@ -22,14 +21,13 @@ class BenchTools extends StatelessWidget {
   final VoidCallback onQuickSolve;
   final VoidCallback? onOpened;
   final VoidCallback? onCanceled;
-  final bool classic;
 
   Future<void> _openDialog(BuildContext context) async {
     onOpened?.call();
     final action = await showDialog<_BenchAction>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogContext) => _BenchToolsDialog(classic: classic),
+      builder: (dialogContext) => const _BenchToolsDialog(),
     );
     if (!context.mounted) return;
     if (action == null) {
@@ -60,9 +58,8 @@ class BenchTools extends StatelessWidget {
 }
 
 class _BenchToolsDialog extends StatelessWidget {
-  const _BenchToolsDialog({this.classic = false});
+  const _BenchToolsDialog();
 
-  final bool classic;
 
   static const Color _navySurface = Color(0xFF0A142D);
   static const Color _cyanAccent = Color(0xFF22D3EE);
@@ -121,7 +118,6 @@ class _BenchToolsDialog extends StatelessWidget {
                   onTap: () =>
                       Navigator.of(context).pop(_BenchAction.quickSolve),
                 ),
-                if (!classic) ...[
                   const SizedBox(height: 10),
                   Material(
                     type: MaterialType.transparency,
@@ -147,7 +143,6 @@ class _BenchToolsDialog extends StatelessWidget {
                       },
                     ),
                   ),
-                ],
               ],
             ),
           ),

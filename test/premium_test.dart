@@ -45,6 +45,8 @@ void main() {
       await tester.pumpWidget(Nanogram3DApp(watchAd: () async => result));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pumpAndSettle();
 
@@ -92,6 +94,8 @@ void main() {
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
 

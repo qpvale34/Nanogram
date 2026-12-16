@@ -174,18 +174,13 @@ class StageResult extends StatelessWidget {
     BuildContext context, {
     required CupScore result,
     required bool hex,
-    bool classic = false,
     required int best,
     required VoidCallback onReplay,
     required VoidCallback onStages,
   }) => StageResult(
     cup: true,
     title:
-        "${hex
-            ? 'Hekzagram'
-            : classic
-            ? 'Nanogram'
-            : 'Dihegram'} 3D · ${context.tr('Altın Kupa', 'Gold Cup')}",
+        "${hex ? 'Hekzagram' : 'Nanogram'} 3D · ${context.tr('Altın Kupa', 'Gold Cup')}",
     score: result.score,
     best: best,
     seconds: result.seconds,

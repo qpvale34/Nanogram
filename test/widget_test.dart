@@ -106,7 +106,7 @@ void main() {
     'Long press previews the selected trophy and preserves progress',
     (tester) async {
       await start(tester, replay: true);
-      expect(find.text('Dihegram 3D · ADA'), findsOneWidget);
+      expect(find.text('Nanogram 3D · ADA'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Onayla'), findsNothing);
       expect(find.byKey(const ValueKey('wb_slot_0')), findsNothing);
@@ -278,13 +278,13 @@ void main() {
       }
     }
     expect(find.byType(GoldCup), findsNothing);
-    expect(find.text('Dihegram 3D · Altın Kupa'), findsNothing);
+    expect(find.text('Nanogram 3D · Altın Kupa'), findsNothing);
     expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
     expect(find.text('Kupayı Kaldır'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lift_cup')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Dihegram 3D · Altın Kupa'), findsOneWidget);
+    expect(find.text('Nanogram 3D · Altın Kupa'), findsOneWidget);
     expect(find.byType(GoldCup), findsOneWidget);
     expect(find.textContaining('Aşamalar yeniden kilitlendi'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();

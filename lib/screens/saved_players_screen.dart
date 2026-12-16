@@ -9,11 +9,10 @@ class SavedPlayersScreen extends StatelessWidget {
     super.key,
     required this.players,
     required this.hex,
-    this.classic = false,
   });
 
   final List<String> players;
-  final bool hex, classic;
+  final bool hex;
 
   @override
   Widget build(BuildContext context) {
@@ -62,11 +61,7 @@ class SavedPlayersScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                hex
-                                    ? 'Hekzagram 3D'
-                                    : classic
-                                    ? 'Nanogram 3D'
-                                    : 'Dihegram 3D',
+                                hex ? 'Hekzagram 3D' : 'Nanogram 3D',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

@@ -418,11 +418,7 @@ class LeaderboardScreen extends StatefulWidget {
 
 class _LeaderboardScreenState extends State<LeaderboardScreen> {
   late final Future<
-    ({
-      List<_LeaderboardEntry> classic,
-      List<_LeaderboardEntry> nanogram,
-      List<_LeaderboardEntry> hekzagram,
-    })
+    ({List<_LeaderboardEntry> nanogram, List<_LeaderboardEntry> hekzagram})
   >
   _entriesFuture = _loadEntries();
 
@@ -458,11 +454,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   }
 
   Future<
-    ({
-      List<_LeaderboardEntry> classic,
-      List<_LeaderboardEntry> nanogram,
-      List<_LeaderboardEntry> hekzagram,
-    })
+    ({List<_LeaderboardEntry> nanogram, List<_LeaderboardEntry> hekzagram})
   >
   _loadEntries() async {
     final prefs = await SharedPreferences.getInstance();
@@ -474,11 +466,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     };
 
     return (
-      classic: _parseEntries(
-        prefs,
-        prefix: 'classic_record:',
-        titlesById: nanogramTitles,
-      ),
       nanogram: _parseEntries(
         prefs,
         prefix: 'record:',
@@ -631,7 +618,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   Widget build(BuildContext context) {
     const cyan = Color(0xFF53DFF6);
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         backgroundColor: const Color(0xFF020C14),
         body: DecoratedBox(
@@ -679,7 +666,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: TabBar(
-                    labelPadding: EdgeInsets.zero,
                     indicatorColor: cyan,
                     labelColor: Color(0xFFE4FCFF),
                     unselectedLabelColor: Color(0xFF7CA7B3),
@@ -689,7 +675,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     ),
                     tabs: [
                       Tab(text: 'Nanogram 3D'),
-                      Tab(text: 'Dihegram 3D'),
                       Tab(text: 'Hekzagram 3D'),
                     ],
                   ),
@@ -698,7 +683,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   child:
                       FutureBuilder<
                         ({
-                          List<_LeaderboardEntry> classic,
                           List<_LeaderboardEntry> nanogram,
                           List<_LeaderboardEntry> hekzagram,
                         })
@@ -714,13 +698,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           final data =
                               snapshot.data ??
                               (
-                                classic: const <_LeaderboardEntry>[],
                                 nanogram: const <_LeaderboardEntry>[],
                                 hekzagram: const <_LeaderboardEntry>[],
                               );
                           return TabBarView(
                             children: [
-                              _buildBoardList(context, data.classic, cyan),
                               _buildBoardList(context, data.nanogram, cyan),
                               _buildBoardList(context, data.hekzagram, cyan),
                             ],

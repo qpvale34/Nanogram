@@ -170,8 +170,8 @@ class _BenefitsCard extends StatelessWidget {
           icon: Icons.block_rounded,
           title: context.tr('Reklamsız oyun', 'Ad-free gameplay'),
           text: context.tr(
-            'Üç oyunda da reklam gösterilmez.',
-            'No ads are shown in any mode.',
+            'Her iki oyunda da reklam gösterilmez.',
+            'No ads are shown in either game.',
           ),
         ),
         const SizedBox(height: 10),
@@ -181,15 +181,6 @@ class _BenefitsCard extends StatelessWidget {
           text: context.tr(
             '2–11. aşamalarda 30 ek model.',
             '30 extra models across stages 2–11.',
-          ),
-        ),
-        const SizedBox(height: 10),
-        _BenefitRow(
-          icon: Icons.view_in_ar,
-          title: 'Dihegram 3D',
-          text: context.tr(
-            '2–11. aşamalarda 30 ek yapı.',
-            '30 extra builds across stages 2–11.',
           ),
         ),
         const SizedBox(height: 10),

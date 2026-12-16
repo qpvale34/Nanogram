@@ -1,5 +1,7 @@
 import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:flutter/material.dart';
+import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
+import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +12,12 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
+  PremiumPass makePass() {
+    final pass = PremiumPass();
+    addTearDown(pass.dispose);
+    return pass;
+  }
+
   testWidgets(
     'Language applies immediately, survives restart and switches back',
     (tester) async {
@@ -197,7 +205,7 @@ void main() {
           onFreeMode: () {},
           onFreeContinue: () {},
           onPremium: () {},
-          premium: false,
+          pass: makePass(),
         ),
       ),
     );
@@ -206,7 +214,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('menu_new_game_button')),
-        matching: find.text('Dihegram 3D'),
+        matching: find.text('Nanogram 3D'),
       ),
       findsOneWidget,
     );
@@ -223,7 +231,6 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'classic_record:EGE:heart': 730,
       'record:ALI:p1': 950,
       'hex_record:VELI:house': 820,
     });
@@ -231,10 +238,6 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('EGE'), findsOneWidget);
-    expect(find.text('ALI'), findsNothing);
-    await tester.tap(find.text('Dihegram 3D'));
-    await tester.pumpAndSettle();
     expect(find.text('ALI'), findsOneWidget);
     expect(find.text('950'), findsOneWidget);
     expect(find.text('VELI'), findsNothing);
@@ -249,7 +252,7 @@ void main() {
   });
 
   testWidgets(
-    'Home has no OYUNA DEVAM ET and all three mode buttons open full-screen mode route',
+    'Home has no OYUNA DEVAM ET and both mode buttons open full-screen mode route',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(const Nanogram3DApp());
@@ -257,11 +260,7 @@ void main() {
 
       expect(find.text('OYUNA DEVAM ET'), findsNothing);
 
-      for (final key in [
-        'classic_mode_button',
-        'menu_new_game_button',
-        'free_mode_button',
-      ]) {
+      for (final key in ['menu_new_game_button', 'free_mode_button']) {
         await tester.tap(find.byKey(ValueKey(key)));
         await tester.pumpAndSettle();
         expect(find.byType(Dialog), findsNothing);
@@ -322,7 +321,7 @@ void main() {
             onFreeMode: () => events.add('free_new'),
             onFreeContinue: () => events.add('free_continue'),
             onPremium: () {},
-            premium: false,
+            pass: makePass(),
           ),
         ),
       );
@@ -352,6 +351,50 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('mode_continue')));
       await tester.pumpAndSettle();
       expect(events, ['diff:true:false', 'free_continue']);
+    },
+  );
+
+  testWidgets(
+    'Menu has only 2 games + settings with play icons, Premium lives in Settings',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final settings = GameSettingsController();
+      addTearDown(settings.dispose);
+      final pass = makePass();
+      await pass.grantReward();
+      var premiumTaps = 0;
+      await tester.pumpWidget(
+        GameSettingsScope(
+          controller: settings,
+          child: MaterialApp(
+            home: MenuScreen(
+              solvedIds: const {},
+              pass: pass,
+              onPremium: () => premiumTaps++,
+              onContinue: () {},
+              onNewGame: () {},
+              onFreeMode: () {},
+              onFreeContinue: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('menu_new_game_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('free_mode_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('menu_settings_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('menu_premium')), findsNothing);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
+
+      await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('menu_premium')), findsOneWidget);
+      expect(find.text('PREMIUM AKTİF'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('menu_premium')));
+      await tester.pump();
+      expect(premiumTaps, 1);
     },
   );
 }

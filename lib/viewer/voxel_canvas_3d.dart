@@ -12,7 +12,6 @@ import 'package:flutter/scheduler.dart';
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import 'glb_3d_viewer.dart';
-import 'clue_board.dart';
 
 class DebrisParticle {
   const DebrisParticle({
@@ -345,22 +344,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     return p?.offset;
   }
 
-  bool get _guided => widget.puzzle.classic && !widget.completed;
-  ClueLayout _layout(Size size) =>
-      ClueLayout(size, widget.puzzle, _zoom / _heroZoom, _pan);
   _CameraBasis _buildCameraBasis(Size size) {
-    if (_guided) {
-      final board = _layout(size);
-      return _CameraBasis(
-        camPos: _Vec3(0, _pedestalTop + widget.puzzle.height / 2, 40),
-        forward: const _Vec3(0, 0, -1),
-        right: const _Vec3(1, 0, 0),
-        up: const _Vec3(0, 1, 0),
-        focal: board.tile,
-        center: board.center,
-        orthographic: true,
-      );
-    }
     // Even the nearest platform corner must stay in front of the camera
     // when a wide board rotates through a diagonal view.
     final r = math.max(19.0, widget.puzzle.size * 2.1);
@@ -429,19 +413,6 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   (int, int)? _pick(_CameraBasis cam, Offset point) {
-    if (_guided) {
-      final board = _layout(_viewportSize);
-      if (!board.window.contains(point)) return null;
-      final pos = (point - board.origin) / board.tile;
-      final row = widget.puzzle.height - 1 - pos.dy.floor(),
-          col = pos.dx.floor();
-      return row < 0 ||
-              row >= widget.puzzle.height ||
-              col < 0 ||
-              col >= widget.puzzle.size
-          ? null
-          : (row, col);
-    }
     final offset = point - cam.center;
     final ray =
         cam.forward +
@@ -508,8 +479,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       builder: (BuildContext context, BoxConstraints constraints) {
         _viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
         final _CameraBasis cam = _buildCameraBasis(_viewportSize);
-        final board = _guided ? _layout(_viewportSize) : null;
-        final zoomOrigin = board?.window.center ?? cam.center - _pan;
+        final zoomOrigin = cam.center - _pan;
 
         Offset shake = Offset.zero;
         if (widget.explosion != null &&
@@ -527,15 +497,6 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 painter: _VoxelBackdropPainter(camera: cam),
               ),
             ),
-            if (board != null)
-              Positioned.fromRect(
-                rect: board.window,
-                child: ColoredBox(
-                  color: widget.puzzle.stage == 1
-                      ? const Color(0xffedf4f7)
-                      : const Color(0xff0b2439),
-                ),
-              ),
             BoardGesture<(int, int)>(
               key: ValueKey(widget.puzzle.id),
               pick: (point) => _pick(cam, point),
@@ -549,7 +510,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 setState(() {
                   if (details.pointerCount >= 2) {
                     final zoom = (_baseZoom * details.scale).clamp(
-                      _guided ? _heroZoom : _minZoom,
+                      _minZoom,
                       _maxZoom,
                     );
                     final focus = details.localFocalPoint - zoomOrigin;
@@ -559,30 +520,11 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                         (focus - details.focalPointDelta - _pan) *
                             (zoom / _zoom);
                     _zoom = zoom;
-                    if (board != null) {
-                      final next = _layout(_viewportSize);
-                      _pan = ClueLayout(
-                        _viewportSize,
-                        widget.puzzle,
-                        zoom / _heroZoom,
-                        pan + zoomOrigin - next.window.center,
-                      ).pan;
-                      return;
-                    }
                     final limit = math.max(.45, (_zoom - 1) * .5 + .15);
                     final x = _viewportSize.width * limit;
                     final y = _viewportSize.height * limit;
                     _pan = Offset(pan.dx.clamp(-x, x), pan.dy.clamp(-y, y));
                   } else {
-                    if (board != null) {
-                      _pan = ClueLayout(
-                        _viewportSize,
-                        widget.puzzle,
-                        _zoom / _heroZoom,
-                        _pan + details.focalPointDelta,
-                      ).pan;
-                      return;
-                    }
                     _yaw += details.focalPointDelta.dx * 0.01;
                     _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
                         .clamp(0.12, 1.18);
@@ -612,9 +554,6 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                     explosion: widget.explosion,
                     pendingBlock: _blocks[widget.pendingOre],
                     camera: cam,
-                    boardClip: board == null || _zoom == _heroZoom
-                        ? null
-                        : board.window,
                     glbMesh: _glbMesh,
                     glbTriCells: _glbTriCells,
                     glbWorldVerts: _glbWorldVerts,
@@ -622,17 +561,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 ),
               ),
             ),
-            if (board != null)
-              IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    key: const ValueKey('number_guides'),
-                    painter: CluePainter(board, widget.placed),
-                  ),
-                ),
-              )
-            else
-              RotationButton(rotating: _rotating, onTap: _toggleRotation),
+            RotationButton(rotating: _rotating, onTap: _toggleRotation),
           ],
         );
       },
@@ -736,9 +665,7 @@ class _VoxelWorldPainter extends CustomPainter {
     camera.focal,
   );
   Record get _viewKey => (_projectionKey, placed, pendingCell);
-  final Rect? boardClip;
   _VoxelWorldPainter({
-    required this.boardClip,
     required this.cache,
     required this.puzzle,
     required this.placed,
@@ -775,8 +702,7 @@ class _VoxelWorldPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect fullRect = Offset.zero & size;
-    if (boardClip != null) canvas.clipRect(boardClip!);
-    final visible = (boardClip ?? fullRect).inflate(18);
+    final visible = fullRect.inflate(18);
 
     final renderer = _VoxelRenderer(camera);
     final int n = puzzle.size;
@@ -897,13 +823,6 @@ class _VoxelWorldPainter extends CustomPainter {
         );
       }
 
-      final mono = puzzle.classic && puzzle.stage == 1
-          ? GlbMaterial(
-              baseColor: OreType.obsidian.baseColor,
-              metallic: .92,
-              roughness: .22,
-            )
-          : null;
       if (rebuild) {
         for (int i = 0; i < cells.length; i++) {
           final cell = cells[i];
@@ -915,17 +834,7 @@ class _VoxelWorldPainter extends CustomPainter {
           }
           final before = ops.length;
           final face = mesh.triangles[i];
-          drawFace(
-            face,
-            cell >= 0 && mono != null
-                ? mono
-                : mesh.materials[face.materialIndex],
-            wv,
-            0,
-            0,
-            1,
-            1,
-          );
+          drawFace(face, mesh.materials[face.materialIndex], wv, 0, 0, 1, 1);
           cache.faces[i] = ops.length == before ? _BoardCache.hidden : ops.last;
         }
       }
@@ -948,7 +857,6 @@ class _VoxelWorldPainter extends CustomPainter {
     }
 
     final guideFirstBlock =
-        !puzzle.classic &&
         puzzle.id == 'heart' &&
         placed.every((row) => row.every((ore) => ore == null));
     for (int y = 0; y < puzzle.height; y++) {
@@ -957,7 +865,6 @@ class _VoxelWorldPainter extends CustomPainter {
         final pending = pendingCell == (y, c);
         if (!rebuild && !pending) continue;
         final ore = pending ? pendingOre : placed[y][c];
-        if (ore == crossMark && !pending) continue;
         if (ore != null) {
           if (!hasGlb || (pending && pendingBlock == null)) {
             if (pending && scaleFactor <= 0) continue;

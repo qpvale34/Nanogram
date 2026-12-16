@@ -122,8 +122,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   Future<void> _record(String id, int score) async {
-    final key =
-        '${_activePuzzle.classic ? 'classic_' : ''}record:${widget.playerName}:$id';
+    final key = 'record:${widget.playerName}:$id';
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -305,16 +304,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     _runClock();
   }
 
-  List<List<OreType?>> _emptyBoard() {
-    final board = List.generate(
-      _activePuzzle.height,
-      (_) => List<OreType?>.filled(_activePuzzle.size, null),
-    );
-    for (final (y, x) in _activePuzzle.initialCrosses) {
-      board[y][x] = crossMark;
-    }
-    return board;
-  }
+  List<List<OreType?>> _emptyBoard() => List.generate(
+    _activePuzzle.height,
+    (_) => List<OreType?>.filled(_activePuzzle.size, null),
+  );
 
   void _writeCheckpoint(String? data) {
     final id = _activePuzzle.id;
@@ -334,7 +327,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     // A paused ticker may not finish the placement before the app is closed.
     final cell = _pendingCell;
     final miss =
-        cell != null && !_activePuzzle.accepts(cell.$1, cell.$2, _pendingOre);
+        cell != null &&
+        _activePuzzle.layers[cell.$1].single[cell.$2] != _pendingOre;
     final reset = (miss || _exploded) && _resetOnMiss;
     _writeCheckpoint(
       PuzzleCheckpoint(
@@ -363,7 +357,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     final counts = _activePuzzle.requiredOreCounts;
     for (final row in _placed) {
       for (final ore in row.whereType<OreType>()) {
-        if (ore != crossMark) counts[ore] = counts[ore]! - 1;
+        counts[ore] = counts[ore]! - 1;
       }
     }
     return counts;
@@ -371,12 +365,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _notifyNewBlocks() {
     final puzzle = _activePuzzle;
-    if (puzzle.classic ||
-        widget.puzzle != null ||
-        puzzle.stage < 4 ||
-        _isLocked(puzzle)) {
-      return;
-    }
+    if (widget.puzzle != null || puzzle.stage < 4 || _isLocked(puzzle)) return;
     announceBlocks(
       context,
       player: widget.playerName,
@@ -423,12 +412,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     (int, int)? miss;
     for (final (row, col) in cells) {
       if (_placed[row][col] != null) continue;
-      if (!_activePuzzle.accepts(row, col, ore)) {
+      if (_activePuzzle.layers[row].single[col] != ore) {
         miss = (row, col);
         break;
       }
       edits.putIfAbsent(row, () => List.of(_placed[row]))[col] = ore;
-      if (ore != crossMark) _correct++;
+      _correct++;
       if (_correct == total) break;
     }
     if (edits.isNotEmpty) {
@@ -454,11 +443,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _placed[row][col] != null) {
       return;
     }
-    if (_selectedOre == crossMark &&
-        _activePuzzle.accepts(row, col, crossMark)) {
-      _paintCells([(row, col)]);
-      return;
-    }
     setState(() {
       _pendingCell = (row, col);
       _resetOnMiss = widget.hard;
@@ -476,7 +460,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     final target = _activePuzzle.layers[row].single[col];
     _pendingCell = null;
     _pendingOre = null;
-    if (!_activePuzzle.accepts(row, col, ore)) {
+    if (target != ore) {
       _clock?.cancel();
       _errors++;
       _explode(row, col, ore, target);
@@ -484,7 +468,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       return;
     }
     setState(() {
-      if (ore != crossMark) _correct++;
+      _correct++;
       // A new board identity invalidates the renderer's static geometry.
       _placed = List.of(_placed)..[row] = (List.of(_placed[row])..[col] = ore);
     });
@@ -555,15 +539,10 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       builder: (ctx) => AlertDialog(
         title: Text(label),
         content: Text(
-          puzzle.classic
-              ? context.tr(
-                  'Bulmaca ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
-                  'Delete puzzle progress? Your high scores and awards will be kept.',
-                )
-              : context.tr(
-                  '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
-                  'Delete progress for ${context.localized(puzzle.title)}? Your high scores and awards will be kept.',
-                ),
+          context.tr(
+            '${puzzle.title} ilerlemesi silinecek. Rekorlar ve ödüller korunacak.',
+            'Delete progress for ${context.localized(puzzle.title)}? Your high scores and awards will be kept.',
+          ),
         ),
         actions: [
           TextButton(
@@ -646,15 +625,9 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             dimension: 48,
                             child: locked
                                 ? const Icon(Icons.lock_outline)
-                                : p.classic
-                                ? const Icon(Icons.grid_on_rounded)
                                 : TrophyThumbnail(assetPath: p.glbAssetPath),
                           ),
-                          title: Text(
-                            p.classic && !won
-                                ? '${context.tr('Bulmaca', 'Puzzle')} ${i + 1} · ${p.size}×${p.size}'
-                                : context.localized(p.title),
-                          ),
+                          title: Text(context.localized(p.title)),
                           subtitle: Text(
                             !eligible
                                 ? context.tr(
@@ -723,9 +696,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   String _explosionDetailText() {
     final VoxelExplosionState? exp = _explosion;
     if (exp == null) return context.tr('Yanlış cevher!', 'Wrong ore!');
-    final actual = _activePuzzle.classic && exp.attemptedOre == crossMark
-        ? 'X'
-        : exp.attemptedOre == null
+    final actual = exp.attemptedOre == null
         ? context.tr('İşaret', 'Mark')
         : context.localized(exp.attemptedOre!.label);
     final expected = exp.expectedOre == null
@@ -889,7 +860,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             context,
                             result: _cupScore!,
                             hex: false,
-                            classic: _activePuzzle.classic,
                             best: _best,
                             onReplay: widget.onHideCup!,
                             onStages: () {
@@ -941,7 +911,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                 const SizedBox(height: 4),
                 if (!widget.showCup)
                   ElectronicsWorkbench(
-                    classic: _activePuzzle.classic,
                     puzzle: _activePuzzle,
                     puzzles: puzzles,
                     remainingCounts: _remainingOreCounts,

@@ -10,56 +10,6 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Nanogram guides, empty marks and manual ore placement', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final settings = GameSettingsController();
-    addTearDown(settings.dispose);
-    String? checkpoint;
-    await tester.pumpWidget(
-      GameSettingsScope(
-        controller: settings,
-        child: MaterialApp(
-          home: Scaffold(
-            body: PuzzleScreen(
-              puzzle: classicPuzzles.first,
-              onCheckpoint: (v) => checkpoint = v,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('number_guides')), findsOneWidget);
-    expect(find.byKey(const ValueKey('trophy_preview_hold')), findsNothing);
-    final board = find.byType(VoxelCanvas3D);
-    Offset point(int x) =>
-        tester.getTopLeft(board) +
-        tester
-            .state<VoxelCanvas3DState>(board)
-            .getPlatformCellScreenCenter(0, x)!;
-    VoxelCanvas3D read() => tester.widget<VoxelCanvas3D>(board);
-    await tester.tapAt(point(2));
-    await tester.pumpAndSettle();
-    expect(read().placed[0][2], isNull);
-    await tester.tap(find.byKey(const ValueKey('ore_tray_x')));
-    await tester.pump();
-    await tester.tapAt(point(0));
-    await tester.pumpAndSettle();
-    expect(read().placed[0][0], crossMark);
-    expect(checkpoint, contains('"X"'));
-    await tester.tap(find.byKey(const ValueKey('ore_tray_obsidian')));
-    await tester.pump();
-    await tester.tapAt(point(2));
-    await tester.pumpAndSettle();
-    expect(read().placed[0][2], OreType.obsidian);
-    await tester.tap(find.byKey(const ValueKey('bench_tools')));
-    await tester.pumpAndSettle();
-    expect(find.text('Örnek modeli döndür'), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('Workbench popup and swipe switch keep tap placement available', (
     tester,
   ) async {
