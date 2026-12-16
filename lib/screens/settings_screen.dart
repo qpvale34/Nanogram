@@ -311,10 +311,10 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
 
   Future<void> _confirmAndReset(
     BuildContext context, {
-    required bool hex,
+    required bool hex, bool classic = false,
   }) async {
     GameFeedback.button(context);
-    final gameName = hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    final gameName = hex ? 'Hekzagram 3D' : classic ? 'Nanogram 3D' : 'Dihegram 3D';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -354,7 +354,7 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
 
     setState(() => _clearing = true);
     try {
-      await GameDataReset.clear(hex: hex);
+      await GameDataReset.clear(hex: hex, classic: classic);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -402,11 +402,20 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: <Widget>[
                   NeonMenuButton(
-                    key: const ValueKey('reset_nano'),
+                    key: const ValueKey('reset_classic'),
                     label: context.tr(
                       'Nanogram 3D verilerini temizle',
                       'Clear Nanogram 3D data',
                     ),
+                    icon: Icons.delete_outline_rounded,
+                    highlighted: true,
+                    neonColor: accent,
+                    onTap: () => _confirmAndReset(context, hex: false,classic:true),
+                  ),
+                  const SizedBox(height: 16),
+                  NeonMenuButton(
+                    key: const ValueKey('reset_nano'),
+                    label:context.tr('Dihegram 3D verilerini temizle','Clear Dihegram 3D data'),
                     icon: Icons.delete_outline_rounded,
                     highlighted: true,
                     neonColor: accent,

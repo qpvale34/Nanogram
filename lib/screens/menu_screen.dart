@@ -21,6 +21,9 @@ class MenuScreen extends StatelessWidget {
     required this.onContinue,
     required this.onNewGame,
     required this.onFreeMode,
+    this.classicHard = false,
+    this.canContinueClassic = false,
+    this.onClassic,
     this.nanogramHard = false,
     this.hexHard = false,
     this.canContinueNano = false,
@@ -32,24 +35,31 @@ class MenuScreen extends StatelessWidget {
   final bool premium;
   final VoidCallback onPremium;
   final VoidCallback onFreeContinue;
+  final bool classicHard, canContinueClassic;
+  final void Function(bool fresh, bool hard)? onClassic;
   final bool nanogramHard;
   final bool hexHard;
   final bool canContinueNano, canContinueHex;
   final void Function(bool hex, bool hard)? onDifficultyChanged;
 
-  Future<void> _choose(BuildContext context, {required bool hex}) async {
+  Future<void> _choose(BuildContext context, {required bool hex, bool classic = false}) async {
     GameFeedback.button(context);
     final result = await Navigator.of(context).push<({bool fresh, bool hard})>(
       MaterialPageRoute<({bool fresh, bool hard})>(
         builder: (_) => _ModeSelectScreen(
           hex: hex,
-          initialHard: hex ? hexHard : nanogramHard,
-          canContinue: hex ? canContinueHex : canContinueNano,
+          classic: classic,
+          initialHard: classic ? classicHard : hex ? hexHard : nanogramHard,
+          canContinue: classic ? canContinueClassic : hex ? canContinueHex : canContinueNano,
         ),
       ),
     );
     if (!context.mounted || result == null) return;
     GameFeedback.button(context);
+    if (classic) {
+      onClassic?.call(result.fresh, result.hard);
+      return;
+    }
     onDifficultyChanged?.call(hex, result.hard);
     if (hex) {
       (result.fresh ? onFreeMode : onFreeContinue)();
@@ -77,9 +87,9 @@ class MenuScreen extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 720;
-            // Leave room for all four controls, the legal link and the masthead.
-            final heroHeight = (constraints.maxHeight - (compact ? 388 : 439))
-                .clamp(145.0, 480.0);
+            // Leave room for all five controls, the legal link and the masthead.
+            final heroHeight = (constraints.maxHeight - (compact ? 454 : 505))
+                .clamp(100.0, 480.0);
             return SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: ConstrainedBox(
@@ -145,8 +155,17 @@ class MenuScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           NeonMenuButton(
-                            key: const ValueKey('menu_new_game_button'),
+                            key: const ValueKey('classic_mode_button'),
                             label: 'Nanogram 3D',
+                            icon: Icons.play_arrow_rounded,
+                            highlighted: true,
+                            neonColor: cyan,
+                            onTap: () => _choose(context, hex: false, classic: true),
+                          ),
+                          const SizedBox(height: 10),
+                          NeonMenuButton(
+                            key: const ValueKey('menu_new_game_button'),
+                            label: 'Dihegram 3D',
                             icon: Icons.play_arrow_rounded,
                             highlighted: true,
                             neonColor: cyan,
@@ -156,7 +175,7 @@ class MenuScreen extends StatelessWidget {
                           NeonMenuButton(
                             key: const ValueKey('free_mode_button'),
                             label: 'Hekzagram 3D',
-                            icon: Icons.explore_rounded,
+                            icon: Icons.play_arrow_rounded,
                             highlighted: true,
                             neonColor: cyan,
                             onTap: () => _choose(context, hex: true),
@@ -233,12 +252,13 @@ class MenuScreen extends StatelessWidget {
 class _ModeSelectScreen extends StatefulWidget {
   const _ModeSelectScreen({
     required this.hex,
+    required this.classic,
     required this.initialHard,
     required this.canContinue,
   });
   final bool canContinue;
 
-  final bool hex;
+  final bool hex, classic;
   final bool initialHard;
 
   @override
@@ -254,7 +274,7 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    final name = widget.hex ? 'Hekzagram 3D' : widget.classic ? 'Nanogram 3D' : 'Dihegram 3D';
     return Scaffold(
       backgroundColor: const Color(0xFF020C14),
       appBar: AppBar(
@@ -300,7 +320,11 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                         100.0,
                         170.0,
                       ),
-                      child: GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
+                      child: widget.classic ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Icon(Icons.grid_on_rounded, color:_cyan, size:36),
+      const SizedBox(height:6),
+      Flexible(child:Center(child:Text(context.tr('Sayılar aynı renkteki ardışık blokları gösterir. Aynı renkli gruplar arasına boşluk bırak. Boş yerleri X ile işaretleyebilirsin.', 'Numbers count consecutive blocks of one color. Leave a gap between groups of the same color. Mark empty cells with X.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white, fontSize:13))))
+    ]) : GlbMeshIcon(mesh: _thumbnail, zoom: 1.4),
                     ),
                     const SizedBox(height: 16),
                     Container(

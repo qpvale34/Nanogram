@@ -768,7 +768,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         ),
         buildViewer: () => Glb3DViewer.fromMesh(
           mesh: mesh,
-          autoRotate: true,
+          autoRotate: GameSettingsScope.of(context).autoRotatePreview,
           frontPreview: true,
           initialZoom: Glb3DViewer.maxZoom,
         ),

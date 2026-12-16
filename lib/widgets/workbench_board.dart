@@ -48,12 +48,12 @@ class SwipeFillButton extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.swipe_rounded, size: 23, color: color),
+                  Icon(Icons.swipe_rounded, size: 18, color: color),
                   Icon(
                     enabled
                         ? Icons.toggle_on_rounded
                         : Icons.toggle_off_rounded,
-                    size: 21,
+                    size: 16,
                     color: color,
                   ),
                 ],
@@ -153,6 +153,7 @@ class ElectronicsWorkbench extends StatefulWidget {
     required this.onLibrary,
     required this.onRestart,
     required this.onQuickSolve,
+    this.classic = false,
   });
 
   final NonogramPuzzle puzzle;
@@ -166,6 +167,7 @@ class ElectronicsWorkbench extends StatefulWidget {
   final VoidCallback onLibrary;
   final VoidCallback onRestart;
   final VoidCallback onQuickSolve;
+  final bool classic;
 
   @override
   State<ElectronicsWorkbench> createState() => _ElectronicsWorkbenchState();
@@ -195,7 +197,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                     child: StageSelector(
                       stage: widget.puzzle.stage,
                       level: widget.puzzle.level,
-                      title: widget.puzzle.title,
+                      title: widget.classic ? '${widget.puzzle.size} × ${widget.puzzle.size}' : widget.puzzle.title,
                       previous: hasPrev
                           ? () => widget.onSelectPuzzle(currentIndex - 1)
                           : null,
@@ -204,39 +206,44 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                           : null,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  HoldModelPreview(
-                    key: ValueKey(
-                      'trophy_preview_hold_${widget.puzzle.glbAssetPath}',
-                    ),
-                    thumbnail: Semantics(
-                      key: const ValueKey('trophy_preview_hold'),
-                      label: context.tr(
-                        'Örnek modeli görmek için basılı tut',
-                        'Hold to preview sample model',
+                  if (!widget.classic) ...[
+                    const SizedBox(width: 4),
+                    HoldModelPreview(
+                      key: ValueKey(
+                        'trophy_preview_hold_${widget.puzzle.glbAssetPath}',
                       ),
-                      image: true,
-                      child: SizedBox(
-                        width: 68,
-                        height: 60,
-                        child: TrophyThumbnail(
-                          assetPath: widget.puzzle.glbAssetPath,
+                      thumbnail: Semantics(
+                        key: const ValueKey('trophy_preview_hold'),
+                        label: context.tr(
+                          'Örnek modeli görmek için basılı tut',
+                          'Hold to preview sample model',
+                        ),
+                        image: true,
+                        child: SizedBox(
+                          width: 68,
+                          height: 60,
+                          child: TrophyThumbnail(
+                            assetPath: widget.puzzle.glbAssetPath,
+                          ),
                         ),
                       ),
+                      buildViewer: () {
+                        final assetPath = widget.puzzle.glbAssetPath;
+                        return Glb3DViewer(
+                          key: ValueKey(assetPath),
+                          assetPath: assetPath,
+                          autoRotate: GameSettingsScope.of(
+                            context,
+                          ).autoRotatePreview,
+                          frontPreview: true,
+                          initialZoom: Glb3DViewer.maxZoom,
+                        );
+                      },
                     ),
-                    buildViewer: () {
-                      final assetPath = widget.puzzle.glbAssetPath;
-                      return Glb3DViewer(
-                        key: ValueKey(assetPath),
-                        assetPath: assetPath,
-                        autoRotate: true,
-                        frontPreview: true,
-                        initialZoom: Glb3DViewer.maxZoom,
-                      );
-                    },
-                  ),
+                  ],
                   const SwipeFillButton(),
                   BenchTools(
+                    classic: widget.classic,
                     onOpened: widget.onOpened,
                     onCanceled: widget.onCanceled,
                     onLibrary: widget.onLibrary,
@@ -247,7 +254,9 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
               ),
             ),
             const SizedBox(height: 6),
-            if (widget.puzzle.stage < 4)
+            if(widget.classic)
+              _ClueTray(bench:widget)
+            else if (widget.puzzle.stage < 4)
               SizedBox(
                 height: 92,
                 child: Row(
@@ -311,6 +320,34 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
         ),
       ),
     );
+  }
+}
+
+class _ClueTray extends StatelessWidget {
+  const _ClueTray({required this.bench});
+  final ElectronicsWorkbench bench;
+  @override
+  Widget build(BuildContext context) {
+    final tools=[...nanogramOres.where(bench.remainingCounts.containsKey),crossMark];
+    final columns=tools.length>6?(tools.length+1)~/2:tools.length;
+    return Column(mainAxisSize:MainAxisSize.min,children:[
+      for(int start=0;start<tools.length;start+=columns)
+        SizedBox(height:tools.length>6?74:92,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          for(final ore in tools.skip(start).take(columns))
+            Flexible(child:Container(constraints:const BoxConstraints(maxWidth:100),padding:const EdgeInsets.all(3),child:MoldedOreTray(
+              trayKey:ValueKey(ore==crossMark?'ore_tray_x':'ore_tray_${ore.name}'),
+              puzzleId:bench.puzzle.id,ore:ore,
+              label:ore==crossMark?context.tr('X · Boş','X · Empty'):context.localized(ore.shortLabel),
+              count:bench.remainingCounts[ore]??0,
+              selected:bench.selectedOre==ore,
+              icon:ore==crossMark?const Stack(fit:StackFit.expand,alignment:Alignment.center,children:[
+                TrophyOreIcon(ore:crossMark),
+                Center(child:Icon(Icons.close_rounded,color:Color(0xff071424),size:26,shadows:[Shadow(color:Colors.white,blurRadius:4)]))
+              ]):null,
+              onTap:()=>bench.onSelectOre(ore),
+            )))
+        ])),
+    ]);
   }
 }
 

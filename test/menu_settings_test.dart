@@ -206,7 +206,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('menu_new_game_button')),
-        matching: find.text('Nanogram 3D'),
+        matching: find.text('Dihegram 3D'),
       ),
       findsOneWidget,
     );
@@ -230,6 +230,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Dihegram 3D'));
+    await tester.pumpAndSettle();
     expect(find.text('ALI'), findsOneWidget);
     expect(find.text('950'), findsOneWidget);
     expect(find.text('VELI'), findsNothing);

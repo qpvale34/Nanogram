@@ -25,7 +25,7 @@ class LegalScreen extends StatelessWidget {
             accent: accent,
             title: context.tr('Gizlilik Politikası', 'Privacy Policy'),
             body: context.tr(
-              'Nanogram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
+              'Nanogram 3D, Dihegram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
                   'ilerlemeniz, puanlarınız, kupalarınız ve tercihleriniz cihazda '
                   'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
                   've puanlarınızı görebilir.\n\n'
@@ -35,7 +35,7 @@ class LegalScreen extends StatelessWidget {
                   'sahtekârlığı önlemek için IP adresi, cihaz tanımlayıcıları, etkileşim ve '
                   'tanılama verilerini işleyebilir. Ödüllü reklam isteğe bağlıdır. '
                   'Premium bitiş zamanı cihazda saklanır.',
-              'Nanogram 3D and Hekzagram 3D are played offline. Your player name, '
+              'Nanogram 3D, Dihegram 3D and Hekzagram 3D are played offline. Your player name, '
                   'progress, scores, trophies, and preferences are stored on your device. '
                   'Other players on the same device can see your name and scores on the '
                   'leaderboard.\n\n'

@@ -341,6 +341,7 @@ class NonogramPuzzle {
     required this.glbAssetPath,
     required this.pngAssetPath,
     required this.layers,
+    this.classic = false,
     this.stage = 1,
     this.level = 1,
     this.materialStyle = MaterialStyle.stone,
@@ -354,6 +355,11 @@ class NonogramPuzzle {
   final String glbAssetPath;
   final String pngAssetPath;
   final List<List<List<OreType?>>> layers;
+  final bool classic;
+  bool accepts(int row,int col,OreType? ore) {
+    final target=layers[row].single[col];
+    return classic && ore == crossMark ? target == null : target == ore;
+  }
   final int stage;
   final int level;
   final MaterialStyle materialStyle;
@@ -530,6 +536,22 @@ class NonogramPuzzle {
     return clues;
   }
 }
+
+// Silver is outside the ten puzzle ores. It represents a white X only
+// on clue boards and never counts towards the picture or its score.
+const crossMark = OreType.silver;
+final List<NonogramPuzzle> classicPuzzles = List.unmodifiable([
+  for (final p in kBuiltInPuzzles)
+    NonogramPuzzle(
+      classic:true,id:p.id,title:p.title,subtitle:p.subtitle,gemLabel:p.gemLabel,
+      accentColor:p.accentColor,glbAssetPath:p.glbAssetPath,pngAssetPath:p.pngAssetPath,
+      stage:p.stage,level:p.level,materialStyle:p.materialStyle,
+      layers: p.stage == 1 ? [
+        for(final slice in p.layers)
+          [[for(final ore in slice.single) if(ore==null) null else OreType.obsidian]]
+      ] : p.layers,
+    ),
+]);
 
 final List<NonogramPuzzle> kBuiltInPuzzles = List.unmodifiable([
   ..._originalPuzzles,

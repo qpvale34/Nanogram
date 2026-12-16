@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
+import '../settings/game_settings.dart';
 import 'neon_menu_button.dart';
 
 enum _BenchAction { library, restart, quickSolve }
@@ -13,6 +14,7 @@ class BenchTools extends StatelessWidget {
     required this.onQuickSolve,
     this.onOpened,
     this.onCanceled,
+    this.classic = false,
   });
 
   final VoidCallback onLibrary;
@@ -20,13 +22,14 @@ class BenchTools extends StatelessWidget {
   final VoidCallback onQuickSolve;
   final VoidCallback? onOpened;
   final VoidCallback? onCanceled;
+  final bool classic;
 
   Future<void> _openDialog(BuildContext context) async {
     onOpened?.call();
     final action = await showDialog<_BenchAction>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogContext) => const _BenchToolsDialog(),
+      builder: (dialogContext) => _BenchToolsDialog(classic: classic),
     );
     if (!context.mounted) return;
     if (action == null) {
@@ -57,7 +60,9 @@ class BenchTools extends StatelessWidget {
 }
 
 class _BenchToolsDialog extends StatelessWidget {
-  const _BenchToolsDialog();
+  const _BenchToolsDialog({this.classic = false});
+
+  final bool classic;
 
   static const Color _navySurface = Color(0xFF0A142D);
   static const Color _cyanAccent = Color(0xFF22D3EE);
@@ -116,6 +121,28 @@ class _BenchToolsDialog extends StatelessWidget {
                   onTap: () =>
                       Navigator.of(context).pop(_BenchAction.quickSolve),
                 ),
+                if (!classic) ...[
+                  const SizedBox(height: 10),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('auto_rotate_preview_switch'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    activeThumbColor: _cyanAccent,
+                    title: Text(
+                      context.tr('Örnek modeli döndür', 'Rotate sample model'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    value: GameSettingsScope.of(context).autoRotatePreview,
+                    onChanged: (enabled) {
+                      GameSettingsScope.controllerOf(
+                        context,
+                      ).setAutoRotatePreview(enabled);
+                    },
+                  ),
+                ],
               ],
             ),
           ),
