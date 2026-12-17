@@ -397,7 +397,8 @@ class _Scene extends CustomPainter {
   _Scene(
     this.cache,
     this.model,
-    this.view,
+    this.projection,
+    Listenable camera,
     this.placed,
     this.mesh,
     this.effect,
@@ -407,10 +408,10 @@ class _Scene extends CustomPainter {
     this.reduced,
     this.style,
     this.pixelRatio,
-  ) : super(repaint: effect);
+  ) : super(repaint: Listenable.merge([effect,camera]));
   final double pixelRatio;
   final Blueprint model;
-  final FreeProjection view;
+  final FreeProjection Function() projection;
   final Set<Cell> placed;
   final FreeMesh mesh;
   final Animation<double> effect;
@@ -421,6 +422,7 @@ class _Scene extends CustomPainter {
   final PlacementStyle style;
   @override
   void paint(Canvas canvas, Size size) {
+    final view = projection();
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     final t = effect.value;
@@ -541,7 +543,7 @@ class _Scene extends CustomPainter {
 
   @override
   bool shouldRepaint(_Scene old) =>
-      old.view != view ||
+      old.model != model ||
       old.pixelRatio != pixelRatio ||
       old.placed != placed ||
       old.target != target ||
@@ -610,16 +612,15 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
       .1,
     );
     _lastTick = elapsed;
-    setState(() {
-      _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi);
-      _invalidateView();
-    });
+    _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi);
+    _cameraMoved();
   }
 
   @override
   void dispose() {
     _invalidateView();
     _cache.clear();
+    _revision.dispose();
     _ticker.dispose();
     _effect.dispose();
     super.dispose();
@@ -635,14 +636,24 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
     _projection = null;
   }
 
+  // Coalesce multiple pointer events into one projection at paint time.
+  // Picking uses that same view even when no widget rebuild was needed.
+  final _revision = ValueNotifier<int>(0);
+  void _cameraMoved() {
+    _invalidateView();
+    _revision.value++;
+  }
+
   Size _size = Size.zero;
-  void orient([ViewSide? side]) => setState(() {
+  FreeProjection _view() => _projection ??= FreeProjection(
+      widget.model, _size, _yaw, _pitch, zoom: _zoom, pan: _pan);
+  void orient([ViewSide? side]) {
     _yaw = side?.yaw ?? 0.52;
     _pitch = side?.pitch ?? 0.36;
     _pan = Offset.zero;
     _zoom = 1;
-    _invalidateView();
-  });
+    _cameraMoved();
+  }
   @override
   void didUpdateWidget(FreeView oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -712,14 +723,6 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
         _size = size;
         _invalidateView();
       }
-      final view = _projection ??= FreeProjection(
-        widget.model,
-        size,
-        _yaw,
-        _pitch,
-        zoom: _zoom,
-        pan: _pan,
-      );
       final settings = GameSettingsScope.of(context);
       return FutureBuilder<FreeMesh>(
         key: ValueKey(widget.model),
@@ -732,12 +735,12 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
             return const Center(child: CircularProgressIndicator());
           }
           return BoardGesture<Cell>(
-            pick: view.pick,
+            pick: (point) => _view().pick(point),
             canPaint: (cell) => !widget.placed.contains(cell),
             onPaint: widget.tool == null ? null : widget.onStroke,
             onContact: (down) => _touching = down,
             onCameraStart: (_) => _startZoom = _zoom,
-            onCameraUpdate: (d) => setState(() {
+            onCameraUpdate: (d) {
               if (d.pointerCount > 1) {
                 _zoom = (_startZoom * d.scale).clamp(.85, 2.7);
                 final delta = _pan + d.focalPointDelta;
@@ -752,10 +755,10 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                   math.pi / 2,
                 );
               }
-              _invalidateView();
-            }),
+              _cameraMoved();
+            },
             onTapUp: (d) {
-              final cell = view.pick(d.localPosition);
+              final cell = _view().pick(d.localPosition);
               if (cell != null) widget.onCell(cell);
             },
             child: RepaintBoundary(
@@ -764,7 +767,8 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                 painter: _Scene(
                   _cache,
                   widget.model,
-                  view,
+                  _view,
+                  _revision,
                   widget.placed,
                   snapshot.requireData,
                   _effect,
