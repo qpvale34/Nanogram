@@ -10,20 +10,31 @@ void main() {
       testWidgets('Haptic channel: menu=$menu, game=$game', (tester) async {
         final calls = <String?>[];
         final messenger = tester.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments as String?);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            calls.add(call.arguments as String?);
+          }
           return null;
         });
         // Resolve concurrent sound requests inside this test's fake clock.
         messenger.setMockMethodCallHandler(
-          const MethodChannel('com.nanogram3d.app/game_audio'), (call) async => null,
+          const MethodChannel('com.nanogram3d.app/game_audio'),
+          (call) async => null,
         );
         final settings = GameSettingsController()
-          ..value = GameSettings(menuHapticsEnabled: menu, hapticsEnabled: game);
+          ..value = GameSettings(
+            menuHapticsEnabled: menu,
+            hapticsEnabled: game,
+          );
         addTearDown(settings.dispose);
-        await tester.pumpWidget(GameSettingsScope(
-          controller: settings, child: const SizedBox.shrink(),
-        ));
+        await tester.pumpWidget(
+          GameSettingsScope(
+            controller: settings,
+            child: const SizedBox.shrink(),
+          ),
+        );
         final context = tester.element(find.byType(SizedBox));
         final press = GameFeedback.button(context);
         await tester.pump();
@@ -35,11 +46,13 @@ void main() {
         GameFeedback.rejectPlacement(context);
         await tester.pump();
         await block;
-        expect(calls, [if (game) ...[
-          'HapticFeedbackType.lightImpact',
-          'HapticFeedbackType.lightImpact',
-          'HapticFeedbackType.heavyImpact',
-        ]]);
+        expect(calls, [
+          if (game) ...[
+            'HapticFeedbackType.lightImpact',
+            'HapticFeedbackType.lightImpact',
+            'HapticFeedbackType.heavyImpact',
+          ],
+        ]);
       });
     }
   }
