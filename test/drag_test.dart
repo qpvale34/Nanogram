@@ -263,7 +263,10 @@ void main() {
         home: Scaffold(
           body: VoxelCanvas3D(
             puzzle: puzzle,
-            placed: List.generate(puzzle.height, (_) => List<OreType?>.filled(puzzle.size, null)),
+            placed: List.generate(
+              puzzle.height,
+              (_) => List<OreType?>.filled(puzzle.size, null),
+            ),
             pendingCell: null,
             pendingOre: null,
             placementProgress: 1,

@@ -174,6 +174,7 @@ class FreeProjection {
 
   // Only index a projection when touched. Preserve the front-to-back order
   // used by the painter, including ties between overlapping pieces.
+  int _pickCount = 0;
   late final _buckets = _indexLayers();
 
   Map<(int, int), List<_Layer>> _indexLayers() {
@@ -191,6 +192,18 @@ class FreeProjection {
 
   Cell? pick(Offset local) {
     final p = (local - origin) / scale;
+    // A tap or the start of an orbit needs only a single hit. Defer the
+    // spatial index until this camera actually receives a swipe.
+    if (_pickCount++ == 0) {
+      for (int i = _layers.length - 1; i >= 0; --i) {
+        final layer = _layers[i];
+        final dx = p.dx - layer.center.dx, dy = p.dy - layer.center.dy;
+        if (dx*dx + dy*dy < .8 && _cage.contains(Offset(dx,dy))) {
+          return layer.cell;
+        }
+      }
+      return null;
+    }
     final nearby = _buckets[(p.dx.floor(), p.dy.floor())];
     if (nearby == null) return null;
     for (final layer in nearby) {
@@ -337,34 +350,45 @@ class _CageBatch {
     // Supersample both axes. Include padding for the stroke and filtering.
     final pixels = view.scale * pixelRatio * 2;
     final half = (.80 * pixels + pixelRatio + 2).ceil();
-    final extent = 2*half;
+    final extent = 2 * half;
     _unit = 1 / pixels;
     _radius = half * _unit;
     final recorder = ui.PictureRecorder();
-    final c = Canvas(recorder)..translate(half.toDouble(),half.toDouble())..scale(pixels);
+    final c = Canvas(recorder)
+      ..translate(half.toDouble(), half.toDouble())
+      ..scale(pixels);
     view._cage.paint(c, view.scale);
     final picture = recorder.endRecording();
     _image = picture.toImageSync(extent, extent);
     picture.dispose();
-    if (_transforms.length < count*4) {
-      _transforms = Float32List(count*4);
-      _rects = Float32List(count*4);
+    if (_transforms.length < count * 4) {
+      _transforms = Float32List(count * 4);
+      _rects = Float32List(count * 4);
     }
-    for (var i=0; i<count*4;i+=4) {
-      _transforms[i]=_unit;
-      _rects[i+2]=_rects[i+3]=extent.toDouble();
+    for (var i = 0; i < count * 4; i += 4) {
+      _transforms[i] = _unit;
+      _rects[i + 2] = _rects[i + 3] = extent.toDouble();
     }
   }
+
   void add(Offset center) {
-    _transforms[_used+2]=center.dx-_radius;
-    _transforms[_used+3]=center.dy-_radius;
-    _used+=4;
+    _transforms[_used + 2] = center.dx - _radius;
+    _transforms[_used + 3] = center.dy - _radius;
+    _used += 4;
   }
+
   void flush(Canvas canvas) {
-    if (_used==0) return;
-    canvas.drawRawAtlas(_image!,Float32List.sublistView(_transforms,0,_used),
-      Float32List.sublistView(_rects,0,_used),null,null,null,_paint);
-    _used=0;
+    if (_used == 0) return;
+    canvas.drawRawAtlas(
+      _image!,
+      Float32List.sublistView(_transforms, 0, _used),
+      Float32List.sublistView(_rects, 0, _used),
+      null,
+      null,
+      null,
+      _paint,
+    );
+    _used = 0;
   }
 }
 
@@ -418,7 +442,8 @@ class _Scene extends CustomPainter {
     }
     final slots = model.cells.length - placed.length;
     final batch = slots >= 48 && view.scale * pixelRatio <= 160
-        ? cache.cages : null;
+        ? cache.cages
+        : null;
     final expected = target == null ? null : model.cells[target];
     final attemptedMesh = attempt == null
         ? null
@@ -441,7 +466,8 @@ class _Scene extends CustomPainter {
         final active = layer.cell == target && t < 1;
         final preview =
             layer.cell == target && event == null && attemptedMesh != null;
-        final filled = preview || (placed.isNotEmpty && placed.contains(layer.cell));
+        final filled =
+            preview || (placed.isNotEmpty && placed.contains(layer.cell));
         if (!filled && batch != null) {
           batch.prepare(view, pixelRatio, layers.length);
           batch.add(layer.center);
@@ -468,7 +494,7 @@ class _Scene extends CustomPainter {
               : mesh.pieces[model.cells[layer.cell]!]!;
           canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
         } else {
-          cage ??= cache.record((c) => view._cage.paint(c,view.scale));
+          cage ??= cache.record((c) => view._cage.paint(c, view.scale));
           canvas.drawPicture(cage);
         }
         canvas.restore();
@@ -515,7 +541,8 @@ class _Scene extends CustomPainter {
 
   @override
   bool shouldRepaint(_Scene old) =>
-      old.view != view || old.pixelRatio != pixelRatio ||
+      old.view != view ||
+      old.pixelRatio != pixelRatio ||
       old.placed != placed ||
       old.target != target ||
       old.mesh != mesh ||
