@@ -198,7 +198,7 @@ class FreeProjection {
       for (int i = _layers.length - 1; i >= 0; --i) {
         final layer = _layers[i];
         final dx = p.dx - layer.center.dx, dy = p.dy - layer.center.dy;
-        if (dx*dx + dy*dy < .8 && _cage.contains(Offset(dx,dy))) {
+        if (dx * dx + dy * dy < .8 && _cage.contains(Offset(dx, dy))) {
           return layer.cell;
         }
       }

@@ -201,6 +201,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   static const double _heroZoom = 1.65;
   static const double _maxZoom = _heroZoom * 4;
   final _cache = _BoardCache();
+  final _orbit = _Orbit();
+  void _moveCamera() {
+    if (!_viewportSize.isEmpty) _orbit.move(_buildCameraBasis(_viewportSize));
+  }
   bool _touching = false;
 
   double _yaw = _heroYaw;
@@ -297,6 +301,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   @override
   void dispose() {
     _cache.clear();
+    _orbit.dispose();
     _ticker.dispose();
     super.dispose();
   }
@@ -308,7 +313,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     }
     final delta = (elapsed - _lastTick).inMicroseconds / 1000000;
     _lastTick = elapsed;
-    setState(() => _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi));
+    _yaw = (_yaw + delta * 2 * math.pi / 28) % (2 * math.pi);
+    _moveCamera();
   }
 
   void _toggleRotation() {
@@ -322,12 +328,11 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   void resetCamera() {
-    setState(() {
-      _yaw = _heroYaw;
-      _pitch = _heroPitch;
-      _zoom = _heroZoom;
-      _pan = Offset.zero;
-    });
+    _yaw = _heroYaw;
+    _pitch = _heroPitch;
+    _zoom = _heroZoom;
+    _pan = Offset.zero;
+    _moveCamera();
   }
 
   Offset? getPlatformCellScreenCenter(int row, int col, {Size? overrideSize}) {
@@ -474,8 +479,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         _viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
-        final _CameraBasis cam = _buildCameraBasis(_viewportSize);
-        final zoomOrigin = cam.center - _pan;
+        _orbit.current = _buildCameraBasis(_viewportSize);
+        final zoomOrigin = _orbit.current.center - _pan;
 
         Offset shake = Offset.zero;
         if (widget.explosion != null &&
@@ -490,12 +495,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
             RepaintBoundary(
               child: CustomPaint(
                 size: _viewportSize,
-                painter: _VoxelBackdropPainter(camera: cam),
+                painter: _VoxelBackdropPainter(_orbit),
               ),
             ),
             BoardGesture<(int, int)>(
               key: ValueKey(widget.puzzle.id),
-              pick: (point) => _pick(cam, point),
+              pick: (point) => _pick(_orbit.current, point),
               canPaint: (cell) => widget.placed[cell.$1][cell.$2] == null,
               onPaint: widget.onStroke,
               onContact: (down) => _touching = down,
@@ -503,7 +508,6 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 _baseZoom = _zoom;
               },
               onCameraUpdate: (ScaleUpdateDetails details) {
-                setState(() {
                   if (details.pointerCount >= 2) {
                     final zoom = (_baseZoom * details.scale).clamp(
                       _minZoom,
@@ -525,11 +529,11 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                     _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
                         .clamp(0.12, 1.18);
                   }
-                });
+                _moveCamera();
               },
 
               onTapUp: (d) {
-                final hit = _pick(cam, d.localPosition);
+                final hit = _pick(_orbit.current, d.localPosition);
                 if (hit != null) widget.onPlatformCellTap(hit.$1, hit.$2);
               },
               child: RepaintBoundary(
@@ -551,7 +555,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                       completed: widget.completed,
                       explosion: widget.explosion,
                       pendingBlock: _blocks[widget.pendingOre],
-                      camera: cam,
+                      orbit: _orbit,
                       glbMesh: _glbMesh,
                       glbTriCells: _glbTriCells,
                       glbWorldVerts: _glbWorldVerts,
@@ -568,10 +572,21 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 }
 
-class _VoxelBackdropPainter extends CustomPainter {
-  const _VoxelBackdropPainter({required this.camera});
+// One basis drives the two painters and hit testing. Input events update
+// the latest camera, but Flutter schedules at most one paint per frame.
+class _Orbit extends ChangeNotifier {
+  late _CameraBasis current;
+  void move(_CameraBasis next) {
+    current = next;
+    notifyListeners();
+  }
+}
 
-  final _CameraBasis camera;
+class _VoxelBackdropPainter extends CustomPainter {
+  _VoxelBackdropPainter(this.orbit) : initial = orbit.current, super(repaint:orbit);
+  final _Orbit orbit;
+  final _CameraBasis initial;
+  _CameraBasis get camera => orbit.current;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -611,11 +626,11 @@ class _VoxelBackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _VoxelBackdropPainter oldDelegate) {
-    return oldDelegate.camera.camPos.x != camera.camPos.x ||
-        oldDelegate.camera.camPos.y != camera.camPos.y ||
-        oldDelegate.camera.camPos.z != camera.camPos.z ||
-        oldDelegate.camera.focal != camera.focal ||
-        oldDelegate.camera.center != camera.center;
+    return oldDelegate.initial.camPos.x != camera.camPos.x ||
+        oldDelegate.initial.camPos.y != camera.camPos.y ||
+        oldDelegate.initial.camPos.z != camera.camPos.z ||
+        oldDelegate.initial.focal != camera.focal ||
+        oldDelegate.initial.center != camera.center;
   }
 }
 
@@ -855,15 +870,30 @@ class _CageLines {
         cols[j + 2] = x * u.x + z * u.z;
       }
     }
+    // Cull against the four screen planes before projecting corners.
+    // A radius of .76 bounds all eight (.43, .44, .43) offsets.
+    final left = (clip.left - cam.center.dx) / cam.focal;
+    final right = (clip.right - cam.center.dx) / cam.focal;
+    final top = (clip.top - cam.center.dy) / cam.focal;
+    final bottom = (clip.bottom - cam.center.dy) / cam.focal;
+    double margin(double slope) => .76 * math.sqrt(1 + slope*slope);
+    final ml=margin(left), mr=margin(right), mt=margin(top), mb=margin(bottom);
     var used = 0;
+    final lines = _lines;
     for (var row = 0; row < rows; row++) {
       final y = _pedestalTop + row + .06;
       final yd0 = (y - pos.y) * f.y, yd1 = (y + .88 - pos.y) * f.y;
       final yu0 = (y - pos.y) * u.y, yu1 = (y + .88 - pos.y) * u.y;
       for (var col = 0; col < n; col++) {
-        final offset = (row * n + col) * 16;
-        var x0 = double.infinity, x1 = double.negativeInfinity;
-        var y0 = double.infinity, y1 = double.negativeInfinity;
+        final dx=col-(n-1)*.5-pos.x, dy=y+.44-pos.y;
+        final depth=dx*f.x+dy*f.y-pos.z*f.z;
+        final sx=dx*r.x-pos.z*r.z, sy=pos.z*u.z-dx*u.x-dy*u.y;
+        if (sx < depth*left-ml || sx>depth*right+mr ||
+            sy<depth*top-mt || sy>depth*bottom+mb) {
+          continue;
+        }
+        // Write each projected corner directly into its three incident
+        // edges. No intermediate point list or per-cell sort on this path.
         for (var k = 0; k < 4; k++) {
           final j = col * 12 + k * 3;
           final d0 = cols[j] + yd0, d1 = cols[j] + yd1;
@@ -871,27 +901,14 @@ class _CageLines {
           final bx = cam.center.dx + cols[j + 1] / d1;
           final ay = cam.center.dy - (cols[j + 2] + yu0) * cam.focal / d0;
           final by = cam.center.dy - (cols[j + 2] + yu1) * cam.focal / d1;
-          final p = offset + 2 * k;
-          _points[p] = ax;
-          _points[p + 1] = ay;
-          _points[p + 8] = bx;
-          _points[p + 9] = by;
-          x0 = math.min(x0, math.min(ax, bx));
-          x1 = math.max(x1, math.max(ax, bx));
-          y0 = math.min(y0, math.min(ay, by));
-          y1 = math.max(y1, math.max(ay, by));
+          final cur = used + k * 12;
+          final prev = used + ((k+3)&3) * 12;
+          lines[cur] = lines[cur+8] = lines[prev+2] = ax;
+          lines[cur+1] = lines[cur+9] = lines[prev+3] = ay;
+          lines[cur+4] = lines[cur+10] = lines[prev+6] = bx;
+          lines[cur+5] = lines[cur+11] = lines[prev+7] = by;
         }
-        if (x1 < clip.left ||
-            x0 > clip.right ||
-            y1 < clip.top ||
-            y0 > clip.bottom) {
-          continue;
-        }
-        for (final vertex in _edges) {
-          final p = offset + 2 * vertex;
-          _lines[used++] = _points[p];
-          _lines[used++] = _points[p + 1];
-        }
+        used += 48;
       }
     }
     _gridLength = used;
@@ -995,11 +1012,11 @@ class _VoxelWorldPainter extends CustomPainter {
     required this.completed,
     required this.explosion,
     this.pendingBlock,
-    required this.camera,
+    required this.orbit,
     this.glbMesh,
     this.glbTriCells,
     this.glbWorldVerts,
-  });
+  }) : super(repaint:orbit);
 
   final NonogramPuzzle puzzle;
   final List<List<OreType?>> placed;
@@ -1011,7 +1028,8 @@ class _VoxelWorldPainter extends CustomPainter {
   final bool completed;
   final VoxelExplosionState? explosion;
   final GlbMeshData? pendingBlock;
-  final _CameraBasis camera;
+  final _Orbit orbit;
+  _CameraBasis get camera => orbit.current;
   final GlbMeshData? glbMesh;
   final List<int>? glbTriCells;
   final Float64List? glbWorldVerts;
