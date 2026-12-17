@@ -67,9 +67,8 @@ jobs:
         run: |
           dart format --output=none --set-exit-if-changed .
           flutter analyze
-          timeout 55 flutter test test/haptics_test.dart test/drag_test.dart test/slot_style_test.dart test/free_screen_test.dart test/widget_test.dart --reporter expanded
-          timeout 200 flutter test --reporter expanded
-
+          timeout 45 flutter test test/haptics_test.dart --reporter expanded
+          flutter test
 
       - name: Locate Android NDK
         run: echo "NDK_DIR=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
@@ -140,7 +139,6 @@ jobs:
           retention-days: 14
 
   android-emulator:
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
