@@ -19,7 +19,9 @@ void main() {
   if (font.isNotEmpty) {
     setUpAll(() async {
       final loader = FontLoader('Roboto')
-        ..addFont(File(font).readAsBytes().then((data) => ByteData.sublistView(data)));
+        ..addFont(
+          File(font).readAsBytes().then((data) => ByteData.sublistView(data)),
+        );
       await loader.load();
     });
   }
