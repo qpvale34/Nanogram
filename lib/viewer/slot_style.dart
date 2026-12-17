@@ -27,7 +27,7 @@ class _SamplePainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
-    SlotShape(project, s*v,u,c*v,wire:!hex).paint(canvas,scale/1.6);
+    SlotShape(project, s * v, u, c * v, wire: !hex).paint(canvas, scale / 1.6);
     canvas.restore();
   }
 
@@ -41,8 +41,9 @@ class SlotShape {
     Offset Function(double, double, double) project,
     double eyeX,
     double eyeY,
-    double eyeZ, {bool wire = false}
-  ) {
+    double eyeZ, {
+    bool wire = false,
+  }) {
     final hw = wire ? .43 : .455;
     final hh = wire ? .44 : .455;
     final points = [
@@ -56,11 +57,11 @@ class SlotShape {
     if (wire) {
       // Rasterize the twelve edges only once per view, just like the
       // shaded sprite. Retain the vector outline for close inspection.
-      for (var i=0;i<8;i++) {
-        for (final axis in const [1,2,4]) {
+      for (var i = 0; i < 8; i++) {
+        for (final axis in const [1, 2, 4]) {
           if (i & axis == 0) {
             _edges.add(points[i]);
-            _edges.add(points[i+axis]);
+            _edges.add(points[i + axis]);
           }
         }
       }
@@ -83,9 +84,13 @@ class SlotShape {
   }
   void paint(Canvas c, double scale, {bool guide = false}) {
     if (_edges.isNotEmpty) {
-      c.drawPoints(ui.PointMode.lines, _edges, Paint()
-        ..strokeWidth = 1/scale
-        ..color = guide ? const Color(0xffffc873) : const Color(0x887F9AAD));
+      c.drawPoints(
+        ui.PointMode.lines,
+        _edges,
+        Paint()
+          ..strokeWidth = 1 / scale
+          ..color = guide ? const Color(0xffffc873) : const Color(0x887F9AAD),
+      );
       return;
     }
     final edge = Paint()

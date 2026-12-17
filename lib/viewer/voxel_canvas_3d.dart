@@ -393,7 +393,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
             focal = math.min(
               focal,
               width *
-                  0.46 / delta.dot(right).abs() /
+                  0.46 /
+                  delta.dot(right).abs() /
                   (widget.completed ? 1 : _heroZoom),
             );
           }
@@ -605,24 +606,19 @@ class _VoxelBackdropPainter extends CustomPainter {
     canvas.drawRect(fullRect, bgPaint);
 
     // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
-    final shadowCenter = camera.project(
-      const _Vec3(0, -2.02, 0),
+    final shadowCenter = camera.project(const _Vec3(0, -2.02, 0));
+    final double rx = (camera.focal * 3.15).clamp(48.0, size.width * 0.72);
+    final double ry = rx * 0.26;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: shadowCenter + const Offset(0, 10),
+        width: rx * 2,
+        height: ry * 2,
+      ),
+      Paint()
+        ..color = const Color(0xAA05070C)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
     );
-    final double rx = (camera.focal * 3.15).clamp(
-        48.0,
-        size.width * 0.72,
-      );
-      final double ry = rx * 0.26;
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: shadowCenter + const Offset(0, 10),
-          width: rx * 2,
-          height: ry * 2,
-        ),
-        Paint()
-          ..color = const Color(0xAA05070C)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-      );
   }
 
   @override
@@ -649,7 +645,7 @@ class _BoardGeometry {
   final byCell = <int, List<int>>{};
   void indexCells(List<int> cells) {
     if (byCell.isNotEmpty) return;
-    for (var i=0; i<cells.length; i++) {
+    for (var i = 0; i < cells.length; i++) {
       (byCell[cells[i]] ??= <int>[]).add(i);
     }
   }
@@ -675,8 +671,10 @@ class _BoardGeometry {
     final pos = camera.camPos;
     final x = v[j] - pos.x, y = v[j + 1] - pos.y, z = v[j + 2] - pos.z;
     final r = camera.right, u = camera.up;
-    xy[2 * id] = camera.center.dx + (x*r.x+y*r.y+z*r.z)*camera.focal;
-    xy[2 * id + 1] = camera.center.dy - (x*u.x+y*u.y+z*u.z)*camera.focal;
+    xy[2 * id] =
+        camera.center.dx + (x * r.x + y * r.y + z * r.z) * camera.focal;
+    xy[2 * id + 1] =
+        camera.center.dy - (x * u.x + y * u.y + z * u.z) * camera.focal;
   }
 
   _DrawOp? projectFace(int i, Float64List v, MaterialStyle style, Rect clip) {
@@ -718,18 +716,25 @@ class _BoardGeometry {
         (y0 > clip.bottom && y1 > clip.bottom && y2 > clip.bottom)) {
       return null;
     }
-    final center =
-        _Vec3(
+    // Only the pedestal needs per-triangle ordering. Block faces share
+    // their cell's depth, including the two halves of each flat surface.
+    var depth = 0.0;
+    var order = 2;
+    if (face.pedestal) {
+      final center = _Vec3(
           v[3 * a] + v[3 * b] + v[3 * c],
           v[3 * a + 1] + v[3 * b + 1] + v[3 * c + 1],
           v[3 * a + 2] + v[3 * b + 2] + v[3 * c + 2],
         ) *
         (1.0 / 3.0);
-    return _DrawOp(
-      paintOrder: mat.trophyPaintOrder(
+      order = mat.trophyPaintOrder(
         (camera.camPos.y - _pedestalTop) * .22 + .54,
-      ),
-      depth: (center - camera.camPos).dot(camera.forward),
+      );
+      depth = (center - camera.camPos).dot(camera.forward);
+    }
+    return _DrawOp(
+      paintOrder: order,
+      depth: depth,
       x0: x0,
       y0: y0,
       x1: x1,
@@ -780,7 +785,7 @@ class _SlotGrid {
     Rect clip,
   ) {
     final scale = camera.focal;
-    _batch.prepare(_slot(camera,shaded), scale, pixelRatio, columns * rows);
+    _batch.prepare(_slot(camera, shaded), scale, pixelRatio, columns * rows);
     final dx = camera.forward.x > 0 ? -1.0 : 1.0;
     final dy = camera.forward.y > 0 ? -1.0 : 1.0;
     final first = _Vec3(
@@ -822,7 +827,7 @@ class _SlotGrid {
     int end,
   ) {
     final scale = camera.focal;
-    final shape = _slot(camera,shaded);
+    final shape = _slot(camera, shaded);
     final guide = ops[start].color == const Color(0xffffc873);
     canvas.save();
     canvas.scale(scale);
@@ -1038,7 +1043,11 @@ class _VoxelWorldPainter extends CustomPainter {
         if (_outside(p0, p1, p2, visible)) return;
         final normal = normalRaw.normalized();
         final target = pendingCell!;
-        final center = _Vec3(target.$2-halfSpan,_pedestalTop+target.$1+.5,0);
+        final center = _Vec3(
+          target.$2 - halfSpan,
+          _pedestalTop + target.$1 + .5,
+          0,
+        );
         final Color shaded = mat
             .studioColor(
               normal.dot(camera.right),
@@ -1082,7 +1091,12 @@ class _VoxelWorldPainter extends CustomPainter {
         final geometry = cache.geometry!..indexCells(cells);
         if (cache.base.isEmpty) {
           for (final i in geometry.byCell[-1] ?? const <int>[]) {
-            final face = geometry.projectFace(i,wv,puzzle.materialStyle,visible);
+            final face = geometry.projectFace(
+              i,
+              wv,
+              puzzle.materialStyle,
+              visible,
+            );
             if (face != null) cache.base.add(face);
           }
         }
@@ -1117,7 +1131,15 @@ class _VoxelWorldPainter extends CustomPainter {
         explosion == null) {
       if (rebuild) ops.sort(_byDepth);
       _draw(canvas, ops, 0, ops.length);
-      cache.slots.drawGrid(canvas,camera,shadedSlots,pixelRatio,n,puzzle.height,visible);
+      cache.slots.drawGrid(
+        canvas,
+        camera,
+        shadedSlots,
+        pixelRatio,
+        n,
+        puzzle.height,
+        visible,
+      );
       return;
     }
     for (int y = 0; y < puzzle.height; y++) {
@@ -1128,16 +1150,24 @@ class _VoxelWorldPainter extends CustomPainter {
         final ore = pending ? pendingOre : placed[y][c];
         if (ore != null) {
           if (hasGlb && !pending) {
-            final cell = y*n+c;
+            final cell = y * n + c;
             final block = cache.blocks.putIfAbsent(cell, () {
               final geometry = cache.geometry!;
               final faces = <_DrawOp>[];
               for (final i in geometry.byCell[cell] ?? const <int>[]) {
-                final face = geometry.projectFace(i,glbWorldVerts!,puzzle.materialStyle,visible);
+                final face = geometry.projectFace(
+                  i,
+                  glbWorldVerts!,
+                  puzzle.materialStyle,
+                  visible,
+                );
                 if (face != null) faces.add(face);
               }
-              final center = _Vec3(c-halfSpan, _pedestalTop+y+.5,0);
-              return _DrawOp(depth:(center-camera.camPos).dot(camera.forward), faces: faces);
+              final center = _Vec3(c - halfSpan, _pedestalTop + y + .5, 0);
+              return _DrawOp(
+                depth: (center - camera.camPos).dot(camera.forward),
+                faces: faces,
+              );
             });
             if (block.faces!.isNotEmpty) ops.add(block);
           } else if (!hasGlb || pendingBlock == null) {
@@ -1157,7 +1187,10 @@ class _VoxelWorldPainter extends CustomPainter {
             );
             (pending ? moving : ops).add(
               _DrawOp(
-                depth: (_Vec3(c-halfSpan,_pedestalTop+y+.5,0) - camera.camPos).dot(camera.forward),
+                depth:
+                    (_Vec3(c - halfSpan, _pedestalTop + y + .5, 0) -
+                            camera.camPos)
+                        .dot(camera.forward),
                 draw: (canvas) => renderer._drawQuads(canvas, quads),
               ),
             );
@@ -1259,30 +1292,22 @@ class _VoxelWorldPainter extends CustomPainter {
   }
 
   void _drawFace(Canvas canvas, TriangleBatch batch, _DrawOp op) {
-      if (op.draw == null &&
-          (op.style == null || op.style == MaterialStyle.metal)) {
-        batch.add(
-          op.x0,
-          op.y0,
-          op.x1,
-          op.y1,
-          op.x2,
-          op.y2,
-          op.color.toARGB32(),
-        );
+    if (op.draw == null &&
+        (op.style == null || op.style == MaterialStyle.metal)) {
+      batch.add(op.x0, op.y0, op.x1, op.y1, op.x2, op.y2, op.color.toARGB32());
+    } else {
+      batch.flush(canvas);
+      if (op.draw != null) {
+        op.draw!(canvas);
       } else {
-        batch.flush(canvas);
-        if (op.draw != null) {
-          op.draw!(canvas);
-        } else {
-          final Path path = Path()
-            ..moveTo(op.x0, op.y0)
-            ..lineTo(op.x1, op.y1)
-            ..lineTo(op.x2, op.y2)
-            ..close();
-          paintTrophySurface(canvas, path, op.color, op.style);
-        }
+        final Path path = Path()
+          ..moveTo(op.x0, op.y0)
+          ..lineTo(op.x1, op.y1)
+          ..lineTo(op.x2, op.y2)
+          ..close();
+        paintTrophySurface(canvas, path, op.color, op.style);
       }
+    }
   }
 
   void _draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
@@ -1298,15 +1323,24 @@ class _VoxelWorldPainter extends CustomPainter {
             ops[i + 1].color == op.color) {
           i++;
         }
-        cache.slots.draw(canvas,camera,shadedSlots,pixelRatio,puzzle.size*puzzle.height,ops,from,i+1);
+        cache.slots.draw(
+          canvas,
+          camera,
+          shadedSlots,
+          pixelRatio,
+          puzzle.size * puzzle.height,
+          ops,
+          from,
+          i + 1,
+        );
         continue;
       }
       final faces = op.faces;
       if (faces == null) {
-        _drawFace(canvas,batch,op);
+        _drawFace(canvas, batch, op);
       } else {
         for (final face in faces) {
-          _drawFace(canvas,batch,face);
+          _drawFace(canvas, batch, face);
         }
       }
     }
@@ -1615,7 +1649,10 @@ class _CameraBasis {
 
   Offset project(_Vec3 world) {
     final d = world - camPos;
-    return Offset(center.dx+d.dot(right)*focal, center.dy-d.dot(up)*focal);
+    return Offset(
+      center.dx + d.dot(right) * focal,
+      center.dy - d.dot(up) * focal,
+    );
   }
 }
 
