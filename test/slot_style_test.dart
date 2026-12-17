@@ -17,7 +17,10 @@ void main() {
     expect(updated, isNot(equals(defaults)));
 
     expect(updated.copyWith(hexSlots: false), equals(defaults));
-    expect(updated.copyWith(hexSlots: false).hashCode, equals(defaults.hashCode));
+    expect(
+      updated.copyWith(hexSlots: false).hashCode,
+      equals(defaults.hashCode),
+    );
   });
 
   test('GameSettingsController persists and resets hexSlots', () async {
@@ -56,10 +59,7 @@ void main() {
       GameSettingsScope(
         controller: controller,
         child: MaterialApp(
-          home: SettingsScreen(
-            premium: false,
-            onPremium: () {},
-          ),
+          home: SettingsScreen(premium: false, onPremium: () {}),
         ),
       ),
     );

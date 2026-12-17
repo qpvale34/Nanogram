@@ -893,11 +893,7 @@ class _SlotStyleOptionRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: SlotStyleSample(hex: hex),
-            ),
+            SizedBox(width: 64, height: 64, child: SlotStyleSample(hex: hex)),
           ],
         ),
         const SizedBox(height: 6),

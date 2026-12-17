@@ -70,7 +70,12 @@ class FreeProjection {
     double zoom = 1,
     Offset pan = Offset.zero,
   }) : _camera = _Camera(yaw, pitch) {
-    _cage = SlotShape((x,y,z)=>_camera.project(_Vec(x,y,z)),_camera.eye.x,_camera.eye.y,_camera.eye.z);
+    _cage = SlotShape(
+      (x, y, z) => _camera.project(_Vec(x, y, z)),
+      _camera.eye.x,
+      _camera.eye.y,
+      _camera.eye.z,
+    );
     var left = double.infinity, top = double.infinity;
     var right = double.negativeInfinity, bottom = double.negativeInfinity;
     void include(Offset p, double margin) {

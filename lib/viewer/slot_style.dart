@@ -9,7 +9,8 @@ class SlotStyleSample extends StatelessWidget {
   final bool hex;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(painter: _SamplePainter(hex));
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _SamplePainter(hex));
 }
 
 class _SamplePainter extends CustomPainter {
@@ -22,19 +23,24 @@ class _SamplePainter extends CustomPainter {
     final c = math.cos(.57), s = math.sin(.57);
     final u = math.sin(.39), v = math.cos(.39);
     Offset project(double x, double y, double z) =>
-      Offset(x*c-z*s, (x*s+z*c)*u-y*v);
+        Offset(x * c - z * s, (x * s + z * c) * u - y * v);
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
     if (hex) {
-      SlotShape(project,s*v,u,c*v).paint(canvas,scale/1.6);
+      SlotShape(project, s * v, u, c * v).paint(canvas, scale / 1.6);
     } else {
-      final pen = Paint()..strokeWidth = 1.35/scale..color = const Color(0xbb7f9aad);
-      Offset point(int i) => project(i.isOdd ? .43:-.43,
-         i & 2 == 0 ? -.44:.44, i & 4 == 0 ? -.43:.43);
-      for (var i=0;i<8;i++) {
-        for(final axis in const [1,2,4]) {
-          if(i & axis == 0) canvas.drawLine(point(i),point(i+axis),pen);
+      final pen = Paint()
+        ..strokeWidth = 1.35 / scale
+        ..color = const Color(0xbb7f9aad);
+      Offset point(int i) => project(
+        i.isOdd ? .43 : -.43,
+        i & 2 == 0 ? -.44 : .44,
+        i & 4 == 0 ? -.43 : .43,
+      );
+      for (var i = 0; i < 8; i++) {
+        for (final axis in const [1, 2, 4]) {
+          if (i & axis == 0) canvas.drawLine(point(i), point(i + axis), pen);
         }
       }
     }
@@ -42,27 +48,28 @@ class _SamplePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SamplePainter old) => old.hex!=hex;
+  bool shouldRepaint(_SamplePainter old) => old.hex != hex;
 }
 
 // The same projected cage determines visible geometry and pointer hits.
 class SlotShape {
-  SlotShape(Offset Function(double,double,double) project, double eyeX, double eyeY, double eyeZ) {
+  SlotShape(
+    Offset Function(double, double, double) project,
+    double eyeX,
+    double eyeY,
+    double eyeZ,
+  ) {
     const hw = .455;
     const hh = .455;
     final points = [
       for (var i = 0; i < 8; i++)
         project(
-            i.isOdd ? hw : -hw,
-            i & 2 == 0 ? -hh : hh,
-            i & 4 == 0 ? -hw : hw,
+          i.isOdd ? hw : -hw,
+          i & 2 == 0 ? -hh : hh,
+          i & 4 == 0 ? -hw : hw,
         ),
     ];
-    for (final (axis, direction) in [
-      (1, eyeX),
-      (2, eyeY),
-      (4, eyeZ),
-    ]) {
+    for (final (axis, direction) in [(1, eyeX), (2, eyeY), (4, eyeZ)]) {
       if (direction.abs() < 1e-7) continue;
       final start = direction > 0 ? axis : 0;
       final a = axis == 1 ? 2 : 1;
@@ -97,7 +104,7 @@ class SlotShape {
 // Rasterize one high-density slot per view and submit consecutive slots in
 // depth order. A solid piece always breaks the batch to preserve occlusion.
 class SlotBatch {
-  static bool supports(int count,double scale,double pixelRatio) =>
+  static bool supports(int count, double scale, double pixelRatio) =>
       count >= 48 && scale * pixelRatio <= 160;
   ui.Image? _image;
   Float32List _transforms = Float32List(0), _rects = Float32List(0);
@@ -157,4 +164,3 @@ class SlotBatch {
     _used = 0;
   }
 }
-

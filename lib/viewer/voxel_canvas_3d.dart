@@ -225,6 +225,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     super.didChangeDependencies();
     _hexSlots = GameSettingsScope.of(context).hexSlots;
   }
+
   Map<OreType, GlbMeshData> _blocks = {};
 
   Size _viewportSize = Size.zero;
@@ -425,8 +426,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   (int, int)? _pick(_CameraBasis cam, Offset point) {
     final offset = point - cam.center;
-    final shift = cam.right * (offset.dx / cam.focal) +
-        cam.up * (-offset.dy / cam.focal);
+    final shift =
+        cam.right * (offset.dx / cam.focal) + cam.up * (-offset.dy / cam.focal);
     final origin = cam.orthographic ? cam.camPos + shift : cam.camPos;
     final ray = cam.orthographic ? cam.forward : cam.forward + shift;
     double closest = double.infinity;
@@ -733,7 +734,9 @@ class _BoardGeometry {
     var color = _colors[slot];
     if (color == null) {
       final n = _Vec3(face.x, face.y, face.z);
-      _visibility[slot] = camera.orthographic ? -n.dot(camera.forward) : n.dot(eye);
+      _visibility[slot] = camera.orthographic
+          ? -n.dot(camera.forward)
+          : n.dot(eye);
       color = mat.studioColor(
         n.dot(camera.right),
         n.dot(camera.up),
@@ -970,32 +973,51 @@ class _ShadedGrid {
 
   SlotShape _slot(_CameraBasis camera) {
     final eye = camera.forward * -1;
-    return _shape ??= SlotShape((x,y,z) {
-      final p = _Vec3(x,y,z);
-      return Offset(p.dot(camera.right), -p.dot(camera.up));
-    }, eye.x, eye.y, eye.z);
+    return _shape ??= SlotShape(
+      (x, y, z) {
+        final p = _Vec3(x, y, z);
+        return Offset(p.dot(camera.right), -p.dot(camera.up));
+      },
+      eye.x,
+      eye.y,
+      eye.z,
+    );
   }
 
   // In an empty one-cell-deep grid both axes can be traversed far to
   // near. Advancing by the projected basis avoids a sort and a map per slot.
-  void drawGrid(Canvas canvas, _CameraBasis camera, double pixelRatio,
-      int columns, int rows, Rect clip) {
+  void drawGrid(
+    Canvas canvas,
+    _CameraBasis camera,
+    double pixelRatio,
+    int columns,
+    int rows,
+    Rect clip,
+  ) {
     final scale = camera.focal;
-    _batch.prepare(_slot(camera),scale,pixelRatio,columns*rows);
+    _batch.prepare(_slot(camera), scale, pixelRatio, columns * rows);
     final dx = camera.forward.x > 0 ? -1.0 : 1.0;
     final dy = camera.forward.y > 0 ? -1.0 : 1.0;
-    final first = _Vec3(-(columns-1)*.5*dx, _pedestalTop+.5+(dy<0 ? rows-1 : 0), 0);
+    final first = _Vec3(
+      -(columns - 1) * .5 * dx,
+      _pedestalTop + .5 + (dy < 0 ? rows - 1 : 0),
+      0,
+    );
     final start = camera.project(first)!.offset / scale;
-    final bounds = Rect.fromLTRB(clip.left/scale,clip.top/scale,
-      clip.right/scale,clip.bottom/scale).inflate(.8);
-    for (int i=0; i<rows;i++) {
+    final bounds = Rect.fromLTRB(
+      clip.left / scale,
+      clip.top / scale,
+      clip.right / scale,
+      clip.bottom / scale,
+    ).inflate(.8);
+    for (int i = 0; i < rows; i++) {
       var x = start.dx;
-      var y = start.dy - i*dy*camera.up.y;
-      for (int j=0;j<columns;j++) {
-        final center = Offset(x,y);
+      var y = start.dy - i * dy * camera.up.y;
+      for (int j = 0; j < columns; j++) {
+        final center = Offset(x, y);
         if (bounds.contains(center)) _batch.add(center);
-        x += dx*camera.right.x;
-        y -= dx*camera.up.x;
+        x += dx * camera.right.x;
+        y -= dx * camera.up.x;
       }
     }
     canvas.save();
@@ -1004,16 +1026,23 @@ class _ShadedGrid {
     canvas.restore();
   }
 
-  void draw(Canvas canvas, _CameraBasis camera, double pixelRatio,
-      int count, List<_DrawOp> ops, int start, int end) {
+  void draw(
+    Canvas canvas,
+    _CameraBasis camera,
+    double pixelRatio,
+    int count,
+    List<_DrawOp> ops,
+    int start,
+    int end,
+  ) {
     final scale = camera.focal;
     final shape = _slot(camera);
     final guide = ops[start].color == const Color(0xffffc873);
     canvas.save();
     canvas.scale(scale);
-    if (!guide && SlotBatch.supports(count,scale,pixelRatio)) {
+    if (!guide && SlotBatch.supports(count, scale, pixelRatio)) {
       _batch.prepare(shape, scale, pixelRatio, count);
-      for (var i=start;i<end;i++) {
+      for (var i = start; i < end; i++) {
         _batch.add(Offset(ops[i].x0 / scale, ops[i].y0 / scale));
       }
       _batch.flush(canvas);
@@ -1023,11 +1052,11 @@ class _ShadedGrid {
         shape.paint(Canvas(recorder), scale);
         _vector = recorder.endRecording();
       }
-      for (var i=start;i<end;i++) {
+      for (var i = start; i < end; i++) {
         canvas.save();
-        canvas.translate(ops[i].x0 / scale,ops[i].y0 / scale);
+        canvas.translate(ops[i].x0 / scale, ops[i].y0 / scale);
         if (guide) {
-          shape.paint(canvas,scale,guide:true);
+          shape.paint(canvas, scale, guide: true);
         } else {
           canvas.drawPicture(_vector!);
         }
@@ -1127,7 +1156,8 @@ class _VoxelWorldPainter extends CustomPainter {
     this.glbMesh,
     this.glbTriCells,
     this.glbWorldVerts,
-  }) : shadedSlots = orbit.current.orthographic, super(repaint: orbit);
+  }) : shadedSlots = orbit.current.orthographic,
+       super(repaint: orbit);
 
   final bool shadedSlots;
   final NonogramPuzzle puzzle;
@@ -1313,7 +1343,8 @@ class _VoxelWorldPainter extends CustomPainter {
     // Identical translucent strokes commute. On an empty board only the
     // pedestal needs depth sorting. Keep the general path for animated pieces.
     if (empty &&
-        (!camera.orthographic || SlotBatch.supports(n * puzzle.height, camera.focal, pixelRatio)) &&
+        (!camera.orthographic ||
+            SlotBatch.supports(n * puzzle.height, camera.focal, pixelRatio)) &&
         !guideFirstBlock &&
         !completed &&
         pendingCell == null &&
@@ -1321,7 +1352,14 @@ class _VoxelWorldPainter extends CustomPainter {
       if (rebuild) ops.sort(_byDepth);
       _draw(canvas, ops, 0, ops.length);
       if (camera.orthographic) {
-        cache.shaded.drawGrid(canvas,camera,pixelRatio,n,puzzle.height,visible);
+        cache.shaded.drawGrid(
+          canvas,
+          camera,
+          pixelRatio,
+          n,
+          puzzle.height,
+          visible,
+        );
       } else {
         cache.wire.drawGrid(canvas, camera, n, puzzle.height, visible, rebuild);
       }
@@ -1373,8 +1411,10 @@ class _VoxelWorldPainter extends CustomPainter {
         if (camera.orthographic) {
           center = camera.project(cageCenter)!.offset;
           final radius = camera.focal * .8;
-          if (center.dx < visible.left-radius || center.dx > visible.right+radius ||
-              center.dy < visible.top-radius || center.dy > visible.bottom+radius) {
+          if (center.dx < visible.left - radius ||
+              center.dx > visible.right + radius ||
+              center.dy < visible.top - radius ||
+              center.dy > visible.bottom + radius) {
             continue;
           }
         } else if (!cache.wire.project(slot, camera, cx, padY, visible)) {
@@ -1469,7 +1509,15 @@ class _VoxelWorldPainter extends CustomPainter {
           i++;
         }
         if (camera.orthographic) {
-          cache.shaded.draw(canvas, camera, pixelRatio, puzzle.size * puzzle.height, ops, from, i+1);
+          cache.shaded.draw(
+            canvas,
+            camera,
+            pixelRatio,
+            puzzle.size * puzzle.height,
+            ops,
+            from,
+            i + 1,
+          );
         } else {
           cache.wire.draw(canvas, ops, from, i + 1);
         }

@@ -87,25 +87,29 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
 
-    final shaded=GameSettingsController()..value=const GameSettings(hexSlots:true);
+    final shaded = GameSettingsController()
+      ..value = const GameSettings(hexSlots: true);
     addTearDown(shaded.dispose);
     for (final fill in [false, true]) {
-      final board=VoxelCanvas3D(
-          puzzle: p,
-          placed: [
-            for (final layer in p.layers)
-              fill ? layer.single : List<OreType?>.filled(p.size, null),
-          ],
-          pendingCell: null,
-          pendingOre: null,
-          placementProgress: 1,
-          completed: false,
-          explosion: null,
-          onPlatformCellTap: (_, _) {},
-        );
-      await measure(fill ? 'nano-built' : 'nano-empty', board,toggle:true);
-      await measure(fill ? 'nano-shaded-built' : 'nano-shaded-empty',
-          GameSettingsScope(controller:shaded,child:board),toggle:true);
+      final board = VoxelCanvas3D(
+        puzzle: p,
+        placed: [
+          for (final layer in p.layers)
+            fill ? layer.single : List<OreType?>.filled(p.size, null),
+        ],
+        pendingCell: null,
+        pendingOre: null,
+        placementProgress: 1,
+        completed: false,
+        explosion: null,
+        onPlatformCellTap: (_, _) {},
+      );
+      await measure(fill ? 'nano-built' : 'nano-empty', board, toggle: true);
+      await measure(
+        fill ? 'nano-shaded-built' : 'nano-shaded-empty',
+        GameSettingsScope(controller: shaded, child: board),
+        toggle: true,
+      );
       await measure(
         fill ? 'hex-built' : 'hex-empty',
         FreeView(

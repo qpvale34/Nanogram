@@ -144,78 +144,106 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final shaded in [false,true]) {
-    testWidgets('Fast swipe crosses all 19 slots in order (shaded: $shaded)', (tester) async {
-    final puzzle = kBuiltInPuzzles.last;
-    final hits = <(int, int)>[];
-    final controller = GameSettingsController()..value=GameSettings(hexSlots:shaded);
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      GameSettingsScope(controller:controller,child:MaterialApp(
-        home: Scaffold(
-          body: VoxelCanvas3D(
-            puzzle: puzzle,
-            placed: List.generate(
-              puzzle.height,
-              (_) => List.filled(puzzle.size, null),
+  for (final shaded in [false, true]) {
+    testWidgets('Fast swipe crosses all 19 slots in order (shaded: $shaded)', (
+      tester,
+    ) async {
+      final puzzle = kBuiltInPuzzles.last;
+      final hits = <(int, int)>[];
+      final controller = GameSettingsController()
+        ..value = GameSettings(hexSlots: shaded);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        GameSettingsScope(
+          controller: controller,
+          child: MaterialApp(
+            home: Scaffold(
+              body: VoxelCanvas3D(
+                puzzle: puzzle,
+                placed: List.generate(
+                  puzzle.height,
+                  (_) => List.filled(puzzle.size, null),
+                ),
+                pendingCell: null,
+                pendingOre: null,
+                placementProgress: 0,
+                completed: false,
+                explosion: null,
+                onPlatformCellTap: (_, _) => fail('unexpected tap'),
+                onStroke: hits.addAll,
+              ),
             ),
-            pendingCell: null,
-            pendingOre: null,
-            placementProgress: 0,
-            completed: false,
-            explosion: null,
-            onPlatformCellTap: (_, _) => fail('unexpected tap'),
-            onStroke: hits.addAll,
           ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final board = find.byType(VoxelCanvas3D);
-    final state = tester.state<VoxelCanvas3DState>(board);
-    Offset point(int x) =>
-        tester.getTopLeft(board) + state.getPlatformCellScreenCenter(9, x)!;
-    final swipe = await tester.startGesture(point(0));
-    await swipe.moveTo(point(18));
-    await swipe.up();
-    expect(hits, List.generate(19, (x) => (9, x)));
-  });
-
+      );
+      await tester.pumpAndSettle();
+      final board = find.byType(VoxelCanvas3D);
+      final state = tester.state<VoxelCanvas3DState>(board);
+      Offset point(int x) =>
+          tester.getTopLeft(board) + state.getPlatformCellScreenCenter(9, x)!;
+      final swipe = await tester.startGesture(point(0));
+      await swipe.moveTo(point(18));
+      await swipe.up();
+      expect(hits, List.generate(19, (x) => (9, x)));
+    });
   }
 
-  testWidgets('Shaded slots stay aligned after switching, placing and rotating', (tester) async {
-    final puzzle=kBuiltInPuzzles.last;
-    await tester.runAsync(()=>GlbLoader.fromAsset(puzzle.glbAssetPath));
-    final settings=GameSettingsController();
-    addTearDown(settings.dispose);
-    final board=find.byType(VoxelCanvas3D);
-    final placed=[for(final level in puzzle.layers) List<OreType?>.of(level.single)];
-    for (final row in placed) {
-      for(var c=0;c<row.length;c+=2) { row[c]=null; }
-    }
-    final taps=<(int,int)>[];
-    await tester.pumpWidget(GameSettingsScope(controller:settings,child:MaterialApp(home:Scaffold(body:VoxelCanvas3D(
-      puzzle:puzzle,placed:placed, pendingCell:null,pendingOre:null,placementProgress:1,
-      completed:false,explosion:null,onPlatformCellTap:(r,c)=>taps.add((r,c)),
-    )))));
-    await tester.pumpAndSettle();
-    final state=tester.state<VoxelCanvas3DState>(board);
-    Offset at(int r,int c)=>tester.getTopLeft(board)+state.getPlatformCellScreenCenter(r,c)!;
-    final old=at(9,2);
-    settings.value=const GameSettings(hexSlots:true);
-    await tester.pump();
-    expect(at(9,2),isNot(old));
-    await tester.tapAt(at(9,2));
-    await tester.drag(board,const Offset(55,0));
-    await tester.pump();
-    await tester.tapAt(at(8,14));
-    expect(taps,[(9,2),(8,14)]);
-    settings.value=const GameSettings();
-    await tester.pump();
-    await tester.tapAt(at(10,6));
-    expect(taps.last,(10,6));
-    expect(tester.takeException(),isNull);
-  });
+  testWidgets(
+    'Shaded slots stay aligned after switching, placing and rotating',
+    (tester) async {
+      final puzzle = kBuiltInPuzzles.last;
+      await tester.runAsync(() => GlbLoader.fromAsset(puzzle.glbAssetPath));
+      final settings = GameSettingsController();
+      addTearDown(settings.dispose);
+      final board = find.byType(VoxelCanvas3D);
+      final placed = [
+        for (final level in puzzle.layers) List<OreType?>.of(level.single),
+      ];
+      for (final row in placed) {
+        for (var c = 0; c < row.length; c += 2) {
+          row[c] = null;
+        }
+      }
+      final taps = <(int, int)>[];
+      await tester.pumpWidget(
+        GameSettingsScope(
+          controller: settings,
+          child: MaterialApp(
+            home: Scaffold(
+              body: VoxelCanvas3D(
+                puzzle: puzzle,
+                placed: placed,
+                pendingCell: null,
+                pendingOre: null,
+                placementProgress: 1,
+                completed: false,
+                explosion: null,
+                onPlatformCellTap: (r, c) => taps.add((r, c)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final state = tester.state<VoxelCanvas3DState>(board);
+      Offset at(int r, int c) =>
+          tester.getTopLeft(board) + state.getPlatformCellScreenCenter(r, c)!;
+      final old = at(9, 2);
+      settings.value = const GameSettings(hexSlots: true);
+      await tester.pump();
+      expect(at(9, 2), isNot(old));
+      await tester.tapAt(at(9, 2));
+      await tester.drag(board, const Offset(55, 0));
+      await tester.pump();
+      await tester.tapAt(at(8, 14));
+      expect(taps, [(9, 2), (8, 14)]);
+      settings.value = const GameSettings();
+      await tester.pump();
+      await tester.tapAt(at(10, 6));
+      expect(taps.last, (10, 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Manual selection, fast fill, retracing and first error', (
     tester,
