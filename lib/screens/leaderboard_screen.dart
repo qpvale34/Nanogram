@@ -64,7 +64,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   final _expanded = <bool>{};
   bool _busy = false;
 
-  void _reload() => setState(() => _scores = _records());
+  void _reload() {
+    final scores = _records();
+    setState(() {
+      _scores = scores;
+    });
+  }
 
   Future<void> _trash() async {
     GameFeedback.button(context);
@@ -243,7 +248,11 @@ class _TrashScreenState extends State<_TrashScreen> {
 
   void _reload() {
     _expiry?.cancel();
-    if (mounted) setState(() => _items = _load());
+    if (!mounted) return;
+    final items = _load();
+    setState(() {
+      _items = items;
+    });
   }
 
   @override

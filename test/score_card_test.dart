@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/screens/player_screen.dart';
@@ -13,6 +14,15 @@ import 'package:reklam_getirisi_uygulamasi/services/score_trash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const font = String.fromEnvironment('SCORE_FONT');
+  if (font.isNotEmpty) {
+    setUpAll(() async {
+      final loader = FontLoader('Roboto')
+        ..addFont(File(font).readAsBytes().then((data) => ByteData.sublistView(data)));
+      await loader.load();
+    });
+  }
   test(
     'Loading a finished Hekzagram save cannot reinstate a purged record',
     () async {

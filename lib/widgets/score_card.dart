@@ -194,6 +194,7 @@ class _ScoreCard extends StatelessWidget {
           painter: _OrbitLines(accent),
           child: DefaultTextStyle(
             style: const TextStyle(
+              fontFamily: 'Roboto',
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
@@ -227,8 +228,8 @@ class _ScoreCard extends StatelessWidget {
                       : IgnorePointer(
                           child: Glb3DViewer.fromMesh(
                             mesh: model!,
-                            frontPreview: true,
-                            initialZoom: 1.37,
+                            frontPreview: !entry.hex,
+                            initialZoom: entry.hex ? 1.34 : 1.5,
                           ),
                         ),
                 ),
