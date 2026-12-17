@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../free/blueprints.dart';
 import '../free/free_mesh.dart';
 import '../l10n/language.dart';
@@ -19,15 +21,21 @@ const _logo = AssetImage('docs/play/icon.png');
 Future<ByteData> scoreCardPng(RenderRepaintBoundary boundary) async {
   final image = await boundary.toImage(pixelRatio: 3);
   try {
-    return (await image.toByteData(format:ui.ImageByteFormat.png))!;
+    return (await image.toByteData(format: ui.ImageByteFormat.png))!;
   } finally {
     image.dispose();
   }
 }
 
 class ScorePreview extends StatefulWidget {
-  const ScorePreview({super.key, required this.player, required this.modelId,
-    required this.title, required this.score, required this.hex});
+  const ScorePreview({
+    super.key,
+    required this.player,
+    required this.modelId,
+    required this.title,
+    required this.score,
+    required this.hex,
+  });
   final String player, modelId, title;
   final int score;
   final bool hex;
@@ -47,7 +55,9 @@ class _ScorePreviewState extends State<ScorePreview> {
       final bp = blueprints.where((b) => b.id == widget.modelId).firstOrNull;
       if (bp != null) return (await FreeMesh.load(bp)).full;
     } else {
-      final puzzle = kBuiltInPuzzles.where((p) => p.id == widget.modelId).firstOrNull;
+      final puzzle = kBuiltInPuzzles
+          .where((p) => p.id == widget.modelId)
+          .firstOrNull;
       if (puzzle != null) return GlbLoader.fromAsset(puzzle.glbAssetPath);
     }
     return null;
@@ -56,60 +66,97 @@ class _ScorePreviewState extends State<ScorePreview> {
   Future<void> _share() async {
     if (_sharing) return;
     GameFeedback.button(context);
-    setState((){
+    setState(() {
       _sharing = true;
       _error = false;
     });
     try {
-      await precacheImage(_logo,context);
+      await precacheImage(_logo, context);
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      final boundary = _frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final boundary =
+          _frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final data = await scoreCardPng(boundary);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final box = context.findRenderObject()! as RenderBox;
-      await SharePlus.instance.share(ShareParams(
-        subject: 'Nanogram 3D',
-        files: [XFile.fromData(data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes),mimeType:'image/png')],
-        fileNameOverrides: ['nanogram-3d-${widget.score}.png'],
-        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
-      ));
+      await SharePlus.instance.share(
+        ShareParams(
+          subject: 'Nanogram 3D',
+          files: [
+            XFile.fromData(
+              data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+              mimeType: 'image/png',
+            ),
+          ],
+          fileNameOverrides: ['nanogram-3d-${widget.score}.png'],
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
     } catch (_) {
-      if (mounted) setState(()=>_error=true);
+      if (mounted) setState(() => _error = true);
     } finally {
-      if (mounted) setState(()=>_sharing=false);
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xff020c14),
-    appBar: AppBar(title: Text(context.tr('Skorunu paylaş','Share your score'))),
-    body: SafeArea(child: Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440),
-      child: FutureBuilder<GlbMeshData?>(
-        future: _model,
-        builder: (context,snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child:CircularProgressIndicator());
-          }
-          return Padding(padding: const EdgeInsets.fromLTRB(16,8,16,16), child: Column(
-            children: [
-              Expanded(child:FittedBox(child:RepaintBoundary(
-                key: _frame,
-                child: MediaQuery.withNoTextScaling(child: _ScoreCard(
-                  entry:widget, model:snapshot.data,
-                )),
-              ))),
-              if (_error) Text(context.tr('Paylaşılamadı. Tekrar dene.','Could not share. Try again.')),
-              const SizedBox(height:12),
-              NeonMenuButton(key:const ValueKey('send_score'),label:context.tr('Paylaş','Share'),
-                icon:Icons.share_rounded,highlighted:true,neonColor:_cyan, enabled:!_sharing,onTap:_share),
-            ],
-          ));
-        },
+    appBar: AppBar(
+      title: Text(context.tr('Skorunu paylaş', 'Share your score')),
+    ),
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: FutureBuilder<GlbMeshData?>(
+            future: _model,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        child: RepaintBoundary(
+                          key: _frame,
+                          child: MediaQuery.withNoTextScaling(
+                            child: _ScoreCard(
+                              entry: widget,
+                              model: snapshot.data,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_error)
+                      Text(
+                        context.tr(
+                          'Paylaşılamadı. Tekrar dene.',
+                          'Could not share. Try again.',
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    NeonMenuButton(
+                      key: const ValueKey('send_score'),
+                      label: context.tr('Paylaş', 'Share'),
+                      icon: Icons.share_rounded,
+                      highlighted: true,
+                      neonColor: _cyan,
+                      enabled: !_sharing,
+                      onTap: _share,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ),
-    ))),
+    ),
   );
 }
 
@@ -121,42 +168,127 @@ class _ScoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = entry.hex ? const Color(0xffbcadff) : _cyan;
-    final logo = Image(image:_logo,width:38,height:38,filterQuality:FilterQuality.high);
+    final logo = Image(
+      image: _logo,
+      width: 38,
+      height: 38,
+      filterQuality: FilterQuality.high,
+    );
     return SizedBox(
-      key:const ValueKey('score_card'),
-      width:360,height:450,
+      key: const ValueKey('score_card'),
+      width: 360,
+      height: 450,
       child: DecoratedBox(
-        decoration: BoxDecoration(gradient:RadialGradient(
-          center:const Alignment(0,-.43),radius:.85,
-          colors:[entry.hex ? const Color(0xff403676) : const Color(0xff105675),
-          const Color(0xff071a30),const Color(0xff020a16)],
-        )),
-        child:CustomPaint(painter:_OrbitLines(accent),child: DefaultTextStyle(
-          style:const TextStyle(fontWeight:FontWeight.w700,color:Colors.white),
-          child:Column(children:[
-            const SizedBox(height:20),
-            Row(mainAxisAlignment:MainAxisAlignment.center, children:[
-              logo,const SizedBox(width:9),
-              const Text('NANOGRAM 3D',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900,letterSpacing:1.4)),
-            ]),
-            SizedBox(height:166, width:260,child: model == null ?
-              const Icon(Icons.emoji_events_rounded,color:_gold,size:100):
-              IgnorePointer(child:Glb3DViewer.fromMesh(mesh:model!,frontPreview:true,initialZoom:1.37))),
-            SizedBox(height:24,width:308,child:FittedBox(fit:BoxFit.scaleDown,child:
-              Text('${entry.hex ? "Hekzagram 3D" : "Nanogram 3D"}   ·   ${entry.title}',style:TextStyle(color:accent,fontSize:15)))),
-            const SizedBox(height:9),
-            Text(entry.player,style:const TextStyle(fontSize:19,letterSpacing:3)),
-            SizedBox(width:298,height:69,child:FittedBox(fit:BoxFit.scaleDown,child:
-              Text('${entry.score}',style:const TextStyle(color:_gold,fontSize:64,fontWeight:FontWeight.w900,height:1.04,
-                shadows:[Shadow(color:Color(0x66ffb64a), blurRadius:16)])))),
-            const SizedBox(height:14),
-            Text(context.tr('Hey, skoruma bak!','Hey, check out my score!'),style:const TextStyle(fontSize:17)),
-            const SizedBox(height:4),
-            Text(context.tr('Beni geçebilir misin?','Can you beat me?'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900)),
-            const SizedBox(height:4),
-            Text(context.tr('İyi şanslar :)','Good luck :)'),style:TextStyle(fontSize:15,color:accent)),
-          ]),
-        )),
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -.43),
+            radius: .85,
+            colors: [
+              entry.hex ? const Color(0xff403676) : const Color(0xff105675),
+              const Color(0xff071a30),
+              const Color(0xff020a16),
+            ],
+          ),
+        ),
+        child: CustomPaint(
+          painter: _OrbitLines(accent),
+          child: DefaultTextStyle(
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    logo,
+                    const SizedBox(width: 9),
+                    const Text(
+                      'NANOGRAM 3D',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(
+                  height: 166,
+                  width: 260,
+                  child: model == null
+                      ? const Icon(
+                          Icons.emoji_events_rounded,
+                          color: _gold,
+                          size: 100,
+                        )
+                      : IgnorePointer(
+                          child: Glb3DViewer.fromMesh(
+                            mesh: model!,
+                            frontPreview: true,
+                            initialZoom: 1.37,
+                          ),
+                        ),
+                ),
+                SizedBox(
+                  height: 24,
+                  width: 308,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${entry.hex ? "Hekzagram 3D" : "Nanogram 3D"}   ·   ${entry.title}',
+                      style: TextStyle(color: accent, fontSize: 15),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  entry.player,
+                  style: const TextStyle(fontSize: 19, letterSpacing: 3),
+                ),
+                SizedBox(
+                  width: 298,
+                  height: 69,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${entry.score}',
+                      style: const TextStyle(
+                        color: _gold,
+                        fontSize: 64,
+                        fontWeight: FontWeight.w900,
+                        height: 1.04,
+                        shadows: [
+                          Shadow(color: Color(0x66ffb64a), blurRadius: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  context.tr('Hey, skoruma bak!', 'Hey, check out my score!'),
+                  style: const TextStyle(fontSize: 17),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('Beni geçebilir misin?', 'Can you beat me?'),
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('İyi şanslar :)', 'Good luck :)'),
+                  style: TextStyle(fontSize: 15, color: accent),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -166,21 +298,38 @@ class _OrbitLines extends CustomPainter {
   const _OrbitLines(this.accent);
   final Color accent;
   @override
-  void paint(Canvas canvas,Size size) {
-    final line = Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=accent.withValues(alpha:.38);
-    canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(8),const Radius.circular(20)),line);
-    const center=Offset(180,184);
-    for (final width in [214.0,250.0,282.0]) {
-      canvas.drawOval(Rect.fromCenter(center:center,width:width,height:width*.21),line);
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = accent.withValues(alpha: .38);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(8),
+        const Radius.circular(20),
+      ),
+      line,
+    );
+    const center = Offset(180, 184);
+    for (final width in [214.0, 250.0, 282.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(center: center, width: width, height: width * .21),
+        line,
+      );
     }
-    line.color=accent.withValues(alpha:.7);
-    for(var i=0;i<48;i++){
-      final t=math.pi*i/24;
-      final v=Offset(math.cos(t),math.sin(t)*.21);
-      canvas.drawLine(center+v*141,center+v*(i%4==0?149:145),line);
+    line.color = accent.withValues(alpha: .7);
+    for (var i = 0; i < 48; i++) {
+      final t = math.pi * i / 24;
+      final v = Offset(math.cos(t), math.sin(t) * .21);
+      canvas.drawLine(
+        center + v * 141,
+        center + v * (i % 4 == 0 ? 149 : 145),
+        line,
+      );
     }
-    canvas.drawLine(const Offset(70,345),const Offset(290,345),line);
+    canvas.drawLine(const Offset(70, 345), const Offset(290, 345), line);
   }
+
   @override
-  bool shouldRepaint(_OrbitLines old) => old.accent!=accent;
+  bool shouldRepaint(_OrbitLines old) => old.accent != accent;
 }

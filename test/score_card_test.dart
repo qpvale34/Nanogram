@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,62 +13,78 @@ import 'package:reklam_getirisi_uygulamasi/services/score_trash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('Loading a finished Hekzagram save cannot reinstate a purged record',() async {
-    SharedPreferences.setMockInitialValues({});
-    final store = FreeStore('ADA');
-    final model=blueprints.first;
-    await store.save(model,model.cells.keys.toSet());
-    await ScoreTrash.move('hex_record:ADA:${model.id}');
-    await ScoreTrash.purge((await ScoreTrash.list()).single);
-    final run=(await store.loadRuns([model]))[model.id]!;
-    expect(run.best,isNull);
-    expect(run.won,isTrue);
-    expect(run.placed.length,model.cells.length);
-    await store.save(model,{},seconds:0);
-    await store.save(model,model.cells.keys.toSet());
-    expect((await store.loadRuns([model]))[model.id]!.best,isNotNull);
-  });
+  test(
+    'Loading a finished Hekzagram save cannot reinstate a purged record',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = FreeStore('ADA');
+      final model = blueprints.first;
+      await store.save(model, model.cells.keys.toSet());
+      await ScoreTrash.move('hex_record:ADA:${model.id}');
+      await ScoreTrash.purge((await ScoreTrash.list()).single);
+      final run = (await store.loadRuns([model]))[model.id]!;
+      expect(run.best, isNull);
+      expect(run.won, isTrue);
+      expect(run.placed.length, model.cells.length);
+      await store.save(model, {}, seconds: 0);
+      await store.save(model, model.cells.keys.toSet());
+      expect((await store.loadRuns([model]))[model.id]!.best, isNotNull);
+    },
+  );
 
-  for (final hex in [false,true]) {
-    testWidgets('Score PNG contains only selected record, hex=$hex',(tester) async {
-      await tester.binding.setSurfaceSize(const Size(320,568));
-      addTearDown(()=>tester.binding.setSurfaceSize(null));
-      SharedPreferences.setMockInitialValues({'record:ADA:heart':1250,'hex_record:ECE:house':2600});
-      await tester.pumpWidget(const MaterialApp(home:LeaderboardScreen()));
+  for (final hex in [false, true]) {
+    testWidgets('Score PNG contains only selected record, hex=$hex', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      SharedPreferences.setMockInitialValues({
+        'record:ADA:heart': 1250,
+        'hex_record:ECE:house': 2600,
+      });
+      await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
       await tester.pumpAndSettle();
-      if(hex){
+      if (hex) {
         await tester.tap(find.text('Hekzagram 3D'));
         await tester.pumpAndSettle();
       }
-      final context=tester.element(find.byType(LeaderboardScreen));
+      final context = tester.element(find.byType(LeaderboardScreen));
       await tester.runAsync(() async {
-        if(hex){
+        if (hex) {
           await FreeMesh.load(blueprints.first);
-        }else{
+        } else {
           await GlbLoader.fromAsset('assets/models/heart_trophy.glb');
         }
-        await precacheImage(const AssetImage('docs/play/icon.png'),context);
+        await precacheImage(const AssetImage('docs/play/icon.png'), context);
       });
-      await tester.tap(find.byKey(ValueKey(hex?'share_hex_record:ECE:house':'share_record:ADA:heart')));
+      await tester.tap(
+        find.byKey(
+          ValueKey(
+            hex ? 'share_hex_record:ECE:house' : 'share_record:ADA:heart',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       final card = find.byKey(const ValueKey('score_card'));
-      expect(card,findsOneWidget);
-      expect(find.byType(Glb3DViewer),findsOneWidget);
-      expect(find.text(hex ? 'ECE':'ADA'),findsOneWidget);
-      expect(find.text(hex ? '2600':'1250'),findsOneWidget);
-      expect(find.text(hex ? 'ADA':'ECE'),findsNothing);
-      expect(find.text('Beni geçebilir misin?'),findsOneWidget);
-      final render = tester.renderObject<RenderRepaintBoundary>(find.ancestor(of:card,matching:find.byType(RepaintBoundary)).first);
+      expect(card, findsOneWidget);
+      expect(find.byType(Glb3DViewer), findsOneWidget);
+      expect(find.text(hex ? 'ECE' : 'ADA'), findsOneWidget);
+      expect(find.text(hex ? '2600' : '1250'), findsOneWidget);
+      expect(find.text(hex ? 'ADA' : 'ECE'), findsNothing);
+      expect(find.text('Beni geçebilir misin?'), findsOneWidget);
+      final render = tester.renderObject<RenderRepaintBoundary>(
+        find.ancestor(of: card, matching: find.byType(RepaintBoundary)).first,
+      );
       await tester.runAsync(() async {
-        final bytes=await scoreCardPng(render);
-        expect(bytes.getUint32(0),0x89504e47);
-        expect(bytes.getUint32(16),1080);
-        expect(bytes.getUint32(20),1350);
-        if(const bool.fromEnvironment('CAPTURE_SCORE')){
+        final bytes = await scoreCardPng(render);
+        expect(bytes.getUint32(0), 0x89504e47);
+        expect(bytes.getUint32(16), 1080);
+        expect(bytes.getUint32(20), 1350);
+        if (const bool.fromEnvironment('CAPTURE_SCORE')) {
           await File('score-$hex.png').writeAsBytes(bytes.buffer.asUint8List());
         }
       });
-      expect(tester.takeException(),isNull);
+      expect(tester.takeException(), isNull);
     });
   }
 }

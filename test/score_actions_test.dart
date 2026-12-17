@@ -23,14 +23,23 @@ void main() {
 
         await pumpLeaderboard(tester);
 
-        expect(find.byKey(const ValueKey('share_record:ADA:heart')), findsOneWidget);
-        expect(find.byKey(const ValueKey('delete_record:ADA:heart')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('share_record:ADA:heart')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('delete_record:ADA:heart')),
+          findsOneWidget,
+        );
         expect(find.text('880'), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('delete_record:ADA:heart')));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('delete_record:ADA:heart')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('delete_record:ADA:heart')),
+          findsNothing,
+        );
         expect(find.text('880'), findsNothing);
 
         final prefsAfterDelete = await SharedPreferences.getInstance();
@@ -40,9 +49,14 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('score_trash')));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('restore_record:ADA:heart')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('restore_record:ADA:heart')),
+          findsOneWidget,
+        );
 
-        await tester.tap(find.byKey(const ValueKey('restore_record:ADA:heart')));
+        await tester.tap(
+          find.byKey(const ValueKey('restore_record:ADA:heart')),
+        );
         await tester.pumpAndSettle();
 
         // Stays in trash page after restore.
@@ -52,7 +66,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(LeaderboardScreen), findsOneWidget);
-        expect(find.byKey(const ValueKey('share_record:ADA:heart')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('share_record:ADA:heart')),
+          findsOneWidget,
+        );
         expect(find.text('880'), findsOneWidget);
 
         final prefsAfterRestore = await SharedPreferences.getInstance();
@@ -61,44 +78,52 @@ void main() {
       },
     );
 
-    testWidgets(
-      'purge requires purge_confirm and isolates other mode',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({
-          'record:ADA:heart': 880,
-          'hex_record:ECE:house': 520,
-        });
+    testWidgets('purge requires purge_confirm and isolates other mode', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'record:ADA:heart': 880,
+        'hex_record:ECE:house': 520,
+      });
 
-        await pumpLeaderboard(tester);
+      await pumpLeaderboard(tester);
 
-        await tester.tap(find.byKey(const ValueKey('delete_record:ADA:heart')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('delete_record:ADA:heart')));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('score_trash')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('score_trash')));
+      await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('purge_record:ADA:heart')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('purge_record:ADA:heart')),
+        findsOneWidget,
+      );
 
-        await tester.tap(find.byKey(const ValueKey('purge_record:ADA:heart')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('purge_record:ADA:heart')));
+      await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('purge_confirm')), findsOneWidget);
+      expect(find.byKey(const ValueKey('purge_confirm')), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('purge_confirm')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('purge_confirm')));
+      await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('purge_record:ADA:heart')), findsNothing);
-        expect(find.byKey(const ValueKey('restore_record:ADA:heart')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('purge_record:ADA:heart')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('restore_record:ADA:heart')),
+        findsNothing,
+      );
 
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-        expect(find.text('880'), findsNothing);
+      expect(find.text('880'), findsNothing);
 
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.containsKey('record:ADA:heart'), isFalse);
-        expect(prefs.getInt('hex_record:ECE:house'), 520);
-      },
-    );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('record:ADA:heart'), isFalse);
+      expect(prefs.getInt('hex_record:ECE:house'), 520);
+    });
   });
 }

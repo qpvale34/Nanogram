@@ -168,9 +168,9 @@ class FreeStore {
     if (raw == null) return;
     try {
       final data = jsonDecode(raw);
-      if (data is Map<String,dynamic>) {
+      if (data is Map<String, dynamic>) {
         data['recordDeleted'] = true;
-        await _persist(prefs.setString(_modelKey(id),jsonEncode(data)));
+        await _persist(prefs.setString(_modelKey(id), jsonEncode(data)));
       }
     } on FormatException {
       // Corrupt model saves aren't used for score recovery.
@@ -211,7 +211,9 @@ class FreeStore {
     final ids = models.map((m) => m.id).toList();
     return _enqueue(() async {
       final prefs = await SharedPreferences.getInstance();
-      for (final key in prefs.getKeys().where((key) => key.startsWith('trash:hex_record:$player:'))) {
+      for (final key in prefs.getKeys().where(
+        (key) => key.startsWith('trash:hex_record:$player:'),
+      )) {
         await _persist(prefs.remove(key));
       }
       for (final id in ids) {

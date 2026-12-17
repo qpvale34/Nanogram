@@ -39,9 +39,7 @@ void main() {
     });
 
     test('30-day exact expiry removes items at exactly 30 days', () async {
-      SharedPreferences.setMockInitialValues({
-        'record:ADA:heart': 210,
-      });
+      SharedPreferences.setMockInitialValues({'record:ADA:heart': 210});
 
       final deletedAt = DateTime.utc(2026, 1, 1, 0, 0, 0);
       await ScoreTrash.move('record:ADA:heart', now: deletedAt);
@@ -86,9 +84,7 @@ void main() {
     });
 
     test('purge permanently deletes item without restoring', () async {
-      SharedPreferences.setMockInitialValues({
-        'record:ADA:heart': 190,
-      });
+      SharedPreferences.setMockInitialValues({'record:ADA:heart': 190});
 
       final t0 = DateTime.utc(2026, 3, 1, 8, 0, 0);
       await ScoreTrash.move('record:ADA:heart', now: t0);
