@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../test/drag_test.dart' as drag;
+
 import 'package:flutter/services.dart';
 
 void main() {
@@ -11,7 +12,9 @@ void main() {
     final size = tester.view.physicalSize;
     expect(size.height, greaterThan(size.width));
   });
-  testWidgets('Android accepts menu, placement and error haptics', (tester) async {
+  testWidgets('Android accepts menu, placement and error haptics', (
+    tester,
+  ) async {
     await HapticFeedback.selectionClick();
     await HapticFeedback.lightImpact();
     await HapticFeedback.heavyImpact();

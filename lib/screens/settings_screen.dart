@@ -809,13 +809,28 @@ class _SlotStylePage extends StatelessWidget {
           for (final hex in [false, true]) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(hex ? 'Hekzagram 3D' : 'Nanogram 3D', style: TextStyle(color: accent,fontWeight: FontWeight.bold, fontSize: 17)),
+              child: Text(
+                hex ? 'Hekzagram 3D' : 'Nanogram 3D',
+                style: TextStyle(
+                  color: accent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
+              ),
             ),
             for (final shaded in [false, true]) ...[
               _SlotStyleOptionRow(
-                buttonKey: ValueKey(hex ? (shaded ? 'hex_board_shaded':'hex_board_wire') : (shaded ? 'slots_hex':'slots_nano')),
-                label: shaded ? context.tr('Gölgeli yüzeyler', 'Shaded surfaces') : context.tr('Çizgili yüzeyler', 'Lined surfaces'),
-                selected: shaded == (hex ? !settings.hexBoardWire : settings.hexSlots),
+                buttonKey: ValueKey(
+                  hex
+                      ? (shaded ? 'hex_board_shaded' : 'hex_board_wire')
+                      : (shaded ? 'slots_hex' : 'slots_nano'),
+                ),
+                label: shaded
+                    ? context.tr('Gölgeli yüzeyler', 'Shaded surfaces')
+                    : context.tr('Çizgili yüzeyler', 'Lined surfaces'),
+                selected:
+                    shaded ==
+                    (hex ? !settings.hexBoardWire : settings.hexSlots),
                 accent: accent,
                 hex: shaded,
                 onTap: () {
@@ -858,9 +873,20 @@ class _SlotStyleOptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: NeonMenuButton(key: buttonKey, label: label, icon: selected ? Icons.check_circle_rounded : (hex ? Icons.hexagon_outlined : Icons.grid_on_rounded),highlighted: selected,neonColor: accent,onTap: onTap)),
-        const SizedBox(width:12),
-        SizedBox(width:64,height:64,child:SlotStyleSample(hex:hex)),
+        Expanded(
+          child: NeonMenuButton(
+            key: buttonKey,
+            label: label,
+            icon: selected
+                ? Icons.check_circle_rounded
+                : (hex ? Icons.hexagon_outlined : Icons.grid_on_rounded),
+            highlighted: selected,
+            neonColor: accent,
+            onTap: onTap,
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(width: 64, height: 64, child: SlotStyleSample(hex: hex)),
       ],
     );
   }

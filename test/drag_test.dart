@@ -92,7 +92,10 @@ void main() {
     await tester.pumpAndSettle();
     final thumb = find.byKey(const ValueKey('trophy_preview_hold'));
     expect(tester.getSize(thumb), const Size(80, 68));
-    expect(tester.getSize(find.byKey(const ValueKey('workbench'))).height, lessThan(145));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('workbench'))).height,
+      lessThan(145),
+    );
     final ore = find.byKey(const ValueKey('ore_tray_ruby'));
     expect(find.descendant(of: ore, matching: find.byType(Text)), findsNothing);
     await tester.longPress(ore);
@@ -295,39 +298,42 @@ void main() {
   });
 
   for (final wire in [false, true]) {
-  testWidgets('Hekzagram skips full slots during a swipe (wire: $wire)', (
-    tester,
-  ) async {
-    const piece = (OreType.ruby, BlockShape.cube, 0);
-    final model = Blueprint('sweep', 'Sweep', {
-      for (var x = -2; x <= 2; x++) (x, 0, 0): piece,
-    });
-    await tester.runAsync(() => FreeMesh.load(model));
-    final hits = <Cell>[];
-    await tester.pumpWidget(
-      GameSettingsScope(controller: GameSettingsController()..value=GameSettings(hexBoardWire:wire), child: MaterialApp(
-        home: Scaffold(
-          body: FreeView(
-            model: model,
-            placed: const {(0, 0, 0)},
-            tool: piece.tool,
-            onCell: (_) => fail('unexpected tap'),
-            onStroke: hits.addAll,
+    testWidgets('Hekzagram skips full slots during a swipe (wire: $wire)', (
+      tester,
+    ) async {
+      const piece = (OreType.ruby, BlockShape.cube, 0);
+      final model = Blueprint('sweep', 'Sweep', {
+        for (var x = -2; x <= 2; x++) (x, 0, 0): piece,
+      });
+      await tester.runAsync(() => FreeMesh.load(model));
+      final hits = <Cell>[];
+      await tester.pumpWidget(
+        GameSettingsScope(
+          controller: GameSettingsController()
+            ..value = GameSettings(hexBoardWire: wire),
+          child: MaterialApp(
+            home: Scaffold(
+              body: FreeView(
+                model: model,
+                placed: const {(0, 0, 0)},
+                tool: piece.tool,
+                onCell: (_) => fail('unexpected tap'),
+                onStroke: hits.addAll,
+              ),
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final board = find.byType(FreeView);
-    final view = FreeProjection(model, tester.getSize(board), .52, .36);
-    Offset cell(int x) => tester.getTopLeft(board) + view.centerOf((x, 0, 0));
-    final swipe = await tester.startGesture(cell(-2));
-    await swipe.moveTo(cell(2));
-    await swipe.moveTo(cell(-2));
-    await swipe.up();
-    expect(hits, [(-2, 0, 0), (-1, 0, 0), (1, 0, 0), (2, 0, 0)]);
-  });
-
+      );
+      await tester.pumpAndSettle();
+      final board = find.byType(FreeView);
+      final view = FreeProjection(model, tester.getSize(board), .52, .36);
+      Offset cell(int x) => tester.getTopLeft(board) + view.centerOf((x, 0, 0));
+      final swipe = await tester.startGesture(cell(-2));
+      await swipe.moveTo(cell(2));
+      await swipe.moveTo(cell(-2));
+      await swipe.up();
+      expect(hits, [(-2, 0, 0), (-1, 0, 0), (1, 0, 0), (2, 0, 0)]);
+    });
   }
   testWidgets('Single-finger horizontal drag rotates both boards yaw', (
     tester,

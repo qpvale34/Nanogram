@@ -89,8 +89,6 @@ void main() {
     expect(find.text('Çizgili yüzeyler'), findsNWidgets(2));
     expect(find.text('Gölgeli yüzeyler'), findsNWidgets(2));
 
-
-
     final nanoButton = tester.widget<NeonMenuButton>(
       find.byKey(const ValueKey('slots_nano')),
     );
@@ -123,8 +121,6 @@ void main() {
     expect(find.text('Lined surfaces'), findsNWidgets(2));
     expect(find.text('Shaded surfaces'), findsNWidgets(2));
 
-
-
     await tester.tap(find.byKey(const ValueKey('hex_board_wire')));
     await tester.pumpAndSettle();
     expect(controller.value.hexBoardWire, isTrue);
@@ -137,7 +133,9 @@ void main() {
     );
     expect(
       tester
-          .widget<NeonMenuButton>(find.byKey(const ValueKey('hex_board_shaded')))
+          .widget<NeonMenuButton>(
+            find.byKey(const ValueKey('hex_board_shaded')),
+          )
           .highlighted,
       isFalse,
     );

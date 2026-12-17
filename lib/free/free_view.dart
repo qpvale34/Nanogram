@@ -124,8 +124,11 @@ class FreeProjection {
   // Keep the full picking volume even when only its outline is visible.
   late final SlotShape _cage;
   late final SlotShape _wire = SlotShape(
-    (x,y,z) => _camera.project(_Vec(x,y,z)),
-    _camera.eye.x, _camera.eye.y, _camera.eye.z, wire: true,
+    (x, y, z) => _camera.project(_Vec(x, y, z)),
+    _camera.eye.x,
+    _camera.eye.y,
+    _camera.eye.z,
+    wire: true,
   );
   final _layers = <_Layer>[];
   late final Offset origin;

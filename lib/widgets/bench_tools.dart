@@ -125,7 +125,10 @@ class _BenchToolsDialog extends StatelessWidget {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 6),
                     activeThumbColor: _cyanAccent,
                     title: Text(
-                      context.tr('Model kendi etrafında dönsün', 'Spin the model automatically'),
+                      context.tr(
+                        'Model kendi etrafında dönsün',
+                        'Spin the model automatically',
+                      ),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,

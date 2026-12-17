@@ -13,11 +13,11 @@ void main() {
     hapticCalls = <String?>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'HapticFeedback.vibrate') {
-        hapticCalls.add(call.arguments as String?);
-      }
-      return null;
-    });
+          if (call.method == 'HapticFeedback.vibrate') {
+            hapticCalls.add(call.arguments as String?);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -51,74 +51,70 @@ void main() {
   }
 
   group('GameFeedback haptics', () {
-    testWidgets('menu haptics enabled triggers selectionClick even when game haptics disabled',
-        (tester) async {
-      final context = await pumpWithSettings(
-        tester,
-        const GameSettings(
-          menuHapticsEnabled: true,
-          hapticsEnabled: false,
-        ),
-      );
+    testWidgets(
+      'menu haptics enabled triggers selectionClick even when game haptics disabled',
+      (tester) async {
+        final context = await pumpWithSettings(
+          tester,
+          const GameSettings(menuHapticsEnabled: true, hapticsEnabled: false),
+        );
 
-      await GameFeedback.button(context);
+        await GameFeedback.button(context);
 
-      expect(hapticCalls, ['HapticFeedbackType.selectionClick']);
-    });
+        expect(hapticCalls, ['HapticFeedbackType.selectionClick']);
+      },
+    );
 
-    testWidgets('menu haptics disabled suppresses selectionClick even when game haptics enabled',
-        (tester) async {
-      final context = await pumpWithSettings(
-        tester,
-        const GameSettings(
-          menuHapticsEnabled: false,
-          hapticsEnabled: true,
-        ),
-      );
+    testWidgets(
+      'menu haptics disabled suppresses selectionClick even when game haptics enabled',
+      (tester) async {
+        final context = await pumpWithSettings(
+          tester,
+          const GameSettings(menuHapticsEnabled: false, hapticsEnabled: true),
+        );
 
-      await GameFeedback.button(context);
+        await GameFeedback.button(context);
 
-      expect(hapticCalls, isEmpty);
-    });
+        expect(hapticCalls, isEmpty);
+      },
+    );
 
-    testWidgets('game haptics enabled triggers impacts even when menu haptics disabled',
-        (tester) async {
-      final context = await pumpWithSettings(
-        tester,
-        const GameSettings(
-          menuHapticsEnabled: false,
-          hapticsEnabled: true,
-        ),
-      );
+    testWidgets(
+      'game haptics enabled triggers impacts even when menu haptics disabled',
+      (tester) async {
+        final context = await pumpWithSettings(
+          tester,
+          const GameSettings(menuHapticsEnabled: false, hapticsEnabled: true),
+        );
 
-      await GameFeedback.block(context);
-      GameFeedback.confirmPlacement(context);
-      GameFeedback.rejectPlacement(context);
-      await tester.pump();
+        await GameFeedback.block(context);
+        GameFeedback.confirmPlacement(context);
+        GameFeedback.rejectPlacement(context);
+        await tester.pump();
 
-      expect(hapticCalls, [
-        'HapticFeedbackType.lightImpact',
-        'HapticFeedbackType.lightImpact',
-        'HapticFeedbackType.heavyImpact',
-      ]);
-    });
+        expect(hapticCalls, [
+          'HapticFeedbackType.lightImpact',
+          'HapticFeedbackType.lightImpact',
+          'HapticFeedbackType.heavyImpact',
+        ]);
+      },
+    );
 
-    testWidgets('game haptics disabled suppresses impacts even when menu haptics enabled',
-        (tester) async {
-      final context = await pumpWithSettings(
-        tester,
-        const GameSettings(
-          menuHapticsEnabled: true,
-          hapticsEnabled: false,
-        ),
-      );
+    testWidgets(
+      'game haptics disabled suppresses impacts even when menu haptics enabled',
+      (tester) async {
+        final context = await pumpWithSettings(
+          tester,
+          const GameSettings(menuHapticsEnabled: true, hapticsEnabled: false),
+        );
 
-      await GameFeedback.block(context);
-      GameFeedback.confirmPlacement(context);
-      GameFeedback.rejectPlacement(context);
-      await tester.pump();
+        await GameFeedback.block(context);
+        GameFeedback.confirmPlacement(context);
+        GameFeedback.rejectPlacement(context);
+        await tester.pump();
 
-      expect(hapticCalls, isEmpty);
-    });
+        expect(hapticCalls, isEmpty);
+      },
+    );
   });
 }

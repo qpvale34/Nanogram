@@ -472,7 +472,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   void _liftCup() {
     if (complete && _wonAll) {
-    GameFeedback.block(context);
+      GameFeedback.block(context);
       final result = (
         score: run.score,
         seconds: run.seconds,

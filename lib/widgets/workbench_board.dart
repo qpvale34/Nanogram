@@ -227,7 +227,8 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                         width: 80,
                         height: 68,
                         child: GlbMeshIcon(
-                          mesh: GlbLoader.fromAsset(widget.puzzle.glbAssetPath), zoom: 1.85,
+                          mesh: GlbLoader.fromAsset(widget.puzzle.glbAssetPath),
+                          zoom: 1.85,
                         ),
                       ),
                     ),
@@ -254,7 +255,10 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                 ],
               ),
             ),
-            for (final row in [nanogramOres.take(5), if (widget.puzzle.stage >= 4) nanogramOres.skip(5)]) ...[
+            for (final row in [
+              nanogramOres.take(5),
+              if (widget.puzzle.stage >= 4) nanogramOres.skip(5),
+            ]) ...[
               const SizedBox(height: 4),
               SizedBox(
                 height: widget.puzzle.stage < 4 ? 56 : 50,
@@ -312,39 +316,53 @@ class MoldedOreTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = ore.topColor;
-    return Semantics(button: true, selected: selected, label: label, child: Tooltip(message: label, excludeFromSemantics: true, enableFeedback: false, child: GestureDetector(
-      key: trayKey,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.all(1),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0E457E) : const Color(0xFF145CA4),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? accent
-                : const Color(0xFF64B5F6).withValues(alpha: 0.45),
-            width: selected ? 1.8 : 1.0,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        enableFeedback: false,
+        child: GestureDetector(
+          key: trayKey,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.all(1),
+            decoration: BoxDecoration(
+              color: selected
+                  ? const Color(0xFF0E457E)
+                  : const Color(0xFF145CA4),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected
+                    ? accent
+                    : const Color(0xFF64B5F6).withValues(alpha: 0.45),
+                width: selected ? 1.8 : 1.0,
+              ),
+              boxShadow: selected
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.42),
+                        blurRadius: 6,
+                      ),
+                    ]
+                  : const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x33072445),
+                        blurRadius: 2,
+                        offset: Offset(0, 1),
+                      ),
+                    ],
+            ),
+            child: SizedBox.expand(
+              child: icon ?? TrophyOreIcon(ore: ore, puzzleId: puzzleId),
+            ),
           ),
-          boxShadow: selected
-              ? <BoxShadow>[
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.42),
-                    blurRadius: 6,
-                  ),
-                ]
-              : const <BoxShadow>[
-                  BoxShadow(
-                    color: Color(0x33072445),
-                    blurRadius: 2,
-                    offset: Offset(0, 1),
-                  ),
-                ],
         ),
-        child: SizedBox.expand(child: icon ?? TrophyOreIcon(ore: ore, puzzleId: puzzleId)),
       ),
-    )));
+    );
   }
 }
 
