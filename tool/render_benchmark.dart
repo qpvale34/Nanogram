@@ -90,12 +90,13 @@ void main() {
     final shaded = GameSettingsController()
       ..value = const GameSettings(hexSlots: true);
     addTearDown(shaded.dispose);
-    for (final fill in [false, true]) {
+    for (final mode in ['empty','mixed','built']) {
+      final fill=mode=='built';
       final board = VoxelCanvas3D(
         puzzle: p,
         placed: [
           for (final layer in p.layers)
-            fill ? layer.single : List<OreType?>.filled(p.size, null),
+             [for (var x=0;x<p.size;x++) if(fill || (mode=='mixed' && x.isEven)) layer.single[x] else null],
         ],
         pendingCell: null,
         pendingOre: null,
@@ -104,17 +105,17 @@ void main() {
         explosion: null,
         onPlatformCellTap: (_, _) {},
       );
-      await measure(fill ? 'nano-built' : 'nano-empty', board, toggle: true);
+      await measure('nano-$mode', board, toggle: true);
       await measure(
-        fill ? 'nano-shaded-built' : 'nano-shaded-empty',
+        'nano-shaded-$mode',
         GameSettingsScope(controller: shaded, child: board),
         toggle: true,
       );
       await measure(
-        fill ? 'hex-built' : 'hex-empty',
+        'hex-$mode',
         FreeView(
           model: h,
-          placed: fill ? h.cells.keys.toSet() : {},
+          placed: {for(final cell in h.cells.keys) if (fill || (mode=='mixed' && cell.$1.isEven)) cell},
           tool: null,
           onCell: (_) {},
           rotating: true,

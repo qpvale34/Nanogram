@@ -28,16 +28,10 @@ class SwipeFillButton extends StatelessWidget {
         message: '$label · $state',
         excludeFromSemantics: true,
         child: Material(
-          color: enabled ? const Color(0xff10384e) : const Color(0xff0a1727),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: color.withValues(alpha: enabled ? .85 : .35),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
+          type: MaterialType.transparency,
           child: InkWell(
             key: const ValueKey('swipe_fill_toggle'),
+            borderRadius: BorderRadius.circular(12),
             onTap: () {
               GameFeedback.button(context);
               GameSettingsScope.controllerOf(context).setSwipeFill(!enabled);
@@ -45,18 +39,33 @@ class SwipeFillButton extends StatelessWidget {
             child: SizedBox(
               width: 48,
               height: 48,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.swipe_rounded, size: 18, color: color),
-                  Icon(
-                    enabled
-                        ? Icons.toggle_on_rounded
-                        : Icons.toggle_off_rounded,
-                    size: 16,
-                    color: color,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: enabled
+                        ? const Color(0xff10384e)
+                        : const Color(0xff0a1727),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: color.withValues(alpha: enabled ? .85 : .35),
+                    ),
                   ),
-                ],
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.swipe_rounded, size: 18, color: color),
+                      Icon(
+                        enabled
+                            ? Icons.toggle_on_rounded
+                            : Icons.toggle_off_rounded,
+                        size: 16,
+                        color: color,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

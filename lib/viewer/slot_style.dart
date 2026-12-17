@@ -27,23 +27,7 @@ class _SamplePainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(scale);
-    if (hex) {
-      SlotShape(project, s * v, u, c * v).paint(canvas, scale / 1.6);
-    } else {
-      final pen = Paint()
-        ..strokeWidth = 1.35 / scale
-        ..color = const Color(0xbb7f9aad);
-      Offset point(int i) => project(
-        i.isOdd ? .43 : -.43,
-        i & 2 == 0 ? -.44 : .44,
-        i & 4 == 0 ? -.43 : .43,
-      );
-      for (var i = 0; i < 8; i++) {
-        for (final axis in const [1, 2, 4]) {
-          if (i & axis == 0) canvas.drawLine(point(i), point(i + axis), pen);
-        }
-      }
-    }
+    SlotShape(project, s*v,u,c*v,wire:!hex).paint(canvas,scale/1.6);
     canvas.restore();
   }
 
@@ -57,10 +41,10 @@ class SlotShape {
     Offset Function(double, double, double) project,
     double eyeX,
     double eyeY,
-    double eyeZ,
+    double eyeZ, {bool wire = false}
   ) {
-    const hw = .455;
-    const hh = .455;
+    final hw = wire ? .43 : .455;
+    final hh = wire ? .44 : .455;
     final points = [
       for (var i = 0; i < 8; i++)
         project(
@@ -69,6 +53,19 @@ class SlotShape {
           i & 4 == 0 ? -hw : hw,
         ),
     ];
+    if (wire) {
+      // Rasterize the twelve edges only once per view, just like the
+      // shaded sprite. Retain the vector outline for close inspection.
+      for (var i=0;i<8;i++) {
+        for (final axis in const [1,2,4]) {
+          if (i & axis == 0) {
+            _edges.add(points[i]);
+            _edges.add(points[i+axis]);
+          }
+        }
+      }
+      return;
+    }
     for (final (axis, direction) in [(1, eyeX), (2, eyeY), (4, eyeZ)]) {
       if (direction.abs() < 1e-7) continue;
       final start = direction > 0 ? axis : 0;
@@ -85,6 +82,12 @@ class SlotShape {
     }
   }
   void paint(Canvas c, double scale, {bool guide = false}) {
+    if (_edges.isNotEmpty) {
+      c.drawPoints(ui.PointMode.lines, _edges, Paint()
+        ..strokeWidth = 1/scale
+        ..color = guide ? const Color(0xffffc873) : const Color(0x887F9AAD));
+      return;
+    }
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .85 / scale
@@ -96,6 +99,7 @@ class SlotShape {
     }
   }
 
+  final _edges = <Offset>[];
   final faces = <Path>[];
   bool contains(Offset p) => faces.any((f) => f.contains(p));
 }

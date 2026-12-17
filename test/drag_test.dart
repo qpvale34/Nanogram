@@ -231,7 +231,7 @@ void main() {
       final old = at(9, 2);
       settings.value = const GameSettings(hexSlots: true);
       await tester.pump();
-      expect(at(9, 2), isNot(old));
+      expect(at(9, 2), old);
       await tester.tapAt(at(9, 2));
       await tester.drag(board, const Offset(55, 0));
       await tester.pump();

@@ -136,7 +136,6 @@ class VoxelExplosionState {
       up: normal.cross(horizontal),
       center: origin,
       focal: scale,
-      orthographic: true,
     );
     final renderer = _VoxelRenderer(camera);
     final ops = <_DrawOp>[];
@@ -217,14 +216,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   double _baseZoom = _heroZoom;
   Offset _pan = Offset.zero;
 
-  bool _hexSlots = false;
   bool _rotating = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _hexSlots = GameSettingsScope.of(context).hexSlots;
-  }
 
   Map<OreType, GlbMeshData> _blocks = {};
 
@@ -351,13 +343,12 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final _CameraBasis cam = _buildCameraBasis(size);
     final double padY = _pedestalTop + row + 0.5;
     final _Vec3 world = _Vec3(col - (widget.puzzle.size - 1) / 2.0, padY, 0);
-    final _ProjectedPoint? p = cam.project(world);
-    return p?.offset;
+    return cam.project(world);
   }
 
   _CameraBasis _buildCameraBasis(Size size) {
-    // Even the nearest platform corner must stay in front of the camera
-    // when a wide board rotates through a diagonal view.
+    // Both slot styles use the same parallel projection as Hekzagram.
+    // The eye still establishes depth and pedestal paint order.
     final r = math.max(19.0, widget.puzzle.size * 2.1);
     final double focusY = _pedestalTop + widget.puzzle.height * 0.42;
     final double cosP = math.cos(_pitch);
@@ -398,18 +389,15 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       for (final double x in [-halfWidth, halfWidth]) {
         for (final double z in [-halfDepth, halfDepth]) {
           final delta = _Vec3(x, y, z) - camPos;
-          final depth = _hexSlots ? 1.0 : delta.dot(forward);
           if (!base || widget.completed) {
             focal = math.min(
               focal,
               width *
-                  0.46 *
-                  depth /
-                  delta.dot(right).abs() /
+                  0.46 / delta.dot(right).abs() /
                   (widget.completed ? 1 : _heroZoom),
             );
           }
-          focal = math.min(focal, height * 0.47 * depth / delta.dot(up).abs());
+          focal = math.min(focal, height * 0.47 / delta.dot(up).abs());
         }
       }
     }
@@ -418,7 +406,6 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       forward: forward,
       right: right,
       up: up,
-      orthographic: _hexSlots,
       focal: focal * _zoom,
       center: Offset(width * 0.5 + _pan.dx, height * 0.5 + _pan.dy),
     );
@@ -428,8 +415,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final offset = point - cam.center;
     final shift =
         cam.right * (offset.dx / cam.focal) + cam.up * (-offset.dy / cam.focal);
-    final origin = cam.orthographic ? cam.camPos + shift : cam.camPos;
-    final ray = cam.orthographic ? cam.forward : cam.forward + shift;
+    final origin = cam.camPos + shift;
+    final ray = cam.forward;
     double closest = double.infinity;
     (int, int)? hit;
     // Only visit boxes crossed between the two faces of the board slab.
@@ -568,6 +555,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                       explosion: widget.explosion,
                       pendingBlock: _blocks[widget.pendingOre],
                       orbit: _orbit,
+                      shadedSlots: GameSettingsScope.of(context).hexSlots,
                       pixelRatio: MediaQuery.devicePixelRatioOf(context),
                       glbMesh: _glbMesh,
                       glbTriCells: _glbTriCells,
@@ -617,18 +605,17 @@ class _VoxelBackdropPainter extends CustomPainter {
     canvas.drawRect(fullRect, bgPaint);
 
     // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
-    final _ProjectedPoint? shadowCenter = camera.project(
+    final shadowCenter = camera.project(
       const _Vec3(0, -2.02, 0),
     );
-    if (shadowCenter != null) {
-      final double rx = (camera.focal * 3.15 / shadowCenter.depth).clamp(
+    final double rx = (camera.focal * 3.15).clamp(
         48.0,
         size.width * 0.72,
       );
       final double ry = rx * 0.26;
       canvas.drawOval(
         Rect.fromCenter(
-          center: shadowCenter.offset + const Offset(0, 10),
+          center: shadowCenter + const Offset(0, 10),
           width: rx * 2,
           height: ry * 2,
         ),
@@ -636,7 +623,6 @@ class _VoxelBackdropPainter extends CustomPainter {
           ..color = const Color(0xAA05070C)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
       );
-    }
   }
 
   @override
@@ -658,33 +644,14 @@ class _BoardGeometry {
       updated = Int32List(mesh.vertexCount);
 
   final GlbMeshData mesh;
-  // Group consecutive faces once. While orbiting, only visit ranges for
-  // occupied cells and the pedestal, in the exact original mesh order.
-  final _runs = <(int, int, int)>[];
-  List<List<OreType?>>? _board;
-  final _visibleFaces = <int>[];
-  List<int> activeFaces(List<int> cells, List<List<OreType?>> placed, int n) {
-    if (identical(_board, placed)) return _visibleFaces;
-    if (_runs.isEmpty) {
-      for (var start = 0; start < cells.length;) {
-        final cell = cells[start];
-        var end = start + 1;
-        while (end < cells.length && cells[end] == cell) {
-          end++;
-        }
-        _runs.add((cell, start, end));
-        start = end;
-      }
+  // Asset triangles need not be consecutive. Index once by the same cell
+  // IDs used by the puzzle and keep the platform in its own paint passes.
+  final byCell = <int, List<int>>{};
+  void indexCells(List<int> cells) {
+    if (byCell.isNotEmpty) return;
+    for (var i=0; i<cells.length; i++) {
+      (byCell[cells[i]] ??= <int>[]).add(i);
     }
-    _board = placed;
-    _visibleFaces.clear();
-    for (final (cell, start, end) in _runs) {
-      if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
-      for (var i = start; i < end; ++i) {
-        _visibleFaces.add(i);
-      }
-    }
-    return _visibleFaces;
   }
 
   final MeshSurfaceTable table;
@@ -694,21 +661,11 @@ class _BoardGeometry {
   late final _visibility = Float64List(table.facets.length);
   int _revision = 0;
   late _CameraBasis camera;
-  late _Vec3 eye;
 
   void begin(_CameraBasis next) {
     camera = next;
     _revision++;
     _colors.fillRange(0, _colors.length, null);
-    final c = mesh.normCenter;
-    final p = next.camPos;
-    eye =
-        _Vec3(
-          p.x * .22 - c[0],
-          (p.y - _pedestalTop) * .22 + .54 - c[1],
-          p.z * .22 - c[2],
-        ) *
-        (1 / mesh.normRadius);
   }
 
   void _project(int id, Float64List v) {
@@ -717,12 +674,9 @@ class _BoardGeometry {
     final j = id * 3;
     final pos = camera.camPos;
     final x = v[j] - pos.x, y = v[j + 1] - pos.y, z = v[j + 2] - pos.z;
-    final f = camera.forward, r = camera.right, u = camera.up;
-    final depth = camera.orthographic ? 1.0 : x * f.x + y * f.y + z * f.z;
-    xy[2 * id] =
-        camera.center.dx + (x * r.x + y * r.y + z * r.z) * camera.focal / depth;
-    xy[2 * id + 1] =
-        camera.center.dy - (x * u.x + y * u.y + z * u.z) * camera.focal / depth;
+    final r = camera.right, u = camera.up;
+    xy[2 * id] = camera.center.dx + (x*r.x+y*r.y+z*r.z)*camera.focal;
+    xy[2 * id + 1] = camera.center.dy - (x*u.x+y*u.y+z*u.z)*camera.focal;
   }
 
   _DrawOp? projectFace(int i, Float64List v, MaterialStyle style, Rect clip) {
@@ -734,9 +688,7 @@ class _BoardGeometry {
     var color = _colors[slot];
     if (color == null) {
       final n = _Vec3(face.x, face.y, face.z);
-      _visibility[slot] = camera.orthographic
-          ? -n.dot(camera.forward)
-          : n.dot(eye);
+      _visibility[slot] = -n.dot(camera.forward);
       color = mat.studioColor(
         n.dot(camera.right),
         n.dot(camera.up),
@@ -746,7 +698,7 @@ class _BoardGeometry {
       if (finish == MaterialStyle.glass) color = color.withValues(alpha: .86);
       _colors[slot] = color;
     }
-    if (_visibility[slot] <= (camera.orthographic ? 0.0 : table.planes[i])) {
+    if (_visibility[slot] <= 0) {
       return null;
     }
     final tri = mesh.triangles[i];
@@ -790,176 +742,7 @@ class _BoardGeometry {
   }
 }
 
-class _CageLines {
-  // Two rings and four uprights, in the same stroke order as the wireframe.
-  static const _edges = [
-    0,
-    1,
-    4,
-    5,
-    0,
-    4,
-    1,
-    2,
-    5,
-    6,
-    1,
-    5,
-    2,
-    3,
-    6,
-    7,
-    2,
-    6,
-    3,
-    0,
-    7,
-    4,
-    3,
-    7,
-  ];
-  Float32List _points = Float32List(0);
-  Float32List _lines = Float32List(0);
-  final _paint = Paint()..strokeWidth = 1;
-
-  void reserve(int cells) {
-    if (_points.length >= 16 * cells) return;
-    _points = Float32List(16 * cells);
-    _lines = Float32List(48 * cells);
-  }
-
-  bool project(int cell, _CameraBasis cam, double cx, double y, Rect clip) {
-    final pos = cam.camPos, f = cam.forward, r = cam.right, u = cam.up;
-    var out = cell * 16;
-    var left = true, right = true, above = true, below = true;
-    for (int i = 0; i < 8; i++) {
-      final x = cx + (((i + 1) & 2) == 0 ? -.43 : .43) - pos.x;
-      final dy = (i < 4 ? y : y + .88) - pos.y;
-      final z = ((i & 2) == 0 ? -.43 : .43) - pos.z;
-      final depth = x * f.x + dy * f.y + z * f.z;
-      if (depth <= .15) return false;
-      final px =
-          cam.center.dx + (x * r.x + dy * r.y + z * r.z) * cam.focal / depth;
-      final py =
-          cam.center.dy - (x * u.x + dy * u.y + z * u.z) * cam.focal / depth;
-      left = left && px < clip.left;
-      right = right && px > clip.right;
-      above = above && py < clip.top;
-      below = below && py > clip.bottom;
-      _points[out++] = px;
-      _points[out++] = py;
-    }
-    return !left && !right && !above && !below;
-  }
-
-  // A whole column shares four X/Z pairs. Project those components just
-  // once, then add each row's two Y contributions before perspective divide.
-  Float64List _columns = Float64List(0);
-  int _gridLength = 0;
-  void drawGrid(
-    Canvas canvas,
-    _CameraBasis cam,
-    int n,
-    int rows,
-    Rect clip,
-    bool rebuild,
-  ) {
-    if (rebuild) _prepareGrid(cam, n, rows, clip);
-    if (_gridLength > 0) {
-      canvas.drawRawPoints(
-        ui.PointMode.lines,
-        Float32List.sublistView(_lines, 0, _gridLength),
-        _paint..color = const Color(0x887F9AAD),
-      );
-    }
-  }
-
-  void _prepareGrid(_CameraBasis cam, int n, int rows, Rect clip) {
-    if (_columns.length < 12 * n) _columns = Float64List(12 * n);
-    final pos = cam.camPos, f = cam.forward, r = cam.right, u = cam.up;
-    final cols = _columns;
-    for (var col = 0; col < n; col++) {
-      final cx = col - (n - 1) * .5;
-      for (var k = 0; k < 4; k++) {
-        final x = cx + (((k + 1) & 2) == 0 ? -.43 : .43) - pos.x;
-        final z = ((k & 2) == 0 ? -.43 : .43) - pos.z;
-        final j = col * 12 + k * 3;
-        cols[j] = x * f.x + z * f.z;
-        cols[j + 1] = (x * r.x + z * r.z) * cam.focal;
-        cols[j + 2] = x * u.x + z * u.z;
-      }
-    }
-    // Cull against the four screen planes before projecting corners.
-    // A radius of .76 bounds all eight (.43, .44, .43) offsets.
-    final left = (clip.left - cam.center.dx) / cam.focal;
-    final right = (clip.right - cam.center.dx) / cam.focal;
-    final top = (clip.top - cam.center.dy) / cam.focal;
-    final bottom = (clip.bottom - cam.center.dy) / cam.focal;
-    double margin(double slope) => .76 * math.sqrt(1 + slope * slope);
-    final ml = margin(left),
-        mr = margin(right),
-        mt = margin(top),
-        mb = margin(bottom);
-    var used = 0;
-    final lines = _lines;
-    for (var row = 0; row < rows; row++) {
-      final y = _pedestalTop + row + .06;
-      final yd0 = (y - pos.y) * f.y, yd1 = (y + .88 - pos.y) * f.y;
-      final yu0 = (y - pos.y) * u.y, yu1 = (y + .88 - pos.y) * u.y;
-      for (var col = 0; col < n; col++) {
-        final dx = col - (n - 1) * .5 - pos.x, dy = y + .44 - pos.y;
-        final depth = dx * f.x + dy * f.y - pos.z * f.z;
-        final sx = dx * r.x - pos.z * r.z,
-            sy = pos.z * u.z - dx * u.x - dy * u.y;
-        if (sx < depth * left - ml ||
-            sx > depth * right + mr ||
-            sy < depth * top - mt ||
-            sy > depth * bottom + mb) {
-          continue;
-        }
-        // Write each projected corner directly into its three incident
-        // edges. No intermediate point list or per-cell sort on this path.
-        for (var k = 0; k < 4; k++) {
-          final j = col * 12 + k * 3;
-          final d0 = cols[j] + yd0, d1 = cols[j] + yd1;
-          final ax = cam.center.dx + cols[j + 1] / d0;
-          final bx = cam.center.dx + cols[j + 1] / d1;
-          final ay = cam.center.dy - (cols[j + 2] + yu0) * cam.focal / d0;
-          final by = cam.center.dy - (cols[j + 2] + yu1) * cam.focal / d1;
-          final cur = used + k * 12;
-          final prev = used + ((k + 3) & 3) * 12;
-          lines[cur] = lines[cur + 8] = lines[prev + 2] = ax;
-          lines[cur + 1] = lines[cur + 9] = lines[prev + 3] = ay;
-          lines[cur + 4] = lines[cur + 10] = lines[prev + 6] = bx;
-          lines[cur + 5] = lines[cur + 11] = lines[prev + 7] = by;
-        }
-        used += 48;
-      }
-    }
-    _gridLength = used;
-  }
-
-  void draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
-    var j = 0;
-    for (var i = start; i < end; i++) {
-      final offset = ops[i].cage * 16;
-      for (final vertex in _edges) {
-        final p = offset + vertex * 2;
-        _lines[j++] = _points[p];
-        _lines[j++] = _points[p + 1];
-      }
-    }
-    canvas.drawRawPoints(
-      ui.PointMode.lines,
-      Float32List.sublistView(_lines, 0, j),
-      _paint..color = ops[start].color,
-    );
-  }
-}
-
-// In parallel projection all empty slots have exactly the same silhouette.
-// Reuse the Hekzagram sprite, including its alpha, stroke and face ordering.
-class _ShadedGrid {
+class _SlotGrid {
   final _batch = SlotBatch();
   SlotShape? _shape;
   ui.Picture? _vector;
@@ -971,7 +754,7 @@ class _ShadedGrid {
     _shape = null;
   }
 
-  SlotShape _slot(_CameraBasis camera) {
+  SlotShape _slot(_CameraBasis camera, bool shaded) {
     final eye = camera.forward * -1;
     return _shape ??= SlotShape(
       (x, y, z) {
@@ -981,6 +764,7 @@ class _ShadedGrid {
       eye.x,
       eye.y,
       eye.z,
+      wire: !shaded,
     );
   }
 
@@ -989,13 +773,14 @@ class _ShadedGrid {
   void drawGrid(
     Canvas canvas,
     _CameraBasis camera,
+    bool shaded,
     double pixelRatio,
     int columns,
     int rows,
     Rect clip,
   ) {
     final scale = camera.focal;
-    _batch.prepare(_slot(camera), scale, pixelRatio, columns * rows);
+    _batch.prepare(_slot(camera,shaded), scale, pixelRatio, columns * rows);
     final dx = camera.forward.x > 0 ? -1.0 : 1.0;
     final dy = camera.forward.y > 0 ? -1.0 : 1.0;
     final first = _Vec3(
@@ -1003,7 +788,7 @@ class _ShadedGrid {
       _pedestalTop + .5 + (dy < 0 ? rows - 1 : 0),
       0,
     );
-    final start = camera.project(first)!.offset / scale;
+    final start = camera.project(first) / scale;
     final bounds = Rect.fromLTRB(
       clip.left / scale,
       clip.top / scale,
@@ -1029,6 +814,7 @@ class _ShadedGrid {
   void draw(
     Canvas canvas,
     _CameraBasis camera,
+    bool shaded,
     double pixelRatio,
     int count,
     List<_DrawOp> ops,
@@ -1036,7 +822,7 @@ class _ShadedGrid {
     int end,
   ) {
     final scale = camera.focal;
-    final shape = _slot(camera);
+    final shape = _slot(camera,shaded);
     final guide = ops[start].color == const Color(0xffffc873);
     canvas.save();
     canvas.scale(scale);
@@ -1072,15 +858,13 @@ class _ShadedGrid {
 class _BoardCache {
   _BoardGeometry? geometry;
   final batch = TriangleBatch();
-  final wire = _CageLines();
-  final shaded = _ShadedGrid();
+  final slots = _SlotGrid();
   Record? key;
   Record? projection;
-  // Keep only the current camera's projected faces while a stroke fills cells.
-  // A null entry is uncomputed. Hidden faces use a distinct sentinel.
-  static const hidden = _DrawOp(depth: double.infinity);
-  List<_DrawOp?> faces = [];
-  final _touched = <int>[];
+  // The camera sees a convex ore block as one unit. Cache its faces
+  // together so neither a slot nor a moving piece can split that unit.
+  final blocks = <int, _DrawOp>{};
+  final base = <_DrawOp>[];
   final cages = <int, _DrawOp>{};
   final fixed = <_DrawOp>[];
   final pictures = <int, ui.Picture>{};
@@ -1091,22 +875,15 @@ class _BoardCache {
   }) {
     if (nextProjection == null || nextProjection != projection) {
       projection = nextProjection;
-      shaded.clear();
+      slots.clear();
       if (mesh == null) {
         geometry = null;
       } else {
         if (geometry?.mesh != mesh) geometry = _BoardGeometry(mesh);
         geometry!.begin(camera!);
       }
-      final count = mesh?.triangleCount ?? 0;
-      if (faces.length == count) {
-        for (final i in _touched) {
-          faces[i] = null;
-        }
-      } else {
-        faces = List.filled(count, null);
-      }
-      _touched.clear();
+      blocks.clear();
+      base.clear();
       cages.clear();
     }
     for (final picture in pictures.values) {
@@ -1152,12 +929,12 @@ class _VoxelWorldPainter extends CustomPainter {
     required this.explosion,
     this.pendingBlock,
     required this.orbit,
+    required this.shadedSlots,
     required this.pixelRatio,
     this.glbMesh,
     this.glbTriCells,
     this.glbWorldVerts,
-  }) : shadedSlots = orbit.current.orthographic,
-       super(repaint: orbit);
+  }) : super(repaint: orbit);
 
   final bool shadedSlots;
   final NonogramPuzzle puzzle;
@@ -1221,7 +998,6 @@ class _VoxelWorldPainter extends CustomPainter {
         camera: camera,
         mesh: glbMesh,
       );
-      if (!camera.orthographic) cache.wire.reserve(n * puzzle.height);
       cache.key = key;
     }
     final moving = <_DrawOp>[];
@@ -1254,15 +1030,15 @@ class _VoxelWorldPainter extends CustomPainter {
         final v1 = vertex(i1);
         final v2 = vertex(i2);
         final normalRaw = (v1 - v0).cross(v2 - v0);
-        if (normalRaw.dot(camera.toEye(v0)) <= 0) return;
-        final _ProjectedPoint? p0 = camera.project(v0);
-        final _ProjectedPoint? p1 = camera.project(v1);
-        final _ProjectedPoint? p2 = camera.project(v2);
-        if (p0 == null || p1 == null || p2 == null) return;
+        if (normalRaw.dot(camera.forward) >= 0) return;
+        final p0 = camera.project(v0);
+        final p1 = camera.project(v1);
+        final p2 = camera.project(v2);
 
-        if (_outside(p0.offset, p1.offset, p2.offset, visible)) return;
+        if (_outside(p0, p1, p2, visible)) return;
         final normal = normalRaw.normalized();
-        final center = (v0 + v1 + v2) * (1.0 / 3.0);
+        final target = pendingCell!;
+        final center = _Vec3(target.$2-halfSpan,_pedestalTop+target.$1+.5,0);
         final Color shaded = mat
             .studioColor(
               normal.dot(camera.right),
@@ -1288,12 +1064,12 @@ class _VoxelWorldPainter extends CustomPainter {
               (camera.camPos.y - _pedestalTop) * 0.22 + 0.54,
             ),
             depth: (center - camera.camPos).dot(camera.forward),
-            x0: p0.offset.dx,
-            y0: p0.offset.dy,
-            x1: p1.offset.dx,
-            y1: p1.offset.dy,
-            x2: p2.offset.dx,
-            y2: p2.offset.dy,
+            x0: p0.dx,
+            y0: p0.dy,
+            x1: p1.dx,
+            y1: p1.dy,
+            x2: p2.dx,
+            y2: p2.dy,
             color: shaded,
             style: mat.name == 'slate_matte' || mat.name == 'gold_trim'
                 ? null
@@ -1303,22 +1079,14 @@ class _VoxelWorldPainter extends CustomPainter {
       }
 
       if (rebuild) {
-        for (final i in cache.geometry!.activeFaces(cells, placed, n)) {
-          final projected = cache.faces[i];
-          if (projected != null) {
-            if (!identical(projected, _BoardCache.hidden)) ops.add(projected);
-            continue;
+        final geometry = cache.geometry!..indexCells(cells);
+        if (cache.base.isEmpty) {
+          for (final i in geometry.byCell[-1] ?? const <int>[]) {
+            final face = geometry.projectFace(i,wv,puzzle.materialStyle,visible);
+            if (face != null) cache.base.add(face);
           }
-          final op = cache.geometry!.projectFace(
-            i,
-            wv,
-            puzzle.materialStyle,
-            visible,
-          );
-          cache._touched.add(i);
-          cache.faces[i] = op ?? _BoardCache.hidden;
-          if (op != null) ops.add(op);
         }
+        ops.addAll(cache.base);
       }
       final pending = pendingCell;
       final block = pendingBlock;
@@ -1340,29 +1108,16 @@ class _VoxelWorldPainter extends CustomPainter {
 
     final empty = placed.every((row) => row.every((ore) => ore == null));
     final guideFirstBlock = puzzle.id == 'heart' && empty;
-    // Identical translucent strokes commute. On an empty board only the
-    // pedestal needs depth sorting. Keep the general path for animated pieces.
+    // The empty board needs only the platform sort and a single slot batch.
     if (empty &&
-        (!camera.orthographic ||
-            SlotBatch.supports(n * puzzle.height, camera.focal, pixelRatio)) &&
+        SlotBatch.supports(n * puzzle.height, camera.focal, pixelRatio) &&
         !guideFirstBlock &&
         !completed &&
         pendingCell == null &&
         explosion == null) {
       if (rebuild) ops.sort(_byDepth);
       _draw(canvas, ops, 0, ops.length);
-      if (camera.orthographic) {
-        cache.shaded.drawGrid(
-          canvas,
-          camera,
-          pixelRatio,
-          n,
-          puzzle.height,
-          visible,
-        );
-      } else {
-        cache.wire.drawGrid(canvas, camera, n, puzzle.height, visible, rebuild);
-      }
+      cache.slots.drawGrid(canvas,camera,shadedSlots,pixelRatio,n,puzzle.height,visible);
       return;
     }
     for (int y = 0; y < puzzle.height; y++) {
@@ -1372,7 +1127,20 @@ class _VoxelWorldPainter extends CustomPainter {
         if (!rebuild && !pending) continue;
         final ore = pending ? pendingOre : placed[y][c];
         if (ore != null) {
-          if (!hasGlb || (pending && pendingBlock == null)) {
+          if (hasGlb && !pending) {
+            final cell = y*n+c;
+            final block = cache.blocks.putIfAbsent(cell, () {
+              final geometry = cache.geometry!;
+              final faces = <_DrawOp>[];
+              for (final i in geometry.byCell[cell] ?? const <int>[]) {
+                final face = geometry.projectFace(i,glbWorldVerts!,puzzle.materialStyle,visible);
+                if (face != null) faces.add(face);
+              }
+              final center = _Vec3(c-halfSpan, _pedestalTop+y+.5,0);
+              return _DrawOp(depth:(center-camera.camPos).dot(camera.forward), faces: faces);
+            });
+            if (block.faces!.isNotEmpty) ops.add(block);
+          } else if (!hasGlb || pendingBlock == null) {
             if (pending && scaleFactor <= 0) continue;
             final center = _Vec3(
               c - halfSpan + (pending ? spiralX : 0),
@@ -1389,7 +1157,7 @@ class _VoxelWorldPainter extends CustomPainter {
             );
             (pending ? moving : ops).add(
               _DrawOp(
-                depth: (center - camera.camPos).dot(camera.forward),
+                depth: (_Vec3(c-halfSpan,_pedestalTop+y+.5,0) - camera.camPos).dot(camera.forward),
                 draw: (canvas) => renderer._drawQuads(canvas, quads),
               ),
             );
@@ -1407,21 +1175,16 @@ class _VoxelWorldPainter extends CustomPainter {
         final double cx = c - halfSpan;
         final slot = y * n + c;
         final cageCenter = _Vec3(cx, padY + .44, 0);
-        Offset center = Offset.zero;
-        if (camera.orthographic) {
-          center = camera.project(cageCenter)!.offset;
-          final radius = camera.focal * .8;
-          if (center.dx < visible.left - radius ||
-              center.dx > visible.right + radius ||
-              center.dy < visible.top - radius ||
-              center.dy > visible.bottom + radius) {
-            continue;
-          }
-        } else if (!cache.wire.project(slot, camera, cx, padY, visible)) {
+        final center = camera.project(cageCenter);
+        final radius = camera.focal * .8;
+        if (center.dx < visible.left - radius ||
+            center.dx > visible.right + radius ||
+            center.dy < visible.top - radius ||
+            center.dy > visible.bottom + radius) {
           continue;
         }
         final cage = _DrawOp(
-          depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
+          depth: (cageCenter - camera.camPos).dot(camera.forward),
           cage: slot,
           x0: center.dx,
           y0: center.dy,
@@ -1495,34 +1258,7 @@ class _VoxelWorldPainter extends CustomPainter {
     }
   }
 
-  void _draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
-    if (start == end) return;
-    final batch = cache.batch;
-    for (int i = start; i < end; i++) {
-      final op = ops[i];
-      if (op.cage >= 0) {
-        batch.flush(canvas);
-        final from = i;
-        while (i + 1 < end &&
-            ops[i + 1].cage >= 0 &&
-            ops[i + 1].color == op.color) {
-          i++;
-        }
-        if (camera.orthographic) {
-          cache.shaded.draw(
-            canvas,
-            camera,
-            pixelRatio,
-            puzzle.size * puzzle.height,
-            ops,
-            from,
-            i + 1,
-          );
-        } else {
-          cache.wire.draw(canvas, ops, from, i + 1);
-        }
-        continue;
-      }
+  void _drawFace(Canvas canvas, TriangleBatch batch, _DrawOp op) {
       if (op.draw == null &&
           (op.style == null || op.style == MaterialStyle.metal)) {
         batch.add(
@@ -1545,6 +1281,32 @@ class _VoxelWorldPainter extends CustomPainter {
             ..lineTo(op.x2, op.y2)
             ..close();
           paintTrophySurface(canvas, path, op.color, op.style);
+        }
+      }
+  }
+
+  void _draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
+    if (start == end) return;
+    final batch = cache.batch;
+    for (int i = start; i < end; i++) {
+      final op = ops[i];
+      if (op.cage >= 0) {
+        batch.flush(canvas);
+        final from = i;
+        while (i + 1 < end &&
+            ops[i + 1].cage >= 0 &&
+            ops[i + 1].color == op.color) {
+          i++;
+        }
+        cache.slots.draw(canvas,camera,shadedSlots,pixelRatio,puzzle.size*puzzle.height,ops,from,i+1);
+        continue;
+      }
+      final faces = op.faces;
+      if (faces == null) {
+        _drawFace(canvas,batch,op);
+      } else {
+        for (final face in faces) {
+          _drawFace(canvas,batch,face);
         }
       }
     }
@@ -1644,11 +1406,11 @@ class _VoxelRenderer {
       _pedestalTop + explosion.layer + 0.5,
       explosion.row - halfDepthSpan,
     );
-    final _ProjectedPoint? p = camera.project(errCenter);
-    if (p != null && t >= 0.22) {
+    final p = camera.project(errCenter);
+    if (t >= 0.22) {
       final double waveT = ((t - 0.22) / 0.78).clamp(0.0, 1.0);
       canvas.drawCircle(
-        p.offset,
+        p,
         18.0 + waveT * 150.0,
         Paint()
           ..color = Color.lerp(
@@ -1775,16 +1537,13 @@ class _VoxelRenderer {
     for (int f = 0; f < 6; f++) {
       final List<int> idx = faceIndices[f];
       final _Vec3 n = normals[f];
-      final _Vec3 faceCenter =
-          (v[idx[0]] + v[idx[1]] + v[idx[2]] + v[idx[3]]) * 0.25;
-      final _Vec3 toCam = camera.toEye(faceCenter);
+      final toCam = camera.forward * -1;
       if (toCam.dot(n) <= 0) continue;
 
-      final _ProjectedPoint? p0 = camera.project(v[idx[0]]);
-      final _ProjectedPoint? p1 = camera.project(v[idx[1]]);
-      final _ProjectedPoint? p2 = camera.project(v[idx[2]]);
-      final _ProjectedPoint? p3 = camera.project(v[idx[3]]);
-      if (p0 == null || p1 == null || p2 == null || p3 == null) continue;
+      final p0 = camera.project(v[idx[0]]);
+      final p1 = camera.project(v[idx[1]]);
+      final p2 = camera.project(v[idx[2]]);
+      final p3 = camera.project(v[idx[3]]);
 
       final double keyDot = math.max(0.0, n.dot(_keyLight));
       final double rimDot = math.max(0.0, n.dot(_rimLight));
@@ -1800,7 +1559,7 @@ class _VoxelRenderer {
 
       quads.add(
         _RenderQuad(
-          pts: <Offset>[p0.offset, p1.offset, p2.offset, p3.offset],
+          pts: <Offset>[p0, p1, p2, p3],
           fillColor: raw.withValues(alpha: alpha),
           edgeColor: edgeColor.withValues(alpha: alpha),
           edgeWidth: edgeWidth,
@@ -1844,7 +1603,6 @@ class _CameraBasis {
     required this.right,
     required this.up,
     required this.focal,
-    this.orthographic = false,
     required this.center,
   });
 
@@ -1853,29 +1611,12 @@ class _CameraBasis {
   final _Vec3 right;
   final _Vec3 up;
   final double focal;
-  final bool orthographic;
   final Offset center;
 
-  _Vec3 toEye(_Vec3 point) => orthographic ? forward * -1 : camPos - point;
-
-  _ProjectedPoint? project(_Vec3 world) {
-    final _Vec3 d = world - camPos;
-    final double z = orthographic ? 1 : d.dot(forward);
-    if (z <= 0.15) return null;
-    final double x = d.dot(right);
-    final double y = d.dot(up);
-    return _ProjectedPoint(
-      offset: Offset(center.dx + (x * focal) / z, center.dy - (y * focal) / z),
-      depth: z,
-    );
+  Offset project(_Vec3 world) {
+    final d = world - camPos;
+    return Offset(center.dx+d.dot(right)*focal, center.dy-d.dot(up)*focal);
   }
-}
-
-class _ProjectedPoint {
-  const _ProjectedPoint({required this.offset, required this.depth});
-
-  final Offset offset;
-  final double depth;
 }
 
 class _RenderQuad {
@@ -1896,8 +1637,10 @@ class _RenderQuad {
 
 class _DrawOp {
   final int cage;
+  final List<_DrawOp>? faces;
   const _DrawOp({
     this.cage = -1,
+    this.faces,
     required this.depth,
     this.draw,
     this.paintOrder = 2,

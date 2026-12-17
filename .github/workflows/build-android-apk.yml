@@ -54,6 +54,30 @@ jobs:
           flutter --version
           flutter pub get
 
+      - name: Format on GitHub
+        run: |
+          dart format lib test tool/render_benchmark.dart
+          git diff -- lib test tool/render_benchmark.dart > ci-format.patch
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ci-format
+          path: ci-format.patch
+      - name: Compare block rendering
+        run: |
+          flutter analyze
+          ref=76220f1aaf1604ab12cfc7d26cac370b4e88898c
+          git fetch --no-tags --depth=1 origin "$ref"
+          files="lib/viewer/slot_style.dart lib/viewer/voxel_canvas_3d.dart"
+          mkdir -p build/restore
+          cp --parents $files build/restore/
+          git restore --source="$ref" --worktree -- $files
+          echo 'BASELINE'
+          flutter test tool/render_benchmark.dart --reporter expanded
+          cp -R build/restore/lib/. lib/
+          echo 'OPTIMIZED'
+          flutter test tool/render_benchmark.dart --reporter expanded
+          flutter test test/slot_occlusion_test.dart --reporter expanded
+
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
