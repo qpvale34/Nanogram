@@ -54,10 +54,20 @@ jobs:
           flutter --version
           flutter pub get
 
+      - name: Format and measure the two slot styles
+        run: |
+          dart format lib test tool/render_benchmark.dart
+          git diff -- lib test tool/render_benchmark.dart > ci-format.patch
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ci-format
+          path: ci-format.patch
+
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
           flutter analyze
+          flutter test tool/render_benchmark.dart --reporter expanded
           flutter test
 
       - name: Locate Android NDK

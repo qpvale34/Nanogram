@@ -11,6 +11,7 @@ import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_view.dart';
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
+import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 
 void main() {
@@ -86,10 +87,10 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
 
+    final shaded=GameSettingsController()..value=const GameSettings(hexSlots:true);
+    addTearDown(shaded.dispose);
     for (final fill in [false, true]) {
-      await measure(
-        fill ? 'nano-built' : 'nano-empty',
-        VoxelCanvas3D(
+      final board=VoxelCanvas3D(
           puzzle: p,
           placed: [
             for (final layer in p.layers)
@@ -101,9 +102,10 @@ void main() {
           completed: false,
           explosion: null,
           onPlatformCellTap: (_, _) {},
-        ),
-        toggle: true,
-      );
+        );
+      await measure(fill ? 'nano-built' : 'nano-empty', board,toggle:true);
+      await measure(fill ? 'nano-shaded-built' : 'nano-shaded-empty',
+          GameSettingsScope(controller:shaded,child:board),toggle:true);
       await measure(
         fill ? 'hex-built' : 'hex-empty',
         FreeView(

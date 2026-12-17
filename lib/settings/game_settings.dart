@@ -29,6 +29,7 @@ class GameSettings {
     this.autoRotatePreview = true,
     this.placementStyle = PlacementStyle.drop,
     this.accent = GameAccent.gold,
+    this.hexSlots = false,
   });
 
   final bool english;
@@ -42,6 +43,7 @@ class GameSettings {
   final bool autoRotatePreview;
   final PlacementStyle placementStyle;
   final GameAccent accent;
+  final bool hexSlots;
 
   GameSettings copyWith({
     bool? english,
@@ -55,6 +57,7 @@ class GameSettings {
     bool? autoRotatePreview,
     PlacementStyle? placementStyle,
     GameAccent? accent,
+    bool? hexSlots,
   }) {
     return GameSettings(
       english: english ?? this.english,
@@ -68,6 +71,7 @@ class GameSettings {
       autoRotatePreview: autoRotatePreview ?? this.autoRotatePreview,
       placementStyle: placementStyle ?? this.placementStyle,
       accent: accent ?? this.accent,
+      hexSlots: hexSlots ?? this.hexSlots,
     );
   }
 
@@ -85,7 +89,8 @@ class GameSettings {
         other.swipeFill == swipeFill &&
         other.autoRotatePreview == autoRotatePreview &&
         other.placementStyle == placementStyle &&
-        other.accent == accent;
+        other.accent == accent &&
+        other.hexSlots == hexSlots;
   }
 
   @override
@@ -101,6 +106,7 @@ class GameSettings {
     autoRotatePreview,
     placementStyle,
     accent,
+    hexSlots,
   );
 }
 
@@ -116,6 +122,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   static const _kAutoRotatePreviewKey = 'settings_auto_rotate_preview';
   static const _kReducedMotionKey = 'settings_reduced_motion';
   static const _kAccentKey = 'settings_accent';
+  static const _kHexSlotsKey = 'settings_hex_slots';
 
   Future<void> load() async {
     try {
@@ -147,6 +154,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
             .where((s) => s.name == prefs.getString('placement_style'))
             .firstOrNull,
         accent: accent,
+        hexSlots: prefs.getBool(_kHexSlotsKey),
       );
     } catch (_) {
       value = value.copyWith(
@@ -169,6 +177,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       await prefs.setBool(_kAutoRotatePreviewKey, value.autoRotatePreview);
       await prefs.setString('placement_style', value.placementStyle.name);
       await prefs.setString(_kAccentKey, value.accent.name);
+      await prefs.setBool(_kHexSlotsKey, value.hexSlots);
     } catch (_) {
       // Ignore storage errors in restricted/test environments.
     }
@@ -239,6 +248,12 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   void setAccent(GameAccent accent) {
     if (accent == value.accent) return;
     value = value.copyWith(accent: accent);
+    _save();
+  }
+
+  void setHexSlots(bool enabled) {
+    if (enabled == value.hexSlots) return;
+    value = value.copyWith(hexSlots: enabled);
     _save();
   }
 

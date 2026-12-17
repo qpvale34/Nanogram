@@ -12,6 +12,7 @@ import 'package:flutter/scheduler.dart';
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import 'glb_3d_viewer.dart';
+import 'slot_style.dart';
 
 const double _pedestalTop = 0.44;
 
@@ -216,7 +217,14 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   double _baseZoom = _heroZoom;
   Offset _pan = Offset.zero;
 
+  bool _hexSlots = false;
   bool _rotating = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hexSlots = GameSettingsScope.of(context).hexSlots;
+  }
   Map<OreType, GlbMeshData> _blocks = {};
 
   Size _viewportSize = Size.zero;
@@ -389,7 +397,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       for (final double x in [-halfWidth, halfWidth]) {
         for (final double z in [-halfDepth, halfDepth]) {
           final delta = _Vec3(x, y, z) - camPos;
-          final depth = delta.dot(forward);
+          final depth = _hexSlots ? 1.0 : delta.dot(forward);
           if (!base || widget.completed) {
             focal = math.min(
               focal,
@@ -409,6 +417,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
       forward: forward,
       right: right,
       up: up,
+      orthographic: _hexSlots,
       focal: focal * _zoom,
       center: Offset(width * 0.5 + _pan.dx, height * 0.5 + _pan.dy),
     );
@@ -416,10 +425,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   (int, int)? _pick(_CameraBasis cam, Offset point) {
     final offset = point - cam.center;
-    final ray =
-        cam.forward +
-        cam.right * (offset.dx / cam.focal) +
+    final shift = cam.right * (offset.dx / cam.focal) +
         cam.up * (-offset.dy / cam.focal);
+    final origin = cam.orthographic ? cam.camPos + shift : cam.camPos;
+    final ray = cam.orthographic ? cam.forward : cam.forward + shift;
     double closest = double.infinity;
     (int, int)? hit;
     // Only visit boxes crossed between the two faces of the board slab.
@@ -427,10 +436,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
     final h = widget.puzzle.height;
     int left = 0, right = w - 1, bottom = 0, top = h - 1;
     if (ray.z.abs() > 1e-9) {
-      final mid = -cam.camPos.z / ray.z;
+      final mid = -origin.z / ray.z;
       final halfDepth = .46 / ray.z.abs();
-      final x = cam.camPos.x + mid * ray.x + (w - 1) / 2;
-      final y = cam.camPos.y + mid * ray.y - _pedestalTop - .5;
+      final x = origin.x + mid * ray.x + (w - 1) / 2;
+      final y = origin.y + mid * ray.y - _pedestalTop - .5;
       final dx = halfDepth * ray.x.abs() + .461;
       final dy = halfDepth * ray.y.abs() + .461;
       left = math.max(0, (x - dx).ceil());
@@ -445,7 +454,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
           _pedestalTop + row + 0.5,
           0,
         );
-        final delta = center - cam.camPos;
+        final delta = center - origin;
         double near = 0;
         double far = double.infinity;
         for (final (distance, direction) in [
@@ -558,6 +567,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                       explosion: widget.explosion,
                       pendingBlock: _blocks[widget.pendingOre],
                       orbit: _orbit,
+                      pixelRatio: MediaQuery.devicePixelRatioOf(context),
                       glbMesh: _glbMesh,
                       glbTriCells: _glbTriCells,
                       glbWorldVerts: _glbWorldVerts,
@@ -707,7 +717,7 @@ class _BoardGeometry {
     final pos = camera.camPos;
     final x = v[j] - pos.x, y = v[j + 1] - pos.y, z = v[j + 2] - pos.z;
     final f = camera.forward, r = camera.right, u = camera.up;
-    final depth = x * f.x + y * f.y + z * f.z;
+    final depth = camera.orthographic ? 1.0 : x * f.x + y * f.y + z * f.z;
     xy[2 * id] =
         camera.center.dx + (x * r.x + y * r.y + z * r.z) * camera.focal / depth;
     xy[2 * id + 1] =
@@ -723,7 +733,7 @@ class _BoardGeometry {
     var color = _colors[slot];
     if (color == null) {
       final n = _Vec3(face.x, face.y, face.z);
-      _visibility[slot] = n.dot(eye);
+      _visibility[slot] = camera.orthographic ? -n.dot(camera.forward) : n.dot(eye);
       color = mat.studioColor(
         n.dot(camera.right),
         n.dot(camera.up),
@@ -733,7 +743,9 @@ class _BoardGeometry {
       if (finish == MaterialStyle.glass) color = color.withValues(alpha: .86);
       _colors[slot] = color;
     }
-    if (_visibility[slot] <= table.planes[i]) return null;
+    if (_visibility[slot] <= (camera.orthographic ? 0.0 : table.planes[i])) {
+      return null;
+    }
     final tri = mesh.triangles[i];
     final a = tri.i0, b = tri.i1, c = tri.i2;
     _project(a, v);
@@ -942,12 +954,97 @@ class _CageLines {
   }
 }
 
+// In parallel projection all empty slots have exactly the same silhouette.
+// Reuse the Hekzagram sprite, including its alpha, stroke and face ordering.
+class _ShadedGrid {
+  final _batch = SlotBatch();
+  SlotShape? _shape;
+  ui.Picture? _vector;
+
+  void clear() {
+    _batch.release();
+    _vector?.dispose();
+    _vector = null;
+    _shape = null;
+  }
+
+  SlotShape _slot(_CameraBasis camera) {
+    final eye = camera.forward * -1;
+    return _shape ??= SlotShape((x,y,z) {
+      final p = _Vec3(x,y,z);
+      return Offset(p.dot(camera.right), -p.dot(camera.up));
+    }, eye.x, eye.y, eye.z);
+  }
+
+  // In an empty one-cell-deep grid both axes can be traversed far to
+  // near. Advancing by the projected basis avoids a sort and a map per slot.
+  void drawGrid(Canvas canvas, _CameraBasis camera, double pixelRatio,
+      int columns, int rows, Rect clip) {
+    final scale = camera.focal;
+    _batch.prepare(_slot(camera),scale,pixelRatio,columns*rows);
+    final dx = camera.forward.x > 0 ? -1.0 : 1.0;
+    final dy = camera.forward.y > 0 ? -1.0 : 1.0;
+    final first = _Vec3(-(columns-1)*.5*dx, _pedestalTop+.5+(dy<0 ? rows-1 : 0), 0);
+    final start = camera.project(first)!.offset / scale;
+    final bounds = Rect.fromLTRB(clip.left/scale,clip.top/scale,
+      clip.right/scale,clip.bottom/scale).inflate(.8);
+    for (int i=0; i<rows;i++) {
+      var x = start.dx;
+      var y = start.dy - i*dy*camera.up.y;
+      for (int j=0;j<columns;j++) {
+        final center = Offset(x,y);
+        if (bounds.contains(center)) _batch.add(center);
+        x += dx*camera.right.x;
+        y -= dx*camera.up.x;
+      }
+    }
+    canvas.save();
+    canvas.scale(scale);
+    _batch.flush(canvas);
+    canvas.restore();
+  }
+
+  void draw(Canvas canvas, _CameraBasis camera, double pixelRatio,
+      int count, List<_DrawOp> ops, int start, int end) {
+    final scale = camera.focal;
+    final shape = _slot(camera);
+    final guide = ops[start].color == const Color(0xffffc873);
+    canvas.save();
+    canvas.scale(scale);
+    if (!guide && SlotBatch.supports(count,scale,pixelRatio)) {
+      _batch.prepare(shape, scale, pixelRatio, count);
+      for (var i=start;i<end;i++) {
+        _batch.add(Offset(ops[i].x0 / scale, ops[i].y0 / scale));
+      }
+      _batch.flush(canvas);
+    } else {
+      if (!guide && _vector == null) {
+        final recorder = ui.PictureRecorder();
+        shape.paint(Canvas(recorder), scale);
+        _vector = recorder.endRecording();
+      }
+      for (var i=start;i<end;i++) {
+        canvas.save();
+        canvas.translate(ops[i].x0 / scale,ops[i].y0 / scale);
+        if (guide) {
+          shape.paint(canvas,scale,guide:true);
+        } else {
+          canvas.drawPicture(_vector!);
+        }
+        canvas.restore();
+      }
+    }
+    canvas.restore();
+  }
+}
+
 // Cache only the current view. Keep static geometry in depth order so an
 // animated block or a particle can pass behind any other part of the model.
 class _BoardCache {
   _BoardGeometry? geometry;
   final batch = TriangleBatch();
   final wire = _CageLines();
+  final shaded = _ShadedGrid();
   Record? key;
   Record? projection;
   // Keep only the current camera's projected faces while a stroke fills cells.
@@ -965,6 +1062,7 @@ class _BoardCache {
   }) {
     if (nextProjection == null || nextProjection != projection) {
       projection = nextProjection;
+      shaded.clear();
       if (mesh == null) {
         geometry = null;
       } else {
@@ -1007,6 +1105,8 @@ class _VoxelWorldPainter extends CustomPainter {
     camera.camPos.z,
     camera.center,
     camera.focal,
+    shadedSlots,
+    pixelRatio,
   );
   Record get _viewKey =>
       (_projectionKey, placed, pendingCell, explosion != null);
@@ -1023,11 +1123,13 @@ class _VoxelWorldPainter extends CustomPainter {
     required this.explosion,
     this.pendingBlock,
     required this.orbit,
+    required this.pixelRatio,
     this.glbMesh,
     this.glbTriCells,
     this.glbWorldVerts,
-  }) : super(repaint: orbit);
+  }) : shadedSlots = orbit.current.orthographic, super(repaint: orbit);
 
+  final bool shadedSlots;
   final NonogramPuzzle puzzle;
   final List<List<OreType?>> placed;
   final (int, int)? pendingCell;
@@ -1039,6 +1141,7 @@ class _VoxelWorldPainter extends CustomPainter {
   final VoxelExplosionState? explosion;
   final GlbMeshData? pendingBlock;
   final _Orbit orbit;
+  final double pixelRatio;
   _CameraBasis get camera => orbit.current;
   final GlbMeshData? glbMesh;
   final List<int>? glbTriCells;
@@ -1088,7 +1191,7 @@ class _VoxelWorldPainter extends CustomPainter {
         camera: camera,
         mesh: glbMesh,
       );
-      cache.wire.reserve(n * puzzle.height);
+      if (!camera.orthographic) cache.wire.reserve(n * puzzle.height);
       cache.key = key;
     }
     final moving = <_DrawOp>[];
@@ -1121,7 +1224,7 @@ class _VoxelWorldPainter extends CustomPainter {
         final v1 = vertex(i1);
         final v2 = vertex(i2);
         final normalRaw = (v1 - v0).cross(v2 - v0);
-        if (normalRaw.dot(camera.camPos - v0) <= 0) return;
+        if (normalRaw.dot(camera.toEye(v0)) <= 0) return;
         final _ProjectedPoint? p0 = camera.project(v0);
         final _ProjectedPoint? p1 = camera.project(v1);
         final _ProjectedPoint? p2 = camera.project(v2);
@@ -1210,13 +1313,18 @@ class _VoxelWorldPainter extends CustomPainter {
     // Identical translucent strokes commute. On an empty board only the
     // pedestal needs depth sorting. Keep the general path for animated pieces.
     if (empty &&
+        (!camera.orthographic || SlotBatch.supports(n * puzzle.height, camera.focal, pixelRatio)) &&
         !guideFirstBlock &&
         !completed &&
         pendingCell == null &&
         explosion == null) {
       if (rebuild) ops.sort(_byDepth);
       _draw(canvas, ops, 0, ops.length);
-      cache.wire.drawGrid(canvas, camera, n, puzzle.height, visible, rebuild);
+      if (camera.orthographic) {
+        cache.shaded.drawGrid(canvas,camera,pixelRatio,n,puzzle.height,visible);
+      } else {
+        cache.wire.drawGrid(canvas, camera, n, puzzle.height, visible, rebuild);
+      }
       return;
     }
     for (int y = 0; y < puzzle.height; y++) {
@@ -1260,11 +1368,23 @@ class _VoxelWorldPainter extends CustomPainter {
         }
         final double cx = c - halfSpan;
         final slot = y * n + c;
-        if (!cache.wire.project(slot, camera, cx, padY, visible)) continue;
         final cageCenter = _Vec3(cx, padY + .44, 0);
+        Offset center = Offset.zero;
+        if (camera.orthographic) {
+          center = camera.project(cageCenter)!.offset;
+          final radius = camera.focal * .8;
+          if (center.dx < visible.left-radius || center.dx > visible.right+radius ||
+              center.dy < visible.top-radius || center.dy > visible.bottom+radius) {
+            continue;
+          }
+        } else if (!cache.wire.project(slot, camera, cx, padY, visible)) {
+          continue;
+        }
         final cage = _DrawOp(
           depth: (cageCenter - camera.camPos).dot(camera.forward) + 0.02,
           cage: slot,
+          x0: center.dx,
+          y0: center.dy,
           color: suggested ? const Color(0xFFFFC873) : const Color(0x887F9AAD),
         );
         cache.cages[cageId] = cage;
@@ -1348,7 +1468,11 @@ class _VoxelWorldPainter extends CustomPainter {
             ops[i + 1].color == op.color) {
           i++;
         }
-        cache.wire.draw(canvas, ops, from, i + 1);
+        if (camera.orthographic) {
+          cache.shaded.draw(canvas, camera, pixelRatio, puzzle.size * puzzle.height, ops, from, i+1);
+        } else {
+          cache.wire.draw(canvas, ops, from, i + 1);
+        }
         continue;
       }
       if (op.draw == null &&
@@ -1605,7 +1729,7 @@ class _VoxelRenderer {
       final _Vec3 n = normals[f];
       final _Vec3 faceCenter =
           (v[idx[0]] + v[idx[1]] + v[idx[2]] + v[idx[3]]) * 0.25;
-      final _Vec3 toCam = camera.camPos - faceCenter;
+      final _Vec3 toCam = camera.toEye(faceCenter);
       if (toCam.dot(n) <= 0) continue;
 
       final _ProjectedPoint? p0 = camera.project(v[idx[0]]);
@@ -1683,6 +1807,8 @@ class _CameraBasis {
   final double focal;
   final bool orthographic;
   final Offset center;
+
+  _Vec3 toEye(_Vec3 point) => orthographic ? forward * -1 : camPos - point;
 
   _ProjectedPoint? project(_Vec3 world) {
     final _Vec3 d = world - camPos;

@@ -9,6 +9,7 @@ import '../models/nonogram_puzzle.dart';
 import '../services/game_data_reset.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
+import '../viewer/slot_style.dart';
 import '../widgets/neon_menu_button.dart';
 import 'legal_screen.dart';
 
@@ -125,6 +126,15 @@ class SettingsScreen extends StatelessWidget {
             highlighted: true,
             neonColor: accent,
             onTap: () => _openSubpage(context, const _PlacementPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
+            key: const ValueKey('slot_style'),
+            label: context.tr('Boş blok görünümü', 'Empty block style'),
+            icon: Icons.grid_view_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _SlotStylePage()),
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
@@ -773,6 +783,132 @@ class _PlacementPage extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _SlotStylePage extends StatelessWidget {
+  const _SlotStylePage();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = GameSettingsScope.of(context);
+    final controller = GameSettingsScope.controllerOf(context);
+    final accent = settings.accent.color;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          context.tr('Boş blok görünümü', 'Empty block style'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              context.tr(
+                'Yalnız Nanogram 3D için boş blok yüzeyi stili.',
+                'Empty block surface style for Nanogram 3D only.',
+              ),
+              style: const TextStyle(color: Colors.white60, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          _SlotStyleOptionRow(
+            buttonKey: const ValueKey('slots_nano'),
+            label: 'Nanogram 3D',
+            description: context.tr('Çizgili yüzeyler', 'Lined surfaces'),
+            selected: !settings.hexSlots,
+            icon: !settings.hexSlots
+                ? Icons.check_circle_rounded
+                : Icons.grid_on_rounded,
+            accent: accent,
+            hex: false,
+            onTap: () {
+              GameFeedback.button(context);
+              controller.setHexSlots(false);
+            },
+          ),
+          const SizedBox(height: 16),
+          _SlotStyleOptionRow(
+            buttonKey: const ValueKey('slots_hex'),
+            label: 'Hekzagram 3D',
+            description: context.tr('Gölgeli yüzeyler', 'Shaded surfaces'),
+            selected: settings.hexSlots,
+            icon: settings.hexSlots
+                ? Icons.check_circle_rounded
+                : Icons.hexagon_outlined,
+            accent: accent,
+            hex: true,
+            onTap: () {
+              GameFeedback.button(context);
+              controller.setHexSlots(true);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlotStyleOptionRow extends StatelessWidget {
+  const _SlotStyleOptionRow({
+    required this.buttonKey,
+    required this.label,
+    required this.description,
+    required this.selected,
+    required this.icon,
+    required this.accent,
+    required this.hex,
+    required this.onTap,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final String description;
+  final bool selected;
+  final IconData icon;
+  final Color accent;
+  final bool hex;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: NeonMenuButton(
+                key: buttonKey,
+                label: label,
+                icon: icon,
+                highlighted: selected,
+                neonColor: accent,
+                onTap: onTap,
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: SlotStyleSample(hex: hex),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            description,
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+        ),
+      ],
     );
   }
 }

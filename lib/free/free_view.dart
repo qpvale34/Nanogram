@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import '../models/nonogram_puzzle.dart';
 import '../settings/game_settings.dart';
 import '../viewer/glb_3d_viewer.dart';
+import '../viewer/slot_style.dart';
 import '../viewer/voxel_canvas_3d.dart' show VoxelCanvas3D, VoxelExplosionState;
 import '../widgets/placement_result.dart';
 import '../widgets/board_gesture.dart';
@@ -53,56 +54,6 @@ class _Vec {
   _Vec get unit => this * (1 / math.sqrt(dot(this)));
 }
 
-// The same projected cage determines visible geometry and pointer hits.
-class _Cage {
-  _Cage(_Camera camera) {
-    const hw = .455;
-    const hh = .455;
-    final points = [
-      for (var i = 0; i < 8; i++)
-        camera.project(
-          _Vec(
-            i.isOdd ? hw : -hw,
-            i & 2 == 0 ? -hh : hh,
-            i & 4 == 0 ? -hw : hw,
-          ),
-        ),
-    ];
-    for (final (axis, direction) in [
-      (1, camera.eye.x),
-      (2, camera.eye.y),
-      (4, camera.eye.z),
-    ]) {
-      if (direction.abs() < 1e-7) continue;
-      final start = direction > 0 ? axis : 0;
-      final a = axis == 1 ? 2 : 1;
-      final b = axis == 4 ? 2 : 4;
-      faces.add(
-        Path()..addPolygon([
-          points[start],
-          points[start + a],
-          points[start + a + b],
-          points[start + b],
-        ], true),
-      );
-    }
-  }
-  void paint(Canvas c, double scale) {
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .85 / scale
-      ..color = const Color(0xbb8eafc6);
-    final fill = Paint()..color = const Color(0xe011283e);
-    for (final face in faces) {
-      c.drawPath(face, fill);
-      c.drawPath(face, edge);
-    }
-  }
-
-  final faces = <Path>[];
-  bool contains(Offset p) => faces.any((f) => f.contains(p));
-}
-
 class _Layer {
   _Layer(this.cell, this.center, this.depth);
   final Cell cell;
@@ -119,7 +70,7 @@ class FreeProjection {
     double zoom = 1,
     Offset pan = Offset.zero,
   }) : _camera = _Camera(yaw, pitch) {
-    _cage = _Cage(_camera);
+    _cage = SlotShape((x,y,z)=>_camera.project(_Vec(x,y,z)),_camera.eye.x,_camera.eye.y,_camera.eye.z);
     var left = double.infinity, top = double.infinity;
     var right = double.negativeInfinity, bottom = double.negativeInfinity;
     void include(Offset p, double margin) {
@@ -165,7 +116,7 @@ class FreeProjection {
   }
   final _Camera _camera;
   bool get showBase => _camera.eye.y >= 0 && _camera.eye.y < .87;
-  late final _Cage _cage;
+  late final SlotShape _cage;
   final _layers = <_Layer>[];
   late final Offset origin;
   late final double scale;
@@ -313,7 +264,7 @@ class _OrthographicPiece {
 class _SceneCache {
   Record? key;
   ui.Picture? behind, ahead;
-  final cages = _CageBatch();
+  final cages = SlotBatch();
   void clear() {
     cages.release();
     behind?.dispose();
@@ -326,69 +277,6 @@ class _SceneCache {
     final recorder = ui.PictureRecorder();
     paint(Canvas(recorder));
     return recorder.endRecording();
-  }
-}
-
-// The orthographic camera gives every empty slot exactly the same silhouette.
-// Rasterize one high-density slot per view and submit consecutive slots in
-// depth order. A solid piece always breaks the batch to preserve occlusion.
-class _CageBatch {
-  ui.Image? _image;
-  Float32List _transforms = Float32List(0), _rects = Float32List(0);
-  final _paint = Paint()..filterQuality = FilterQuality.low;
-  int _used = 0;
-  double _unit = 1, _radius = 0;
-
-  void release() {
-    _image?.dispose();
-    _image = null;
-    _used = 0;
-  }
-
-  void prepare(FreeProjection view, double pixelRatio, int count) {
-    if (_image != null) return;
-    // Supersample both axes. Include padding for the stroke and filtering.
-    final pixels = view.scale * pixelRatio * 2;
-    final half = (.80 * pixels + pixelRatio + 2).ceil();
-    final extent = 2 * half;
-    _unit = 1 / pixels;
-    _radius = half * _unit;
-    final recorder = ui.PictureRecorder();
-    final c = Canvas(recorder)
-      ..translate(half.toDouble(), half.toDouble())
-      ..scale(pixels);
-    view._cage.paint(c, view.scale);
-    final picture = recorder.endRecording();
-    _image = picture.toImageSync(extent, extent);
-    picture.dispose();
-    if (_transforms.length < count * 4) {
-      _transforms = Float32List(count * 4);
-      _rects = Float32List(count * 4);
-    }
-    for (var i = 0; i < count * 4; i += 4) {
-      _transforms[i] = _unit;
-      _rects[i + 2] = _rects[i + 3] = extent.toDouble();
-    }
-  }
-
-  void add(Offset center) {
-    _transforms[_used + 2] = center.dx - _radius;
-    _transforms[_used + 3] = center.dy - _radius;
-    _used += 4;
-  }
-
-  void flush(Canvas canvas) {
-    if (_used == 0) return;
-    canvas.drawRawAtlas(
-      _image!,
-      Float32List.sublistView(_transforms, 0, _used),
-      Float32List.sublistView(_rects, 0, _used),
-      null,
-      null,
-      null,
-      _paint,
-    );
-    _used = 0;
   }
 }
 
@@ -443,7 +331,7 @@ class _Scene extends CustomPainter {
       );
     }
     final slots = model.cells.length - placed.length;
-    final batch = slots >= 48 && view.scale * pixelRatio <= 160
+    final batch = SlotBatch.supports(slots, view.scale, pixelRatio)
         ? cache.cages
         : null;
     final expected = target == null ? null : model.cells[target];
@@ -471,7 +359,7 @@ class _Scene extends CustomPainter {
         final filled =
             preview || (placed.isNotEmpty && placed.contains(layer.cell));
         if (!filled && batch != null) {
-          batch.prepare(view, pixelRatio, layers.length);
+          batch.prepare(view._cage, view.scale, pixelRatio, layers.length);
           batch.add(layer.center);
           continue;
         }
