@@ -54,20 +54,10 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Format on GitHub
-        run: |
-          dart format lib test integration_test
-          git diff -- lib test integration_test > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
           flutter analyze
-          timeout 45 flutter test test/haptics_test.dart --reporter expanded
           flutter test
 
       - name: Locate Android NDK
