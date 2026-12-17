@@ -7,6 +7,7 @@ import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_store.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_view.dart';
+import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -69,6 +70,7 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('hex_cup')), findsNothing);
+      expect(find.byKey(const ValueKey('share_cup')), findsNothing);
       expect(find.textContaining('Senin skorun'), findsOneWidget);
       expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
       expect(find.text('Kupayı Kaldır'), findsOneWidget);
@@ -83,9 +85,22 @@ void main() {
         find.textContaining('Aşamalar yeniden kilitlendi'),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('share_cup')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('share_cup')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final preview = tester.widget<ScorePreview>(find.byType(ScorePreview));
+      expect(preview.player, 'ADA');
+      expect(preview.hex, isTrue);
+      expect(preview.isCup, isTrue);
+      expect(preview.score, await store.cupScore());
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       final prefs = await SharedPreferences.getInstance();
       final record = prefs.getInt('hex_record:ADA:${last.id}');
+      expect(preview.score, record);
       expect(record, isNotNull);
       expect(record, last.cells.length * 100 - 2 * 50 - 10 * 2);
       expect(find.textContaining('$record'), findsWidgets);

@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../free/blueprints.dart';
 import '../free/free_mesh.dart';
+import '../free/hex_cup.dart';
 import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_feedback.dart';
@@ -35,7 +36,16 @@ class ScorePreview extends StatefulWidget {
     required this.title,
     required this.score,
     required this.hex,
-  });
+  }) : isCup = false;
+
+  const ScorePreview.cup({
+    super.key,
+    required this.player,
+    required this.hex,
+    required this.score,
+  }) : isCup = true, modelId = '', title = '';
+
+  final bool isCup;
   final String player, modelId, title;
   final int score;
   final bool hex;
@@ -51,6 +61,7 @@ class _ScorePreviewState extends State<ScorePreview> {
   late final Future<GlbMeshData?> _model = _load();
 
   Future<GlbMeshData?> _load() async {
+    if (widget.isCup) return (await FreeMesh.load(hexCup)).full;
     if (widget.hex) {
       final bp = blueprints.where((b) => b.id == widget.modelId).firstOrNull;
       if (bp != null) return (await FreeMesh.load(bp)).full;
@@ -88,7 +99,9 @@ class _ScorePreviewState extends State<ScorePreview> {
               mimeType: 'image/png',
             ),
           ],
-          fileNameOverrides: ['nanogram-3d-${widget.score}.png'],
+          fileNameOverrides: [
+            widget.isCup ? 'nanogram-3d-cup-${widget.score}.png' : 'nanogram-3d-${widget.score}.png',
+          ],
           sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
         ),
       );
@@ -103,7 +116,7 @@ class _ScorePreviewState extends State<ScorePreview> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xff020c14),
     appBar: AppBar(
-      title: Text(context.tr('Skorunu paylaş', 'Share your score')),
+      title: Text(widget.isCup ? context.tr('Kupayı paylaş', 'Share trophy') : context.tr('Skorunu paylaş', 'Share your score')),
     ),
     body: SafeArea(
       child: Center(
@@ -167,7 +180,8 @@ class _ScoreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = entry.hex ? const Color(0xffbcadff) : _cyan;
+    final title = entry.isCup ? context.tr('Altın Kupa', 'Gold Cup') : entry.title;
+    final accent = entry.isCup ? _gold : entry.hex ? const Color(0xffbcadff) : _cyan;
     final logo = Image(
       image: _logo,
       width: 38,
@@ -228,8 +242,8 @@ class _ScoreCard extends StatelessWidget {
                       : IgnorePointer(
                           child: Glb3DViewer.fromMesh(
                             mesh: model!,
-                            frontPreview: !entry.hex,
-                            initialZoom: entry.hex ? 1.34 : 1.5,
+                            frontPreview: !entry.isCup && !entry.hex,
+                            initialZoom: entry.isCup ? 1.30 : entry.hex ? 1.34 : 1.5,
                           ),
                         ),
                 ),
@@ -239,7 +253,7 @@ class _ScoreCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      '${entry.hex ? "Hekzagram 3D" : "Nanogram 3D"}   ·   ${entry.title}',
+                      '${entry.hex ? "Hekzagram 3D" : "Nanogram 3D"}   ·   $title',
                       style: TextStyle(color: accent, fontSize: 15),
                     ),
                   ),
@@ -270,20 +284,20 @@ class _ScoreCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  context.tr('Hey, skoruma bak!', 'Hey, check out my score!'),
+                  entry.isCup ? context.tr('Kupayı kazandım!', 'I won the trophy!') : context.tr('Hey, skoruma bak!', 'Hey, check out my score!'),
                   style: const TextStyle(fontSize: 17),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  context.tr('Beni geçebilir misin?', 'Can you beat me?'),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: FittedBox(fit: BoxFit.scaleDown,child: Text(
+                  entry.isCup ? context.tr('Tüm bölümleri geçtim!', 'I cleared every level!') : context.tr('Beni geçebilir misin?', 'Can you beat me?'),
                   style: const TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w900,
                   ),
-                ),
+                ))),
                 const SizedBox(height: 4),
                 Text(
-                  context.tr('İyi şanslar :)', 'Good luck :)'),
+                  entry.isCup ? context.tr('Yaşasın!', 'Hooray!') : context.tr('İyi şanslar :)', 'Good luck :)'),
                   style: TextStyle(fontSize: 15, color: accent),
                 ),
               ],

@@ -35,6 +35,7 @@ class PuzzleScreen extends StatefulWidget {
     this.active = true,
     this.onStageChanged,
     this.showCup = false,
+    this.cupPoints = 0,
     this.onLiftCup,
     this.onHideCup,
     this.checkpoint,
@@ -50,7 +51,8 @@ class PuzzleScreen extends StatefulWidget {
   final bool active;
   final ValueChanged<int>? onStageChanged;
   final bool showCup;
-  final VoidCallback? onLiftCup;
+  final ValueChanged<int>? onLiftCup;
+  final int cupPoints;
   final VoidCallback? onHideCup;
   final NonogramPuzzle? puzzle;
   final int? initialPuzzleIndex;
@@ -730,7 +732,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (!_puzzleCompleted || !widget._puzzles.every(_won)) return;
     GameFeedback.block(context);
     final best = _best;
-    widget.onLiftCup!();
+    widget.onLiftCup!(_score);
     _cupModel = _activePuzzle.id;
     _cupScore = (
       score: _score,
@@ -827,7 +829,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     child: Stack(
                       children: <Widget>[
                         if (widget.showCup && widget.active)
-                          const Positioned.fill(child: GoldCup())
+                          Positioned.fill(child: GoldCup(player: widget.playerName, hex:false, score: widget.cupPoints))
                         else
                           RepaintBoundary(
                             child: AnimatedBuilder(

@@ -33,6 +33,8 @@ class FreeStore {
   String get _lastModelKey => '${_prefix}last_model';
   String get _cupKey => '${_prefix}cup';
 
+  String get _cupScoreKey => '${_prefix}cup_score';
+
   String _modelKey(String modelId) =>
       '${_prefix}bp_${Uri.encodeComponent(modelId)}';
 
@@ -188,10 +190,12 @@ class FreeStore {
     });
   }
 
-  Future<void> finishCampaign(List<Blueprint> models) {
+  Future<void> finishCampaign(List<Blueprint> models, {int? score}) {
     final ids = models.map((m) => m.id).toList();
     return _enqueue(() async {
       final prefs = await SharedPreferences.getInstance();
+      final points = score ?? prefs.getInt(_recordKey(ids.last)) ?? 0;
+      await _persist(prefs.setInt(_cupScoreKey, points));
       await _persist(prefs.setBool(_cupKey, true));
       for (final id in ids) {
         await _persist(prefs.remove(_modelKey(id)));
@@ -199,6 +203,11 @@ class FreeStore {
       }
       await _persist(prefs.remove(_lastModelKey));
     });
+  }
+
+  Future<int?> cupScore() async {
+    await _drainWrites();
+    return (await SharedPreferences.getInstance()).getInt(_cupScoreKey);
   }
 
   Future<bool> hasCup() async {
@@ -223,6 +232,7 @@ class FreeStore {
       }
       await _persist(prefs.remove(_lastModelKey));
       await _persist(prefs.remove(_cupKey));
+      await _persist(prefs.remove(_cupScoreKey));
     });
   }
 

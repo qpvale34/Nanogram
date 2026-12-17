@@ -156,6 +156,7 @@ void main() {
     final store = FreeStore('ADA');
 
     expect(await store.hasCup(), isFalse);
+    expect(await store.cupScore(), isNull);
 
     await store.save(bp1, {(0, 0, 0)}, seconds: 4);
     await store.save(bp2, {(1, 1, 1)}, demo: true);
@@ -168,7 +169,9 @@ void main() {
     expect(runs['bp2']!.best, isNull);
 
     final bestBefore = runs['bp1']!.best;
-    await store.finishCampaign(models);
+    await store.finishCampaign(models, score: 3456);
+    expect(await store.cupScore(), 3456);
+    expect(await FreeStore('OTHER').cupScore(), isNull);
 
     expect(await store.hasCup(), isTrue);
     expect(await store.lastModel(), isNull);
@@ -183,5 +186,6 @@ void main() {
 
     await store.clear(models);
     expect(await store.hasCup(), isFalse);
+    expect(await store.cupScore(), isNull);
   });
 }

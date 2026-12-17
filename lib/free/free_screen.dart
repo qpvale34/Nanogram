@@ -62,6 +62,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   bool get _wonAll => blueprints.every((b) => _runs[b.id]!.won);
   bool _hasCup = false;
   CupScore? _cupScore;
+  int _cupPoints = 0;
   int _cupBest = 0;
   int _stageOf(Blueprint b) => blueprints.indexOf(b) ~/ 3 + 1;
   bool _paid(Blueprint b) => !widget.premium && _stageOf(b) > 1;
@@ -238,10 +239,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       await prefs.setString('free_player', widget.player);
       final last = await _store.lastModel();
       _hasCup = await _store.hasCup();
+      _cupPoints = await _store.cupScore() ?? progress[blueprints.last.id]?.best ?? 0;
       if (!mounted) return;
       _runs.addAll(progress);
       if (_wonAll) {
-        await _store.finishCampaign(blueprints);
+        _cupPoints = progress[blueprints.last.id]!.score;
+        await _store.finishCampaign(blueprints, score: _cupPoints);
         if (!mounted) return;
         _hasCup = true;
         _resetRuns();
@@ -481,7 +484,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         demo: run.demo,
       );
       _cupBest = run.best ?? 0;
-      _track(_store.finishCampaign(blueprints));
+      _cupPoints = result.score;
+      _track(_store.finishCampaign(blueprints, score: _cupPoints));
       _resetRuns();
       _open(blueprints.first);
       _clock?.cancel();
@@ -904,7 +908,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                               fit: StackFit.expand,
                               children: [
                                 if (_showCup)
-                                  const GoldCup()
+                                  GoldCup(player:widget.player, hex:true, score:_cupPoints)
                                 else
                                   FreeView(
                                     key: _camera,

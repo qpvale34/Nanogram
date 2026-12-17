@@ -55,6 +55,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   bool _offering = false;
   bool _hasCup = false;
+  int _cupPoints = 0;
 
   void _refreshAccess() {
     setState(() {});
@@ -114,6 +115,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _checkpoint = null;
       _slots = {};
       _hasCup = false;
+      _cupPoints = 0;
       _solvedIds.clear();
       _runNumber++;
     }
@@ -136,14 +138,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _saveCollection({bool finished = false}) async {
+  Future<void> _saveCollection({int? cupPoints}) async {
     final player = _name;
     final key = _collectionKey;
     final ids = _solvedIds.toList();
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (finished) {
-        await _finishNano(prefs, player);
+      if (cupPoints != null) {
+        await _finishNano(prefs, player, cupPoints);
       } else {
         await prefs.setStringList(key, ids);
       }
@@ -154,7 +156,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _finishNano(SharedPreferences prefs, String player) async {
+  Future<void> _finishNano(SharedPreferences prefs, String player, int points) async {
+    await prefs.setInt('nano_cup:$player:score', points);
     await prefs.setBool('nano_cup:$player', true);
     await prefs.remove('nanogram_run:$player');
     for (final p in kBuiltInPuzzles) {
@@ -171,16 +174,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     unawaited(_saveCollection());
   }
 
-  void _liftCup() {
+  void _liftCup(int points) {
     if (!_wonAll) return;
     setState(() {
+      _cupPoints = points;
       _showCup = true;
       _hasCup = true;
       _solvedIds.clear();
       _slots = {};
       _checkpoint = null;
     });
-    unawaited(_saveCollection(finished: true));
+    unawaited(_saveCollection(cupPoints: points));
   }
 
   @override
@@ -418,9 +422,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final slots = <String, String>{};
     String? checkpoint;
     bool hasCup = false;
+    int cupPoints = 0;
     try {
       final prefs = await SharedPreferences.getInstance();
       hasCup = prefs.getBool('nano_cup:$name') ?? false;
+      // Older saves kept the final model record but no trophy score.
+      final lastBest = prefs.getInt('record:$name:${kBuiltInPuzzles.last.id}') ?? 0;
+      cupPoints = prefs.getInt('nano_cup:$name:score') ?? lastBest;
       final key = 'completed_trophies:$name';
       ids.addAll(prefs.getStringList(key) ?? []);
       if (!prefs.containsKey('last_player')) {
@@ -432,7 +440,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }
       }
       if (kBuiltInPuzzles.every((p) => ids.contains(p.id))) {
-        await _finishNano(prefs, name);
+        cupPoints = lastBest;
+        await _finishNano(prefs, name, cupPoints);
         hasCup = true;
         ids.clear();
       }
@@ -479,6 +488,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _slots = slots;
       _checkpoint = checkpoint;
       _hasCup = hasCup;
+      _cupPoints = cupPoints;
       _showCup = false;
       _runNumber++;
       _solvedIds
@@ -557,6 +567,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,
+                cupPoints: _cupPoints,
                 onLiftCup: _liftCup,
                 onHideCup: () {
                   if (_showCup) setState(() => _showCup = false);

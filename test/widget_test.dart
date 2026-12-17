@@ -1,5 +1,6 @@
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/gold_cup.dart';
+import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dart:io';
@@ -282,6 +283,7 @@ void main() {
     }
     expect(find.byType(GoldCup), findsNothing);
     expect(find.text('Nanogram 3D · Altın Kupa'), findsNothing);
+    expect(find.byKey(const ValueKey('share_cup')), findsNothing);
     expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
     expect(find.text('Kupayı Kaldır'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lift_cup')));
@@ -290,9 +292,22 @@ void main() {
     expect(find.text('Nanogram 3D · Altın Kupa'), findsOneWidget);
     expect(find.byType(GoldCup), findsOneWidget);
     expect(find.textContaining('Aşamalar yeniden kilitlendi'), findsOneWidget);
+    expect(find.byKey(const ValueKey('share_cup')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('share_cup')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final preview = tester.widget<ScorePreview>(find.byType(ScorePreview));
+    expect(preview.player, 'ADA');
+    expect(preview.hex, isFalse);
+    expect(preview.isCup, isTrue);
+    expect(preview.score, 0); // Quick solve awards no points.
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('completed_trophies:ADA'), isEmpty);
     expect(prefs.getBool('nano_cup:ADA'), isTrue);
+    expect(prefs.getInt('nano_cup:ADA:score'), preview.score);
     await tester.tap(find.byKey(const ValueKey('home_menu_button')));
     await tester.pumpAndSettle();
     expect(find.byType(GoldCup, skipOffstage: false), findsNothing);

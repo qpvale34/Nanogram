@@ -9,6 +9,7 @@ import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_store.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
+import 'package:reklam_getirisi_uygulamasi/free/hex_cup.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/services/score_trash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,34 @@ void main() {
       expect(find.text(hex ? '2600' : '1250'), findsOneWidget);
       expect(find.text(hex ? 'ADA' : 'ECE'), findsNothing);
       expect(find.text('Beni geçebilir misin?'), findsOneWidget);
+      await _verifyPng(tester, card, '$hex');
+    });
+
+    testWidgets('Gold cup PNG for both games, hex=$hex', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      final context = tester.element(find.byType(ScaffoldMessenger));
+      await tester.runAsync(() async {
+        await FreeMesh.load(hexCup);
+        await precacheImage(const AssetImage('docs/play/icon.png'), context);
+      });
+      await tester.pumpWidget(MaterialApp(home: ScorePreview.cup(player: 'DENİZ', hex: hex, score: 24986)));
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('score_card'));
+      expect(card, findsOneWidget);
+      expect(find.byType(Glb3DViewer), findsOneWidget);
+      for(final text in ['DENİZ','24986','Kupayı kazandım!','Tüm bölümleri geçtim!', 'Yaşasın!']) {
+        expect(find.descendant(of: card, matching: find.text(text)), findsOneWidget);
+      }
+      expect(find.textContaining(hex ? 'Hekzagram 3D' : 'Nanogram 3D'), findsOneWidget);
+      expect(find.text('Beni geçebilir misin?'), findsNothing);
+      await _verifyPng(tester,card,'cup-$hex');
+    });
+  }
+}
+
+Future<void> _verifyPng(WidgetTester tester, Finder card, String id) async {
       final render = tester.renderObject<RenderRepaintBoundary>(
         find.ancestor(of: card, matching: find.byType(RepaintBoundary)).first,
       );
@@ -93,10 +122,8 @@ void main() {
         expect(bytes.getUint32(16), 1080);
         expect(bytes.getUint32(20), 1350);
         if (const bool.fromEnvironment('CAPTURE_SCORE')) {
-          await File('score-$hex.png').writeAsBytes(bytes.buffer.asUint8List());
+          await File('score-$id.png').writeAsBytes(bytes.buffer.asUint8List());
         }
       });
       expect(tester.takeException(), isNull);
-    });
-  }
 }
