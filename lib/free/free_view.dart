@@ -408,7 +408,7 @@ class _Scene extends CustomPainter {
     this.reduced,
     this.style,
     this.pixelRatio,
-  ) : super(repaint: Listenable.merge([effect,camera]));
+  ) : super(repaint: Listenable.merge([effect, camera]));
   final double pixelRatio;
   final Blueprint model;
   final FreeProjection Function() projection;
@@ -646,7 +646,13 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
 
   Size _size = Size.zero;
   FreeProjection _view() => _projection ??= FreeProjection(
-      widget.model, _size, _yaw, _pitch, zoom: _zoom, pan: _pan);
+    widget.model,
+    _size,
+    _yaw,
+    _pitch,
+    zoom: _zoom,
+    pan: _pan,
+  );
   void orient([ViewSide? side]) {
     _yaw = side?.yaw ?? 0.52;
     _pitch = side?.pitch ?? 0.36;
@@ -654,6 +660,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
     _zoom = 1;
     _cameraMoved();
   }
+
   @override
   void didUpdateWidget(FreeView oldWidget) {
     super.didUpdateWidget(oldWidget);

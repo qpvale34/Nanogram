@@ -54,41 +54,6 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Format sources on runner
-        run: |
-          dart format lib test
-          git diff -- lib test > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-
-      - name: Compare empty boards
-        run: |
-          flutter analyze
-          ref=412ae26d116b596472c2d30370da85853ac21d73
-          git fetch --no-tags --depth=1 origin "$ref"
-          files="lib/viewer/glb_3d_viewer.dart lib/viewer/voxel_canvas_3d.dart lib/free/free_view.dart"
-          mkdir -p build/restore
-          cp --parents $files build/restore/
-          git restore --source="$ref" --worktree -- $files
-          echo 'BASELINE'
-          flutter test tool/render_benchmark.dart --reporter expanded --dart-define=CAPTURE_DIR=build/before
-          cp -R build/restore/lib/. lib/
-          echo 'OPTIMIZED'
-          flutter test tool/render_benchmark.dart --reporter expanded --dart-define=CAPTURE_DIR=build/after
-          python3 - <<'PY'
-          from pathlib import Path
-          frames = list(Path('build/before').glob('*.rgba'))
-          assert len(frames) == 12, len(frames)
-          for path in sorted(frames):
-              before = path.read_bytes()
-              after = (Path('build/after') / path.name).read_bytes()
-              assert len(before) == len(after) and len(before)>0
-              delta = [abs(a-b) for a,b in zip(before,after)]
-              print('IMAGE', path.name, 'diff channels', sum(x>0 for x in delta), 'max', max(delta),'mean',round(sum(delta)/len(delta),3))
-          PY
-
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
