@@ -109,6 +109,7 @@ class FreeStore {
           run.legacyWin = true;
         }
         if (data is Map &&
+            data['recordDeleted'] != true &&
             !run.demo &&
             (run.best == null || run.score > run.best!)) {
           // Recover if the app exited between the save and the record write.
@@ -156,6 +157,26 @@ class FreeStore {
     });
   }
 
+  // A completed save can repair interrupted score writes on load. Preserve
+  // the win but don't let that repair undo an intentional leaderboard deletion.
+  Future<void> detachRecord(String id) => _enqueue(() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!prefs.containsKey(_legacyKey(id))) {
+      await _persist(prefs.setBool(_legacyKey(id), true));
+    }
+    final raw = prefs.getString(_modelKey(id));
+    if (raw == null) return;
+    try {
+      final data = jsonDecode(raw);
+      if (data is Map<String,dynamic>) {
+        data['recordDeleted'] = true;
+        await _persist(prefs.setString(_modelKey(id),jsonEncode(data)));
+      }
+    } on FormatException {
+      // Corrupt model saves aren't used for score recovery.
+    }
+  });
+
   Future<void> delete(Blueprint model) {
     final modelId = model.id;
     return _enqueue(() async {
@@ -190,6 +211,9 @@ class FreeStore {
     final ids = models.map((m) => m.id).toList();
     return _enqueue(() async {
       final prefs = await SharedPreferences.getInstance();
+      for (final key in prefs.getKeys().where((key) => key.startsWith('trash:hex_record:$player:'))) {
+        await _persist(prefs.remove(key));
+      }
       for (final id in ids) {
         await _persist(prefs.remove(_modelKey(id)));
         await _persist(prefs.remove(_recordKey(id)));

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'services/premium_pass.dart';
 import 'services/sample_ads.dart';
+import 'services/score_trash.dart';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -38,6 +39,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     super.initState();
     _controller.load();
     _pass.restore();
+    ScoreTrash.list().ignore();
   }
 
   @override

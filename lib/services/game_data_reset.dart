@@ -21,11 +21,13 @@ class GameDataReset {
         ? [
             'free_v1_',
             'hex_record:',
+            'trash:hex_record:',
             'blocks_seen_v1:hex:',
             'stage_reward_v1:hex:',
           ]
         : [
             'record:',
+            'trash:record:',
             'best_score_',
             'completed_trophies:',
             'nanogram_run:',

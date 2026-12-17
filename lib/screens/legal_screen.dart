@@ -31,6 +31,7 @@ class LegalScreen extends StatelessWidget {
                   've puanlarınızı görebilir.\n\n'
                   'Uygulama bu kayıtları bir sunucuya göndermez. Paylaş düğmesi seçtiğiniz '
                   'uygulamaya oyun bağlantısını ve kupa sayınızı iletir.\n\n'
+                  'Skor kartı oyuncu adını, puanı, oyun modunu ve modeli içerir. Paylaşacağın uygulamayı sen seçersin. Silinen skorlar cihazdaki çöp kutusunda 30 gün tutulur. İstersen daha önce kalıcı olarak silebilirsin.\n\n'
                   'Android test reklamları internet kullanır. Google Mobile Ads, reklam sunumu ve '
                   'sahtekârlığı önlemek için IP adresi, cihaz tanımlayıcıları, etkileşim ve '
                   'tanılama verilerini işleyebilir. Ödüllü reklam isteğe bağlıdır. '
@@ -41,6 +42,7 @@ class LegalScreen extends StatelessWidget {
                   'leaderboard.\n\n'
                   'The app does not send these records to a server. The Share button '
                   'sends the game link and your trophy count to the app you choose.\n\n'
+                  'Score cards show the player name, score, mode and model. You choose which app receives them. Deleted scores stay in local Trash for 30 days unless you permanently delete them sooner.\n\n'
                   'Android test ads use the internet. Google Mobile Ads may process IP addresses, '
                   'device identifiers, interactions and diagnostics to serve ads and prevent fraud. '
                   'Rewarded ads are optional. Your Premium expiry time is stored on this device.',
