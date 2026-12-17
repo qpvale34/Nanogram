@@ -99,8 +99,11 @@ void main() {
           if (!shaded) {
             final edge = point(3, c) - y * .44 + z * .43;
             for (final dx in [-.1, .0, .1]) {
-              expect(blue(edge + x * dx), greaterThan(blue(top + z * .3) + 20),
-                  reason: 'Broken wire at $c, yaw $yaw');
+              expect(
+                blue(edge + x * dx),
+                greaterThan(blue(top + z * .3) + 20),
+                reason: 'Broken wire at $c, yaw $yaw',
+              );
             }
           }
           final front = green(top + z * .3);

@@ -721,12 +721,13 @@ class _BoardGeometry {
     var depth = 0.0;
     var order = 2;
     if (face.pedestal) {
-      final center = _Vec3(
-          v[3 * a] + v[3 * b] + v[3 * c],
-          v[3 * a + 1] + v[3 * b + 1] + v[3 * c + 1],
-          v[3 * a + 2] + v[3 * b + 2] + v[3 * c + 2],
-        ) *
-        (1.0 / 3.0);
+      final center =
+          _Vec3(
+            v[3 * a] + v[3 * b] + v[3 * c],
+            v[3 * a + 1] + v[3 * b + 1] + v[3 * c + 1],
+            v[3 * a + 2] + v[3 * b + 2] + v[3 * c + 2],
+          ) *
+          (1.0 / 3.0);
       order = mat.trophyPaintOrder(
         (camera.camPos.y - _pedestalTop) * .22 + .54,
       );
