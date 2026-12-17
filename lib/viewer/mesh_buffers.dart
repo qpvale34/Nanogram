@@ -181,7 +181,10 @@ class _MeshProjector {
       if (slot < 0 || _eye[slot] <= table.planes[i]) continue;
       final t = mesh.triangles[i];
       depth[i] = (z[t.i0] + z[t.i1] + z[t.i2]) / 3;
-      final range = ((depth[i] + 1) * .5 * _stride).floor().clamp(0, _stride - 1);
+      final range = ((depth[i] + 1) * .5 * _stride).floor().clamp(
+        0,
+        _stride - 1,
+      );
       _bands[_order[slot] * _stride + range].add(i);
     }
     final wire = scene.showWireframe ? Path() : null;
@@ -190,29 +193,29 @@ class _MeshProjector {
       if (band.isEmpty) continue;
       if (band.length > 1) band.sort(compare);
       for (final i in band) {
-      final tri = mesh.triangles[i], slot = surfaces[i];
-      final a = tri.i0, b = tri.i1, c = tri.i2;
-      final color = _colors[slot];
-      final finish = table.facets[slot].pedestal ? null : style;
-      if (finish == null || finish == MaterialStyle.metal) {
-        _batch.add(x[a], y[a], x[b], y[b], x[c], y[c], color);
-      } else {
-        _batch.flush(canvas);
-        final path = Path()
-          ..moveTo(x[a], y[a])
-          ..lineTo(x[b], y[b])
-          ..lineTo(x[c], y[c])
-          ..close();
-        paintTrophySurface(canvas, path, Color(color), finish);
+        final tri = mesh.triangles[i], slot = surfaces[i];
+        final a = tri.i0, b = tri.i1, c = tri.i2;
+        final color = _colors[slot];
+        final finish = table.facets[slot].pedestal ? null : style;
+        if (finish == null || finish == MaterialStyle.metal) {
+          _batch.add(x[a], y[a], x[b], y[b], x[c], y[c], color);
+        } else {
+          _batch.flush(canvas);
+          final path = Path()
+            ..moveTo(x[a], y[a])
+            ..lineTo(x[b], y[b])
+            ..lineTo(x[c], y[c])
+            ..close();
+          paintTrophySurface(canvas, path, Color(color), finish);
+        }
+        if (wire != null) {
+          wire
+            ..moveTo(x[a], y[a])
+            ..lineTo(x[b], y[b])
+            ..lineTo(x[c], y[c])
+            ..close();
+        }
       }
-      if (wire != null) {
-        wire
-          ..moveTo(x[a], y[a])
-          ..lineTo(x[b], y[b])
-          ..lineTo(x[c], y[c])
-          ..close();
-      }
-    }
     }
     _batch.flush(canvas);
     if (wire != null) canvas.drawPath(wire, _wire);

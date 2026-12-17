@@ -12,36 +12,65 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Rotate both final boards and their full 3D samples', (tester) async {
+  testWidgets('Rotate both final boards and their full 3D samples', (
+    tester,
+  ) async {
     final puzzle = kBuiltInPuzzles.last;
     final model = blueprints.last;
-    final sample = await tester.runAsync(() => GlbLoader.fromAsset(puzzle.glbAssetPath));
+    final sample = await tester.runAsync(
+      () => GlbLoader.fromAsset(puzzle.glbAssetPath),
+    );
     final sculpture = await tester.runAsync(() => FreeMesh.load(model));
-    await tester.runAsync(() => Future.wait([
-      for (final ore in nanogramOres) TrophyBlocks.forOre(ore, puzzleId: puzzle.id),
-    ]));
+    await tester.runAsync(
+      () => Future.wait([
+        for (final ore in nanogramOres)
+          TrophyBlocks.forOre(ore, puzzleId: puzzle.id),
+      ]),
+    );
     Future<void> turn(Widget board) async {
-      await tester.pumpWidget(MaterialApp(home:Scaffold(body:board)));
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: board)));
       await tester.pump();
       if (board is VoxelCanvas3D) {
         await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
       }
-      for (var i=0;i<8;i++){
+      for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 80));
       }
-      expect(find.byType(CircularProgressIndicator),findsNothing);
-      expect(tester.takeException(),isNull);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
     }
-    await turn(VoxelCanvas3D(puzzle:puzzle,
-      placed:[for(final layer in puzzle.layers) layer.single],
-      pendingCell:null,pendingOre:null,placementProgress:1,completed:false,
-      explosion:null,onPlatformCellTap:(_,_){}));
-    await turn(FreeView(model:model,placed:model.cells.keys.toSet(),
-      tool:null,onCell:(_){},rotating:true));
-    for(final mesh in [sample!,sculpture!.full]){
-      await turn(Glb3DViewer.fromMesh(key:ObjectKey(mesh), mesh:mesh,autoRotate:true));
-      final viewer=tester.state<Glb3DViewerState>(find.byType(Glb3DViewer));
-      expect(viewer.orientation.$1,greaterThan(.65));
+
+    await turn(
+      VoxelCanvas3D(
+        puzzle: puzzle,
+        placed: [for (final layer in puzzle.layers) layer.single],
+        pendingCell: null,
+        pendingOre: null,
+        placementProgress: 1,
+        completed: false,
+        explosion: null,
+        onPlatformCellTap: (_, _) {},
+      ),
+    );
+    await turn(
+      FreeView(
+        model: model,
+        placed: model.cells.keys.toSet(),
+        tool: null,
+        onCell: (_) {},
+        rotating: true,
+      ),
+    );
+    for (final mesh in [sample!, sculpture!.full]) {
+      await turn(
+        Glb3DViewer.fromMesh(
+          key: ObjectKey(mesh),
+          mesh: mesh,
+          autoRotate: true,
+        ),
+      );
+      final viewer = tester.state<Glb3DViewerState>(find.byType(Glb3DViewer));
+      expect(viewer.orientation.$1, greaterThan(.65));
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });
