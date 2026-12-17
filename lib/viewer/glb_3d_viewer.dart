@@ -1053,7 +1053,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
             if (details.pointerCount == 1) {
               final freeOrbit = widget.mesh != null;
               final limit = freeOrbit ? math.pi / 2 : 1.25;
-              _yaw += details.focalPointDelta.dx * (freeOrbit ? -.013 : .012);
+              _yaw -= details.focalPointDelta.dx * (freeOrbit ? .013 : .012);
               _pitch = (_pitch + details.focalPointDelta.dy * .012).clamp(
                 -limit,
                 limit,

@@ -252,4 +252,64 @@ void main() {
     await swipe.up();
     expect(hits, [(-2, 0, 0), (-1, 0, 0), (1, 0, 0), (2, 0, 0)]);
   });
+
+  testWidgets('Single-finger horizontal drag rotates both boards yaw', (
+    tester,
+  ) async {
+    final puzzle = kBuiltInPuzzles.last;
+    await tester.runAsync(() => GlbLoader.fromAsset(puzzle.glbAssetPath));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VoxelCanvas3D(
+            puzzle: puzzle,
+            placed: List.generate(puzzle.height, (_) => List<OreType?>.filled(puzzle.size, null)),
+            pendingCell: null,
+            pendingOre: null,
+            placementProgress: 1,
+            completed: false,
+            explosion: null,
+            onPlatformCellTap: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final voxelBoard = find.byType(VoxelCanvas3D);
+    final voxelState = tester.state<VoxelCanvas3DState>(voxelBoard);
+    final voxelInitialYaw = voxelState.cameraYaw;
+    await tester.drag(voxelBoard, const Offset(80, 0));
+    await tester.pump();
+    final voxelAfterRight = voxelState.cameraYaw;
+    expect(voxelAfterRight, lessThan(voxelInitialYaw));
+    await tester.drag(voxelBoard, const Offset(-160, 0));
+    await tester.pump();
+    expect(voxelState.cameraYaw, greaterThan(voxelAfterRight));
+
+    final model = blueprints.last;
+    await tester.runAsync(() => FreeMesh.load(model));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FreeView(
+            model: model,
+            placed: const <Cell>{},
+            tool: null,
+            onCell: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final freeBoard = find.byType(FreeView);
+    final freeState = tester.state<FreeViewState>(freeBoard);
+    final freeInitialYaw = freeState.cameraYaw;
+    await tester.drag(freeBoard, const Offset(80, 0));
+    await tester.pump();
+    final freeAfterRight = freeState.cameraYaw;
+    expect(freeAfterRight, lessThan(freeInitialYaw));
+    await tester.drag(freeBoard, const Offset(-160, 0));
+    await tester.pump();
+    expect(freeState.cameraYaw, greaterThan(freeAfterRight));
+  });
 }

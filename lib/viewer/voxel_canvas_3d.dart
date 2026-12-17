@@ -204,6 +204,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   bool _touching = false;
 
   double _yaw = _heroYaw;
+  @visibleForTesting
+  double get cameraYaw => _yaw;
   double _pitch = _heroPitch;
   double _zoom = _heroZoom;
   double _baseZoom = _heroZoom;
@@ -519,7 +521,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                     final y = _viewportSize.height * limit;
                     _pan = Offset(pan.dx.clamp(-x, x), pan.dy.clamp(-y, y));
                   } else {
-                    _yaw += details.focalPointDelta.dx * 0.01;
+                    _yaw -= details.focalPointDelta.dx * 0.01;
                     _pitch = (_pitch + details.focalPointDelta.dy * 0.008)
                         .clamp(0.12, 1.18);
                   }
@@ -530,7 +532,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                 final hit = _pick(cam, d.localPosition);
                 if (hit != null) widget.onPlatformCellTap(hit.$1, hit.$2);
               },
-              child: Transform.translate(
+              child: RepaintBoundary(child: Transform.translate(
                 offset: shake,
                 child: CustomPaint(
                   size: _viewportSize,
@@ -553,7 +555,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
                     glbWorldVerts: _glbWorldVerts,
                   ),
                 ),
-              ),
+              )),
             ),
             RotationButton(rotating: _rotating, onTap: _toggleRotation),
           ],
@@ -623,6 +625,35 @@ class _BoardGeometry {
       updated = Int32List(mesh.vertexCount);
 
   final GlbMeshData mesh;
+  // Group consecutive faces once. While orbiting, only visit ranges for
+  // occupied cells and the pedestal, in the exact original mesh order.
+  final _runs = <(int, int, int)>[];
+  List<List<OreType?>>? _board;
+  final _visibleFaces = <int>[];
+  List<int> activeFaces(List<int> cells, List<List<OreType?>> placed, int n) {
+    if (identical(_board, placed)) return _visibleFaces;
+    if (_runs.isEmpty) {
+      for (var start = 0; start < cells.length;) {
+        final cell = cells[start];
+        var end = start + 1;
+        while (end < cells.length && cells[end] == cell) {
+          end++;
+        }
+        _runs.add((cell, start, end));
+        start = end;
+      }
+    }
+    _board = placed;
+    _visibleFaces.clear();
+    for (final (cell, start, end) in _runs) {
+      if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
+      for (var i = start; i < end; ++i) {
+        _visibleFaces.add(i);
+      }
+    }
+    return _visibleFaces;
+  }
+
   final MeshSurfaceTable table;
   final Float64List xy;
   final Int32List updated;
@@ -784,6 +815,66 @@ class _CageLines {
     return !left && !right && !above && !below;
   }
 
+  // A whole column shares four X/Z pairs. Project those components just
+  // once, then add each row's two Y contributions before perspective divide.
+  Float64List _columns = Float64List(0);
+  int _gridLength = 0;
+  void drawGrid(Canvas canvas, _CameraBasis cam, int n, int rows, Rect clip, bool rebuild) {
+    if (rebuild) _prepareGrid(cam,n,rows,clip);
+    if (_gridLength > 0) {
+      canvas.drawRawPoints(ui.PointMode.lines,Float32List.sublistView(_lines,0,_gridLength),
+        _paint..color = const Color(0x887F9AAD));
+    }
+  }
+
+  void _prepareGrid(_CameraBasis cam, int n, int rows, Rect clip) {
+    if (_columns.length < 12 * n) _columns = Float64List(12 * n);
+    final pos = cam.camPos, f = cam.forward, r = cam.right, u = cam.up;
+    final cols = _columns;
+    for (var col=0;col<n;col++) {
+      final cx = col - (n-1)*.5;
+      for (var k=0;k<4;k++) {
+        final x=cx+(((k+1)&2)==0 ? -.43 : .43)-pos.x;
+        final z=((k&2)==0 ? -.43 : .43)-pos.z;
+        final j = col*12+k*3;
+        cols[j] = x*f.x + z*f.z;
+        cols[j+1] = (x*r.x + z*r.z)*cam.focal;
+        cols[j+2] = x*u.x + z*u.z;
+      }
+    }
+    var used = 0;
+    for (var row=0;row<rows;row++) {
+      final y = _pedestalTop+row+.06;
+      final yd0 = (y-pos.y)*f.y, yd1 = (y+.88-pos.y)*f.y;
+      final yu0 = (y-pos.y)*u.y, yu1 = (y+.88-pos.y)*u.y;
+      for(var col=0;col<n;col++) {
+        final offset = (row*n+col)*16;
+        var x0=double.infinity, x1=double.negativeInfinity;
+        var y0=double.infinity, y1=double.negativeInfinity;
+        for (var k=0;k<4;k++) {
+          final j=col*12+k*3;
+          final d0=cols[j]+yd0, d1=cols[j]+yd1;
+          final ax=cam.center.dx+cols[j+1]/d0;
+          final bx=cam.center.dx+cols[j+1]/d1;
+          final ay=cam.center.dy-(cols[j+2]+yu0)*cam.focal/d0;
+          final by=cam.center.dy-(cols[j+2]+yu1)*cam.focal/d1;
+          final p=offset+2*k;
+          _points[p]=ax; _points[p+1]=ay;
+          _points[p+8]=bx; _points[p+9]=by;
+          x0=math.min(x0,math.min(ax,bx)); x1=math.max(x1,math.max(ax,bx));
+          y0=math.min(y0,math.min(ay,by)); y1=math.max(y1,math.max(ay,by));
+        }
+        if (x1<clip.left || x0>clip.right || y1<clip.top || y0>clip.bottom) continue;
+        for (final vertex in _edges) {
+          final p = offset + 2*vertex;
+          _lines[used++] = _points[p];
+          _lines[used++] = _points[p+1];
+        }
+      }
+    }
+    _gridLength = used;
+  }
+
   void draw(Canvas canvas, List<_DrawOp> ops, int start, int end) {
     var j = 0;
     for (var i = start; i < end; i++) {
@@ -814,6 +905,7 @@ class _BoardCache {
   // A null entry is uncomputed. Hidden faces use a distinct sentinel.
   static const hidden = _DrawOp(depth: double.infinity);
   List<_DrawOp?> faces = [];
+  final _touched = <int>[];
   final cages = <int, _DrawOp>{};
   final fixed = <_DrawOp>[];
   final pictures = <int, ui.Picture>{};
@@ -832,10 +924,13 @@ class _BoardCache {
       }
       final count = mesh?.triangleCount ?? 0;
       if (faces.length == count) {
-        faces.fillRange(0, count, null);
+        for (final i in _touched) {
+          faces[i] = null;
+        }
       } else {
         faces = List.filled(count, null);
       }
+      _touched.clear();
       cages.clear();
     }
     for (final picture in pictures.values) {
@@ -864,7 +959,7 @@ class _VoxelWorldPainter extends CustomPainter {
     camera.center,
     camera.focal,
   );
-  Record get _viewKey => (_projectionKey, placed, pendingCell);
+  Record get _viewKey => (_projectionKey, placed, pendingCell, explosion != null);
   _VoxelWorldPainter({
     required this.cache,
     required this.puzzle,
@@ -934,7 +1029,7 @@ class _VoxelWorldPainter extends CustomPainter {
         dropY = 0.45 * (1 - t);
         scaleFactor = 0.25 + 0.75 * t;
     }
-    final key = _viewKey;
+    final key = (_viewKey,size);
     final rebuild = cache.key != key;
     if (rebuild) {
       cache.clear(
@@ -1024,9 +1119,7 @@ class _VoxelWorldPainter extends CustomPainter {
       }
 
       if (rebuild) {
-        for (int i = 0; i < cells.length; i++) {
-          final cell = cells[i];
-          if (cell >= 0 && placed[cell ~/ n][cell % n] == null) continue;
+        for (final i in cache.geometry!.activeFaces(cells, placed, n)) {
           final projected = cache.faces[i];
           if (projected != null) {
             if (!identical(projected, _BoardCache.hidden)) ops.add(projected);
@@ -1038,6 +1131,7 @@ class _VoxelWorldPainter extends CustomPainter {
             puzzle.materialStyle,
             visible,
           );
+          cache._touched.add(i);
           cache.faces[i] = op ?? _BoardCache.hidden;
           if (op != null) ops.add(op);
         }
@@ -1060,9 +1154,16 @@ class _VoxelWorldPainter extends CustomPainter {
       }
     }
 
-    final guideFirstBlock =
-        puzzle.id == 'heart' &&
-        placed.every((row) => row.every((ore) => ore == null));
+    final empty = placed.every((row) => row.every((ore) => ore == null));
+    final guideFirstBlock = puzzle.id == 'heart' && empty;
+    // Identical translucent strokes commute. On an empty board only the
+    // pedestal needs depth sorting. Keep the general path for animated pieces.
+    if (empty && !guideFirstBlock && !completed && pendingCell == null && explosion == null) {
+      if (rebuild) ops.sort(_byDepth);
+      _draw(canvas, ops, 0, ops.length);
+      cache.wire.drawGrid(canvas, camera, n, puzzle.height, visible, rebuild);
+      return;
+    }
     for (int y = 0; y < puzzle.height; y++) {
       final padY = _pedestalTop + y + 0.06;
       for (int c = 0; c < n; c++) {

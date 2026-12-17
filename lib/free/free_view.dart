@@ -87,6 +87,18 @@ class _Cage {
       );
     }
   }
+  void paint(Canvas c, double scale) {
+    final edge = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .85 / scale
+      ..color = const Color(0xbb8eafc6);
+    final fill = Paint()..color = const Color(0xe011283e);
+    for (final face in faces) {
+      c.drawPath(face, fill);
+      c.drawPath(face, edge);
+    }
+  }
+
   final faces = <Path>[];
   bool contains(Offset p) => faces.any((f) => f.contains(p));
 }
@@ -288,7 +300,9 @@ class _OrthographicPiece {
 class _SceneCache {
   Record? key;
   ui.Picture? behind, ahead;
+  final cages = _CageBatch();
   void clear() {
+    cages.release();
     behind?.dispose();
     ahead?.dispose();
     behind = ahead = null;
@@ -299,6 +313,58 @@ class _SceneCache {
     final recorder = ui.PictureRecorder();
     paint(Canvas(recorder));
     return recorder.endRecording();
+  }
+}
+
+// The orthographic camera gives every empty slot exactly the same silhouette.
+// Rasterize one high-density slot per view and submit consecutive slots in
+// depth order. A solid piece always breaks the batch to preserve occlusion.
+class _CageBatch {
+  ui.Image? _image;
+  Float32List _transforms = Float32List(0), _rects = Float32List(0);
+  final _paint = Paint()..filterQuality = FilterQuality.low;
+  int _used = 0;
+  double _unit = 1, _radius = 0;
+
+  void release() {
+    _image?.dispose();
+    _image = null;
+    _used = 0;
+  }
+
+  void prepare(FreeProjection view, double pixelRatio, int count) {
+    if (_image != null) return;
+    // Supersample both axes. Include padding for the stroke and filtering.
+    final pixels = view.scale * pixelRatio * 2;
+    final half = (.80 * pixels + pixelRatio + 2).ceil();
+    final extent = 2*half;
+    _unit = 1 / pixels;
+    _radius = half * _unit;
+    final recorder = ui.PictureRecorder();
+    final c = Canvas(recorder)..translate(half.toDouble(),half.toDouble())..scale(pixels);
+    view._cage.paint(c, view.scale);
+    final picture = recorder.endRecording();
+    _image = picture.toImageSync(extent, extent);
+    picture.dispose();
+    if (_transforms.length < count*4) {
+      _transforms = Float32List(count*4);
+      _rects = Float32List(count*4);
+    }
+    for (var i=0; i<count*4;i+=4) {
+      _transforms[i]=_unit;
+      _rects[i+2]=_rects[i+3]=extent.toDouble();
+    }
+  }
+  void add(Offset center) {
+    _transforms[_used+2]=center.dx-_radius;
+    _transforms[_used+3]=center.dy-_radius;
+    _used+=4;
+  }
+  void flush(Canvas canvas) {
+    if (_used==0) return;
+    canvas.drawRawAtlas(_image!,Float32List.sublistView(_transforms,0,_used),
+      Float32List.sublistView(_rects,0,_used),null,null,null,_paint);
+    _used=0;
   }
 }
 
@@ -316,7 +382,9 @@ class _Scene extends CustomPainter {
     this.explosion,
     this.reduced,
     this.style,
+    this.pixelRatio,
   ) : super(repaint: effect);
+  final double pixelRatio;
   final Blueprint model;
   final FreeProjection view;
   final Set<Cell> placed;
@@ -348,10 +416,9 @@ class _Scene extends CustomPainter {
         batchPaint,
       );
     }
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .85 / view.scale;
-    final fill = Paint();
+    final slots = model.cells.length - placed.length;
+    final batch = slots >= 48 && view.scale * pixelRatio <= 160
+        ? cache.cages : null;
     final expected = target == null ? null : model.cells[target];
     final attemptedMesh = attempt == null
         ? null
@@ -372,11 +439,18 @@ class _Scene extends CustomPainter {
         final layer = layers[index];
         if (layer.cell != target && !bounds.contains(layer.center)) continue;
         final active = layer.cell == target && t < 1;
-        canvas.save();
-        canvas.translate(layer.center.dx, layer.center.dy);
         final preview =
             layer.cell == target && event == null && attemptedMesh != null;
-        if (placed.contains(layer.cell) || preview) {
+        final filled = preview || (placed.isNotEmpty && placed.contains(layer.cell));
+        if (!filled && batch != null) {
+          batch.prepare(view, pixelRatio, layers.length);
+          batch.add(layer.center);
+          continue;
+        }
+        batch?.flush(canvas);
+        canvas.save();
+        canvas.translate(layer.center.dx, layer.center.dy);
+        if (filled) {
           if (active && !reduced) {
             final left = 1 - Curves.easeOutCubic.transform(t);
             switch (style) {
@@ -394,23 +468,17 @@ class _Scene extends CustomPainter {
               : mesh.pieces[model.cells[layer.cell]!]!;
           canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
         } else {
-          cage ??= cache.record((c) {
-            edge.color = const Color(0xbb8eafc6);
-            fill.color = const Color(0xe011283e);
-            for (final face in view._cage.faces) {
-              c.drawPath(face, fill);
-              c.drawPath(face, edge);
-            }
-          });
+          cage ??= cache.record((c) => view._cage.paint(c,view.scale));
           canvas.drawPicture(cage);
         }
         canvas.restore();
       }
 
+      batch?.flush(canvas);
       cage?.dispose();
     }
 
-    final key = (view, placed, mesh, target);
+    final key = (view, placed, mesh, target, pixelRatio);
     if (cache.key != key) {
       cache.clear();
       cache.key = key;
@@ -447,7 +515,7 @@ class _Scene extends CustomPainter {
 
   @override
   bool shouldRepaint(_Scene old) =>
-      old.view != view ||
+      old.view != view || old.pixelRatio != pixelRatio ||
       old.placed != placed ||
       old.target != target ||
       old.mesh != mesh ||
@@ -531,6 +599,8 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   }
 
   double _yaw = .52, _pitch = .36, _zoom = 1, _startZoom = 1;
+  @visibleForTesting
+  double get cameraYaw => _yaw;
   Offset _pan = Offset.zero;
   FreeProjection? _projection;
   void _invalidateView() {
@@ -679,6 +749,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                   settings.reducedMotion ||
                       MediaQuery.disableAnimationsOf(context),
                   settings.placementStyle,
+                  MediaQuery.devicePixelRatioOf(context),
                 ),
               ),
             ),
