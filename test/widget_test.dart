@@ -296,8 +296,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('share_cup')));
     await tester.pump();
     for (int frame = 0; frame < 5; frame++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     final preview = tester.widget<ScorePreview>(find.byType(ScorePreview));
     expect(preview.player, 'ADA');
     expect(preview.hex, isFalse);
@@ -306,10 +306,10 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     for (int frame = 0; frame < 5; frame++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     expect(find.byType(ScorePreview), findsNothing);
-final prefs = await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('completed_trophies:ADA'), isEmpty);
     expect(prefs.getBool('nano_cup:ADA'), isTrue);
     expect(prefs.getInt('nano_cup:ADA:score'), preview.score);

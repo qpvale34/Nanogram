@@ -103,7 +103,7 @@ void main() {
       }
 
       expect(find.byType(ScorePreview), findsNothing);
-final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance();
       final record = prefs.getInt('hex_record:ADA:${last.id}');
       expect(preview.score, record);
       expect(record, isNotNull);

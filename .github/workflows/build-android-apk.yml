@@ -54,25 +54,6 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Format on GitHub
-        run: |
-          dart format lib test
-          git diff -- lib test > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-      - name: Verify score features
-        run: |
-          flutter analyze
-          font="$(dirname "$(command -v flutter)")/cache/artifacts/material_fonts/Roboto-Bold.ttf"
-          if [ ! -f "$font" ]; then font="$(fc-match -f '%{file}' 'DejaVu Sans:style=Bold')"; fi
-          timeout 90 flutter test --dart-define=CAPTURE_SCORE=true --dart-define="SCORE_FONT=$font" test/score_card_test.dart test/score_actions_test.dart test/score_trash_test.dart --reporter expanded
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: score-samples
-          path: score-*.png
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
