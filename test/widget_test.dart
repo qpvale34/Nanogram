@@ -295,16 +295,21 @@ void main() {
     expect(find.byKey(const ValueKey('share_cup')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('share_cup')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    for (int frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
     final preview = tester.widget<ScorePreview>(find.byType(ScorePreview));
     expect(preview.player, 'ADA');
     expect(preview.hex, isFalse);
     expect(preview.isCup, isTrue);
     expect(preview.score, 0); // Quick solve awards no points.
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    final prefs = await SharedPreferences.getInstance();
+    for (int frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    expect(find.byType(ScorePreview), findsNothing);
+final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('completed_trophies:ADA'), isEmpty);
     expect(prefs.getBool('nano_cup:ADA'), isTrue);
     expect(prefs.getInt('nano_cup:ADA:score'), preview.score);

@@ -156,7 +156,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _finishNano(SharedPreferences prefs, String player, int points) async {
+  Future<void> _finishNano(
+    SharedPreferences prefs,
+    String player,
+    int points,
+  ) async {
     await prefs.setInt('nano_cup:$player:score', points);
     await prefs.setBool('nano_cup:$player', true);
     await prefs.remove('nanogram_run:$player');
@@ -427,7 +431,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       hasCup = prefs.getBool('nano_cup:$name') ?? false;
       // Older saves kept the final model record but no trophy score.
-      final lastBest = prefs.getInt('record:$name:${kBuiltInPuzzles.last.id}') ?? 0;
+      final lastBest =
+          prefs.getInt('record:$name:${kBuiltInPuzzles.last.id}') ?? 0;
       cupPoints = prefs.getInt('nano_cup:$name:score') ?? lastBest;
       final key = 'completed_trophies:$name';
       ids.addAll(prefs.getStringList(key) ?? []);

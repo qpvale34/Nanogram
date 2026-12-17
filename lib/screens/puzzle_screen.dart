@@ -829,7 +829,13 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     child: Stack(
                       children: <Widget>[
                         if (widget.showCup && widget.active)
-                          Positioned.fill(child: GoldCup(player: widget.playerName, hex:false, score: widget.cupPoints))
+                          Positioned.fill(
+                            child: GoldCup(
+                              player: widget.playerName,
+                              hex: false,
+                              score: widget.cupPoints,
+                            ),
+                          )
                         else
                           RepaintBoundary(
                             child: AnimatedBuilder(

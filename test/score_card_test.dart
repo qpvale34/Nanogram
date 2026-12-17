@@ -97,33 +97,49 @@ void main() {
         await FreeMesh.load(hexCup);
         await precacheImage(const AssetImage('docs/play/icon.png'), context);
       });
-      await tester.pumpWidget(MaterialApp(home: ScorePreview.cup(player: 'DENİZ', hex: hex, score: 24986)));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ScorePreview.cup(player: 'DENİZ', hex: hex, score: 24986),
+        ),
+      );
       await tester.pumpAndSettle();
       final card = find.byKey(const ValueKey('score_card'));
       expect(card, findsOneWidget);
       expect(find.byType(Glb3DViewer), findsOneWidget);
-      for(final text in ['DENİZ','24986','Kupayı kazandım!','Tüm bölümleri geçtim!', 'Yaşasın!']) {
-        expect(find.descendant(of: card, matching: find.text(text)), findsOneWidget);
+      for (final text in [
+        'DENİZ',
+        '24986',
+        'Kupayı kazandım!',
+        'Tüm bölümleri geçtim!',
+        'Yaşasın!',
+      ]) {
+        expect(
+          find.descendant(of: card, matching: find.text(text)),
+          findsOneWidget,
+        );
       }
-      expect(find.textContaining(hex ? 'Hekzagram 3D' : 'Nanogram 3D'), findsOneWidget);
+      expect(
+        find.textContaining(hex ? 'Hekzagram 3D' : 'Nanogram 3D'),
+        findsOneWidget,
+      );
       expect(find.text('Beni geçebilir misin?'), findsNothing);
-      await _verifyPng(tester,card,'cup-$hex');
+      await _verifyPng(tester, card, 'cup-$hex');
     });
   }
 }
 
 Future<void> _verifyPng(WidgetTester tester, Finder card, String id) async {
-      final render = tester.renderObject<RenderRepaintBoundary>(
-        find.ancestor(of: card, matching: find.byType(RepaintBoundary)).first,
-      );
-      await tester.runAsync(() async {
-        final bytes = await scoreCardPng(render);
-        expect(bytes.getUint32(0), 0x89504e47);
-        expect(bytes.getUint32(16), 1080);
-        expect(bytes.getUint32(20), 1350);
-        if (const bool.fromEnvironment('CAPTURE_SCORE')) {
-          await File('score-$id.png').writeAsBytes(bytes.buffer.asUint8List());
-        }
-      });
-      expect(tester.takeException(), isNull);
+  final render = tester.renderObject<RenderRepaintBoundary>(
+    find.ancestor(of: card, matching: find.byType(RepaintBoundary)).first,
+  );
+  await tester.runAsync(() async {
+    final bytes = await scoreCardPng(render);
+    expect(bytes.getUint32(0), 0x89504e47);
+    expect(bytes.getUint32(16), 1080);
+    expect(bytes.getUint32(20), 1350);
+    if (const bool.fromEnvironment('CAPTURE_SCORE')) {
+      await File('score-$id.png').writeAsBytes(bytes.buffer.asUint8List());
+    }
+  });
+  expect(tester.takeException(), isNull);
 }

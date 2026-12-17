@@ -88,17 +88,22 @@ void main() {
       expect(find.byKey(const ValueKey('share_cup')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('share_cup')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      for (int frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
       final preview = tester.widget<ScorePreview>(find.byType(ScorePreview));
       expect(preview.player, 'ADA');
       expect(preview.hex, isTrue);
       expect(preview.isCup, isTrue);
       expect(preview.score, await store.cupScore());
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+      for (int frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
 
-      final prefs = await SharedPreferences.getInstance();
+      expect(find.byType(ScorePreview), findsNothing);
+final prefs = await SharedPreferences.getInstance();
       final record = prefs.getInt('hex_record:ADA:${last.id}');
       expect(preview.score, record);
       expect(record, isNotNull);
