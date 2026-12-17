@@ -128,6 +128,9 @@ void main() {
         final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
         expect(viewer.assetPath, puzzle.glbAssetPath);
         expect(viewer.frontPreview, isTrue);
+        final state = tester.state<Glb3DViewerState>(find.byType(Glb3DViewer));
+        expect(state.orientation, (0.0,.22));
+        expect(state.zoom, Glb3DViewer.maxZoom);
         expect(viewer.initialZoom, Glb3DViewer.maxZoom);
         expect(viewer.autoRotate, isTrue);
         expect(

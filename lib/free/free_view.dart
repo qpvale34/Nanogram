@@ -121,7 +121,12 @@ class FreeProjection {
   }
   final _Camera _camera;
   bool get showBase => _camera.eye.y >= 0 && _camera.eye.y < .87;
+  // Keep the full picking volume even when only its outline is visible.
   late final SlotShape _cage;
+  late final SlotShape _wire = SlotShape(
+    (x,y,z) => _camera.project(_Vec(x,y,z)),
+    _camera.eye.x, _camera.eye.y, _camera.eye.z, wire: true,
+  );
   final _layers = <_Layer>[];
   late final Offset origin;
   late final double scale;
@@ -300,6 +305,7 @@ class _Scene extends CustomPainter {
     this.explosion,
     this.reduced,
     this.style,
+    this.wire,
     this.pixelRatio,
   ) : super(repaint: Listenable.merge([effect, camera]));
   final double pixelRatio;
@@ -313,9 +319,11 @@ class _Scene extends CustomPainter {
   final VoxelExplosionState? explosion;
   final bool reduced;
   final PlacementStyle style;
+  final bool wire;
   @override
   void paint(Canvas canvas, Size size) {
     final view = projection();
+    final slot = wire ? view._wire : view._cage;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     final t = effect.value;
@@ -364,7 +372,7 @@ class _Scene extends CustomPainter {
         final filled =
             preview || (placed.isNotEmpty && placed.contains(layer.cell));
         if (!filled && batch != null) {
-          batch.prepare(view._cage, view.scale, pixelRatio, layers.length);
+          batch.prepare(slot, view.scale, pixelRatio, layers.length);
           batch.add(layer.center);
           continue;
         }
@@ -389,7 +397,7 @@ class _Scene extends CustomPainter {
               : mesh.pieces[model.cells[layer.cell]!]!;
           canvas.drawVertices(view.batch(part), ui.BlendMode.dst, batchPaint);
         } else {
-          cage ??= cache.record((c) => view._cage.paint(c, view.scale));
+          cage ??= cache.record((c) => slot.paint(c, view.scale));
           canvas.drawPicture(cage);
         }
         canvas.restore();
@@ -399,7 +407,7 @@ class _Scene extends CustomPainter {
       cage?.dispose();
     }
 
-    final key = (view, placed, mesh, target, pixelRatio);
+    final key = (view, placed, mesh, target, pixelRatio, wire);
     if (cache.key != key) {
       cache.clear();
       cache.key = key;
@@ -444,6 +452,7 @@ class _Scene extends CustomPainter {
       old.attempt != attempt ||
       old.explosion != explosion ||
       old.style != style ||
+      old.wire != wire ||
       old.reduced != reduced;
 }
 
@@ -680,6 +689,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
                   settings.reducedMotion ||
                       MediaQuery.disableAnimationsOf(context),
                   settings.placementStyle,
+                  settings.hexBoardWire,
                   MediaQuery.devicePixelRatioOf(context),
                 ),
               ),

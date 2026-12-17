@@ -91,7 +91,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     final thumb = find.byKey(const ValueKey('trophy_preview_hold'));
-    expect(tester.getSize(thumb).height, greaterThan(40));
+    expect(tester.getSize(thumb), const Size(80, 68));
+    expect(tester.getSize(find.byKey(const ValueKey('workbench'))).height, lessThan(145));
+    final ore = find.byKey(const ValueKey('ore_tray_ruby'));
+    expect(find.descendant(of: ore, matching: find.byType(Text)), findsNothing);
+    await tester.longPress(ore);
+    await tester.pumpAndSettle();
+    expect(find.text(OreType.ruby.label, findRichText: true), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
     final menu = find.byKey(const ValueKey('bench_tools'));
     expect(
       find.descendant(of: menu, matching: find.byIcon(Icons.more_vert)),
@@ -103,7 +110,7 @@ void main() {
     expect(find.text('Aşamalar ve kayıtlar'), findsOneWidget);
     expect(find.text('Sıfırdan başla'), findsOneWidget);
     expect(find.text('Hızlı Çöz'), findsOneWidget);
-    await tester.tap(find.text('Örnek modeli döndür'));
+    await tester.tap(find.text('Model kendi etrafında dönsün'));
     await tester.pumpAndSettle();
     expect(settings.value.autoRotatePreview, isFalse);
     await tester.tapAt(const Offset(8, 50));
@@ -287,7 +294,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Hekzagram sweeps projected cells once and skips full slots', (
+  for (final wire in [false, true]) {
+  testWidgets('Hekzagram skips full slots during a swipe (wire: $wire)', (
     tester,
   ) async {
     const piece = (OreType.ruby, BlockShape.cube, 0);
@@ -297,7 +305,7 @@ void main() {
     await tester.runAsync(() => FreeMesh.load(model));
     final hits = <Cell>[];
     await tester.pumpWidget(
-      MaterialApp(
+      GameSettingsScope(controller: GameSettingsController()..value=GameSettings(hexBoardWire:wire), child: MaterialApp(
         home: Scaffold(
           body: FreeView(
             model: model,
@@ -308,7 +316,7 @@ void main() {
           ),
         ),
       ),
-    );
+    ));
     await tester.pumpAndSettle();
     final board = find.byType(FreeView);
     final view = FreeProjection(model, tester.getSize(board), .52, .36);
@@ -320,6 +328,7 @@ void main() {
     expect(hits, [(-2, 0, 0), (-1, 0, 0), (1, 0, 0), (2, 0, 0)]);
   });
 
+  }
   testWidgets('Single-finger horizontal drag rotates both boards yaw', (
     tester,
   ) async {

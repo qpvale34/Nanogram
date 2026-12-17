@@ -30,6 +30,7 @@ class GameSettings {
     this.placementStyle = PlacementStyle.drop,
     this.accent = GameAccent.gold,
     this.hexSlots = false,
+    this.hexBoardWire = false,
   });
 
   final bool english;
@@ -44,6 +45,7 @@ class GameSettings {
   final PlacementStyle placementStyle;
   final GameAccent accent;
   final bool hexSlots;
+  final bool hexBoardWire;
 
   GameSettings copyWith({
     bool? english,
@@ -58,6 +60,7 @@ class GameSettings {
     PlacementStyle? placementStyle,
     GameAccent? accent,
     bool? hexSlots,
+    bool? hexBoardWire,
   }) {
     return GameSettings(
       english: english ?? this.english,
@@ -72,6 +75,7 @@ class GameSettings {
       placementStyle: placementStyle ?? this.placementStyle,
       accent: accent ?? this.accent,
       hexSlots: hexSlots ?? this.hexSlots,
+      hexBoardWire: hexBoardWire ?? this.hexBoardWire,
     );
   }
 
@@ -90,7 +94,8 @@ class GameSettings {
         other.autoRotatePreview == autoRotatePreview &&
         other.placementStyle == placementStyle &&
         other.accent == accent &&
-        other.hexSlots == hexSlots;
+        other.hexSlots == hexSlots &&
+        other.hexBoardWire == hexBoardWire;
   }
 
   @override
@@ -107,6 +112,7 @@ class GameSettings {
     placementStyle,
     accent,
     hexSlots,
+    hexBoardWire,
   );
 }
 
@@ -123,6 +129,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   static const _kReducedMotionKey = 'settings_reduced_motion';
   static const _kAccentKey = 'settings_accent';
   static const _kHexSlotsKey = 'settings_hex_slots';
+  static const _kHexBoardWireKey = 'settings_hex_board_wire';
 
   Future<void> load() async {
     try {
@@ -155,6 +162,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
             .firstOrNull,
         accent: accent,
         hexSlots: prefs.getBool(_kHexSlotsKey),
+        hexBoardWire: prefs.getBool(_kHexBoardWireKey),
       );
     } catch (_) {
       value = value.copyWith(
@@ -178,6 +186,7 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
       await prefs.setString('placement_style', value.placementStyle.name);
       await prefs.setString(_kAccentKey, value.accent.name);
       await prefs.setBool(_kHexSlotsKey, value.hexSlots);
+      await prefs.setBool(_kHexBoardWireKey, value.hexBoardWire);
     } catch (_) {
       // Ignore storage errors in restricted/test environments.
     }
@@ -254,6 +263,12 @@ class GameSettingsController extends ValueNotifier<GameSettings> {
   void setHexSlots(bool enabled) {
     if (enabled == value.hexSlots) return;
     value = value.copyWith(hexSlots: enabled);
+    _save();
+  }
+
+  void setHexBoardWire(bool enabled) {
+    if (enabled == value.hexBoardWire) return;
+    value = value.copyWith(hexBoardWire: enabled);
     _save();
   }
 

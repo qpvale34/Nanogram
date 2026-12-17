@@ -11,14 +11,19 @@ void main() {
   test('GameSettings hexSlots defaults, copyWith, equality, and hashCode', () {
     const defaults = GameSettings();
     expect(defaults.hexSlots, isFalse);
+    expect(defaults.hexBoardWire, isFalse);
 
-    final updated = defaults.copyWith(hexSlots: true);
+    final updated = defaults.copyWith(hexSlots: true, hexBoardWire: true);
     expect(updated.hexSlots, isTrue);
+    expect(updated.hexBoardWire, isTrue);
     expect(updated, isNot(equals(defaults)));
 
-    expect(updated.copyWith(hexSlots: false), equals(defaults));
     expect(
-      updated.copyWith(hexSlots: false).hashCode,
+      updated.copyWith(hexSlots: false, hexBoardWire: false),
+      equals(defaults),
+    );
+    expect(
+      updated.copyWith(hexSlots: false, hexBoardWire: false).hashCode,
       equals(defaults.hashCode),
     );
   });
@@ -30,9 +35,12 @@ void main() {
 
     await controller.load();
     expect(controller.value.hexSlots, isFalse);
+    expect(controller.value.hexBoardWire, isFalse);
 
     controller.setHexSlots(true);
+    controller.setHexBoardWire(true);
     expect(controller.value.hexSlots, isTrue);
+    expect(controller.value.hexBoardWire, isTrue);
 
     await Future<void>.delayed(Duration.zero);
 
@@ -40,9 +48,11 @@ void main() {
     addTearDown(reloaded.dispose);
     await reloaded.load();
     expect(reloaded.value.hexSlots, isTrue);
+    expect(reloaded.value.hexBoardWire, isTrue);
 
     reloaded.resetDefaults();
     expect(reloaded.value.hexSlots, isFalse);
+    expect(reloaded.value.hexBoardWire, isFalse);
   });
 
   testWidgets('SettingsScreen slot_style subpage works at 360x640', (
@@ -73,9 +83,13 @@ void main() {
 
     expect(find.byKey(const ValueKey('slots_nano')), findsOneWidget);
     expect(find.byKey(const ValueKey('slots_hex')), findsOneWidget);
-    expect(find.byType(SlotStyleSample), findsNWidgets(2));
-    expect(find.text('Çizgili yüzeyler'), findsOneWidget);
-    expect(find.text('Gölgeli yüzeyler'), findsOneWidget);
+    expect(find.byKey(const ValueKey('hex_board_shaded')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hex_board_wire')), findsOneWidget);
+    expect(find.byType(SlotStyleSample), findsNWidgets(4));
+    expect(find.text('Çizgili yüzeyler'), findsNWidgets(2));
+    expect(find.text('Gölgeli yüzeyler'), findsNWidgets(2));
+
+
 
     final nanoButton = tester.widget<NeonMenuButton>(
       find.byKey(const ValueKey('slots_nano')),
@@ -106,8 +120,31 @@ void main() {
     controller.setEnglish(true);
     await tester.pumpAndSettle();
     expect(find.text('Empty block style'), findsOneWidget);
-    expect(find.text('Lined surfaces'), findsOneWidget);
-    expect(find.text('Shaded surfaces'), findsOneWidget);
+    expect(find.text('Lined surfaces'), findsNWidgets(2));
+    expect(find.text('Shaded surfaces'), findsNWidgets(2));
+
+
+
+    await tester.tap(find.byKey(const ValueKey('hex_board_wire')));
+    await tester.pumpAndSettle();
+    expect(controller.value.hexBoardWire, isTrue);
+    expect(controller.value.hexSlots, isTrue);
+    expect(
+      tester
+          .widget<NeonMenuButton>(find.byKey(const ValueKey('hex_board_wire')))
+          .highlighted,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<NeonMenuButton>(find.byKey(const ValueKey('hex_board_shaded')))
+          .highlighted,
+      isFalse,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('hex_board_shaded')));
+    await tester.pumpAndSettle();
+    expect(controller.value.hexBoardWire, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

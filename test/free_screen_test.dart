@@ -204,13 +204,14 @@ void main() {
       final viewer = tester.widget<Glb3DViewer>(find.byType(Glb3DViewer));
       expect(viewer.autoRotate, isTrue);
       final state = tester.state<Glb3DViewerState>(find.byType(Glb3DViewer));
-      expect(state.orientation, (0.0, 0.0));
+      expect(state.orientation, (0.0, .22));
       await tester.pump(const Duration(milliseconds: 999));
-      expect(state.orientation, (0.0, 0.0));
+      expect(state.orientation, (0.0, .22));
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 100));
       expect(state.orientation.$1, greaterThan(0));
-      expect(state.orientation.$2, 0);
+      expect(state.orientation.$2, .22);
+      expect(state.zoom, Glb3DViewer.maxZoom);
       expect(viewer.initialZoom, Glb3DViewer.maxZoom);
       expect(viewer.mesh, same((await FreeMesh.load(blueprints.first)).full));
       final drag = await tester.startGesture(

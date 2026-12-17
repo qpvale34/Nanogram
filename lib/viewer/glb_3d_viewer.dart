@@ -881,7 +881,7 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   Timer? _rotationDelay;
   late double _yaw = widget.frontPreview ? 0 : 0.65;
-  late double _pitch = widget.frontPreview ? 0 : 0.42;
+  late double _pitch = widget.frontPreview ? .22 : 0.42;
   @visibleForTesting
   (double, double) get orientation => (_yaw, _pitch);
   late double _zoom = widget.initialZoom;
@@ -929,27 +929,11 @@ class Glb3DViewerState extends State<Glb3DViewer>
     }
   }
 
-  // Bound the projected extents through a full upright turn, once per mesh.
-  // The preview is square and its optical centre sits at 52% of the height.
-  double _initialZoom(GlbMeshData mesh) {
-    if (!widget.frontPreview) return widget.initialZoom;
-    final vertices = mesh.vertices;
-    var extent = 0.0;
-    for (var i = 0; i < vertices.length; i += 3) {
-      final x = vertices[i], y = vertices[i + 1], z = vertices[i + 2];
-      final radius = math.sqrt(x * x + z * z);
-      final ratio = radius / _GlbPainter.eyeDistance;
-      extent = math.max(extent, radius / math.sqrt(1 - ratio * ratio));
-      extent = math.max(extent, y.abs() / (1 - ratio));
-    }
-    return math.min(
-      widget.initialZoom,
-      .46 / (_GlbPainter.scaleFactor * extent),
-    );
-  }
+  @visibleForTesting
+  double get zoom => _zoom;
 
   void _meshReady(GlbMeshData mesh) {
-    _zoom = _initialZoom(mesh);
+    _zoom = widget.initialZoom;
     _startRotation();
     widget.onTelemetry?.call(mesh);
   }
@@ -997,8 +981,8 @@ class Glb3DViewerState extends State<Glb3DViewer>
   void resetCamera() {
     setState(() {
       _yaw = widget.frontPreview ? 0 : 0.65;
-      _pitch = widget.frontPreview ? 0 : 0.42;
-      _zoom = _mesh == null ? widget.initialZoom : _initialZoom(_mesh!);
+      _pitch = widget.frontPreview ? .22 : 0.42;
+      _zoom = widget.initialZoom;
       _pan = Offset.zero;
     });
   }

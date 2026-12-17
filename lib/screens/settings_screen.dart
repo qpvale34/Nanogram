@@ -278,8 +278,8 @@ class _InteractionSettingsPage extends StatelessWidget {
                 value: settings.menuHapticsEnabled,
                 activeThumbColor: accent,
                 onChanged: (value) {
-                  GameFeedback.button(context);
                   controller.setMenuHapticsEnabled(value);
+                  GameFeedback.button(context);
                 },
               ),
               const Divider(height: 1, color: Color(0x14FFFFFF)),
@@ -299,8 +299,8 @@ class _InteractionSettingsPage extends StatelessWidget {
                 value: settings.hapticsEnabled,
                 activeThumbColor: accent,
                 onChanged: (value) {
-                  GameFeedback.button(context);
                   controller.setHapticsEnabled(value);
+                  if (value) GameFeedback.block(context);
                 },
               ),
               const Divider(height: 1, color: Color(0x14FFFFFF)),
@@ -806,48 +806,31 @@ class _SlotStylePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              context.tr(
-                'Yalnız Nanogram 3D için boş blok yüzeyi stili.',
-                'Empty block surface style for Nanogram 3D only.',
-              ),
-              style: const TextStyle(color: Colors.white60, fontSize: 13),
-              textAlign: TextAlign.center,
+          for (final hex in [false, true]) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(hex ? 'Hekzagram 3D' : 'Nanogram 3D', style: TextStyle(color: accent,fontWeight: FontWeight.bold, fontSize: 17)),
             ),
-          ),
-          _SlotStyleOptionRow(
-            buttonKey: const ValueKey('slots_nano'),
-            label: 'Nanogram 3D',
-            description: context.tr('Çizgili yüzeyler', 'Lined surfaces'),
-            selected: !settings.hexSlots,
-            icon: !settings.hexSlots
-                ? Icons.check_circle_rounded
-                : Icons.grid_on_rounded,
-            accent: accent,
-            hex: false,
-            onTap: () {
-              GameFeedback.button(context);
-              controller.setHexSlots(false);
-            },
-          ),
-          const SizedBox(height: 16),
-          _SlotStyleOptionRow(
-            buttonKey: const ValueKey('slots_hex'),
-            label: 'Hekzagram 3D',
-            description: context.tr('Gölgeli yüzeyler', 'Shaded surfaces'),
-            selected: settings.hexSlots,
-            icon: settings.hexSlots
-                ? Icons.check_circle_rounded
-                : Icons.hexagon_outlined,
-            accent: accent,
-            hex: true,
-            onTap: () {
-              GameFeedback.button(context);
-              controller.setHexSlots(true);
-            },
-          ),
+            for (final shaded in [false, true]) ...[
+              _SlotStyleOptionRow(
+                buttonKey: ValueKey(hex ? (shaded ? 'hex_board_shaded':'hex_board_wire') : (shaded ? 'slots_hex':'slots_nano')),
+                label: shaded ? context.tr('Gölgeli yüzeyler', 'Shaded surfaces') : context.tr('Çizgili yüzeyler', 'Lined surfaces'),
+                selected: shaded == (hex ? !settings.hexBoardWire : settings.hexSlots),
+                accent: accent,
+                hex: shaded,
+                onTap: () {
+                  GameFeedback.button(context);
+                  if (hex) {
+                    controller.setHexBoardWire(!shaded);
+                  } else {
+                    controller.setHexSlots(shaded);
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 10),
+          ],
         ],
       ),
     );
@@ -858,9 +841,7 @@ class _SlotStyleOptionRow extends StatelessWidget {
   const _SlotStyleOptionRow({
     required this.buttonKey,
     required this.label,
-    required this.description,
     required this.selected,
-    required this.icon,
     required this.accent,
     required this.hex,
     required this.onTap,
@@ -868,42 +849,18 @@ class _SlotStyleOptionRow extends StatelessWidget {
 
   final Key buttonKey;
   final String label;
-  final String description;
   final bool selected;
-  final IconData icon;
   final Color accent;
   final bool hex;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: NeonMenuButton(
-                key: buttonKey,
-                label: label,
-                icon: icon,
-                highlighted: selected,
-                neonColor: accent,
-                onTap: onTap,
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(width: 64, height: 64, child: SlotStyleSample(hex: hex)),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            description,
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
-          ),
-        ),
+    return Row(
+      children: [
+        Expanded(child: NeonMenuButton(key: buttonKey, label: label, icon: selected ? Icons.check_circle_rounded : (hex ? Icons.hexagon_outlined : Icons.grid_on_rounded),highlighted: selected,neonColor: accent,onTap: onTap)),
+        const SizedBox(width:12),
+        SizedBox(width:64,height:64,child:SlotStyleSample(hex:hex)),
       ],
     );
   }

@@ -728,6 +728,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   void _liftCup() {
     if (!_puzzleCompleted || !widget._puzzles.every(_won)) return;
+    GameFeedback.block(context);
     final best = _best;
     widget.onLiftCup!();
     _cupModel = _activePuzzle.id;
@@ -913,7 +914,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                   ElectronicsWorkbench(
                     puzzle: _activePuzzle,
                     puzzles: puzzles,
-                    remainingCounts: _remainingOreCounts,
                     selectedOre: _selectedOre,
                     onSelectOre: (ore) {
                       GameFeedback.block(context);

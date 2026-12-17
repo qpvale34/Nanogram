@@ -472,6 +472,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
 
   void _liftCup() {
     if (complete && _wonAll) {
+    GameFeedback.block(context);
       final result = (
         score: run.score,
         seconds: run.seconds,
@@ -750,7 +751,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     key: ValueKey(model),
     future: FreeMesh.load(model),
     builder: (context, snapshot) {
-      if (!snapshot.hasData) return const SizedBox(width: 68, height: 60);
+      if (!snapshot.hasData) return const SizedBox(width: 80, height: 68);
       final mesh = snapshot.requireData.full;
       return HoldModelPreview(
         key: const ValueKey('trophy_preview_hold'),
@@ -761,9 +762,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ),
           image: true,
           child: SizedBox(
-            width: 68,
-            height: 60,
-            child: GlbMeshIcon(mesh: Future.value(mesh), zoom: 1.55),
+            width: 80,
+            height: 68,
+            child: GlbMeshIcon(mesh: Future.value(mesh), zoom: 1.85),
           ),
         ),
         buildViewer: () => Glb3DViewer.fromMesh(
@@ -986,26 +987,26 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                         painter: EsdMatSurfacePainter(),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 6,
+                            horizontal: 8,
+                            vertical: 4,
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _toolbar(),
                               if (!complete && !_showCup) ...[
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 2),
                                 SizedBox(
-                                  height: compact ? 72 : 92,
+                                  height: compact ? 54 : 60,
                                   child: ListView.builder(
                                     key: const ValueKey('free_tray'),
                                     controller: _scroll,
                                     scrollDirection: Axis.horizontal,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 6,
-                                      vertical: 5,
+                                      vertical: 2,
                                     ),
-                                    itemExtent: 76,
+                                    itemExtent: compact ? 56 : 62,
                                     itemCount: _tools.length,
                                     itemBuilder: (context, index) {
                                       final tool = _tools[index];
@@ -1025,7 +1026,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                                             ore: ore,
                                             label:
                                                 '${context.localized(ore.label)} · ${context.localized(shape.label)}',
-                                            count: count,
                                             selected: tool == _selected,
                                             icon: GlbMeshIcon(
                                               mesh: FreeMesh.icon(tool),

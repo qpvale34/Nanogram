@@ -41,13 +41,13 @@ class SwipeFillButton extends StatelessWidget {
               height: 48,
               child: Center(
                 child: Container(
-                  width: 40,
-                  height: 40,
+                  width: 27,
+                  height: 27,
                   decoration: BoxDecoration(
                     color: enabled
                         ? const Color(0xff10384e)
                         : const Color(0xff0a1727),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(7),
                     border: Border.all(
                       color: color.withValues(alpha: enabled ? .85 : .35),
                     ),
@@ -55,12 +55,12 @@ class SwipeFillButton extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.swipe_rounded, size: 18, color: color),
+                      Icon(Icons.swipe_rounded, size: 13, color: color),
                       Icon(
                         enabled
                             ? Icons.toggle_on_rounded
                             : Icons.toggle_off_rounded,
-                        size: 16,
+                        size: 12,
                         color: color,
                       ),
                     ],
@@ -153,7 +153,6 @@ class ElectronicsWorkbench extends StatefulWidget {
     required this.puzzle,
     required this.puzzles,
     required this.selectedOre,
-    required this.remainingCounts,
     required this.onSelectOre,
     required this.onSelectPuzzle,
     this.canAdvance = true,
@@ -167,7 +166,6 @@ class ElectronicsWorkbench extends StatefulWidget {
   final NonogramPuzzle puzzle;
   final List<NonogramPuzzle> puzzles;
   final OreType? selectedOre;
-  final Map<OreType, int> remainingCounts;
   final ValueChanged<OreType> onSelectOre;
   final ValueChanged<int> onSelectPuzzle;
   final bool canAdvance;
@@ -192,12 +190,12 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
       key: const ValueKey('workbench'),
       painter: EsdMatSurfacePainter(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 60,
+              height: 68,
               child: Row(
                 children: [
                   Expanded(
@@ -226,10 +224,10 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                       ),
                       image: true,
                       child: SizedBox(
-                        width: 68,
-                        height: 60,
-                        child: TrophyThumbnail(
-                          assetPath: widget.puzzle.glbAssetPath,
+                        width: 80,
+                        height: 68,
+                        child: GlbMeshIcon(
+                          mesh: GlbLoader.fromAsset(widget.puzzle.glbAssetPath), zoom: 1.85,
                         ),
                       ),
                     ),
@@ -256,67 +254,34 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            if (widget.puzzle.stage < 4)
+            for (final row in [nanogramOres.take(5), if (widget.puzzle.stage >= 4) nanogramOres.skip(5)]) ...[
+              const SizedBox(height: 4),
               SizedBox(
-                height: 92,
+                height: widget.puzzle.stage < 4 ? 56 : 50,
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (final ore in nanogramOres.take(5))
-                      Expanded(
+                    for (final ore in row)
+                      Flexible(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: MoldedOreTray(
-                            puzzleId: widget.puzzle.id,
-                            trayKey: ValueKey('ore_tray_${ore.name}'),
-                            ore: ore,
-                            label: context.localized(ore.shortLabel),
-                            count: widget.remainingCounts[ore] ?? 0,
-                            selected: widget.selectedOre == ore,
-                            onTap: () => widget.onSelectOre(ore),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 62),
+                            child: MoldedOreTray(
+                              puzzleId: widget.puzzle.id,
+                              trayKey: ValueKey('ore_tray_${ore.name}'),
+                              ore: ore,
+                              label: context.localized(ore.label),
+                              selected: widget.selectedOre == ore,
+                              onTap: () => widget.onSelectOre(ore),
+                            ),
                           ),
                         ),
                       ),
                   ],
                 ),
-              )
-            else
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final rowOres in [
-                    nanogramOres.take(5),
-                    nanogramOres.skip(5),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: SizedBox(
-                        height: 74,
-                        child: Row(
-                          children: [
-                            for (final ore in rowOres)
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  child: MoldedOreTray(
-                                    puzzleId: widget.puzzle.id,
-                                    trayKey: ValueKey('ore_tray_${ore.name}'),
-                                    ore: ore,
-                                    label: context.localized(ore.shortLabel),
-                                    count: widget.remainingCounts[ore] ?? 0,
-                                    selected: widget.selectedOre == ore,
-                                    onTap: () => widget.onSelectOre(ore),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
               ),
+            ],
           ],
         ),
       ),
@@ -332,7 +297,6 @@ class MoldedOreTray extends StatelessWidget {
     required this.puzzleId,
     required this.ore,
     required this.label,
-    required this.count,
     required this.selected,
     required this.onTap,
   });
@@ -342,19 +306,18 @@ class MoldedOreTray extends StatelessWidget {
   final String puzzleId;
   final OreType ore;
   final String label;
-  final int count;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final Color accent = ore.topColor;
-    return GestureDetector(
+    return Semantics(button: true, selected: selected, label: label, child: Tooltip(message: label, excludeFromSemantics: true, enableFeedback: false, child: GestureDetector(
       key: trayKey,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        padding: const EdgeInsets.all(1),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFF0E457E) : const Color(0xFF145CA4),
           borderRadius: BorderRadius.circular(8),
@@ -379,60 +342,9 @@ class MoldedOreTray extends StatelessWidget {
                   ),
                 ],
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Expanded(
-                  child: icon ?? TrophyOreIcon(ore: ore, puzzleId: puzzleId),
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: selected
-                          ? const Color(0xFFFFFFFF)
-                          : const Color(0xFFDBEAFE),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (count > 0)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 3.5,
-                    vertical: 0.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xDD0B2545),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: accent, width: 0.8),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        child: SizedBox.expand(child: icon ?? TrophyOreIcon(ore: ore, puzzleId: puzzleId)),
       ),
-    );
+    )));
   }
 }
 
