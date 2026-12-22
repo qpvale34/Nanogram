@@ -45,6 +45,12 @@ jobs:
       - name: Render six Bob island portraits
         run: python3 tools/nanodoku/render_stages.py
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bake ice, water, metals and gemstones
+        run: node tools/nanodoku/surfaces.mjs output/surfaces.png
+
       - name: Upload rendered artifacts
         uses: actions/upload-artifact@v4
         with:
