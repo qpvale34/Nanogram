@@ -71,94 +71,106 @@ int _countSolutionsUpToTwo(int size, List<int> regions) {
 }
 
 void main() {
-  test(
-    'first 120 levels are deterministic, 4-connected, and uniquely solvable',
-    () {
-      for (var level = 1; level <= 120; level++) {
-        final board = NanodokuBoard.forLevel(level);
-        final repeat = NanodokuBoard.forLevel(level);
+  test('500 distinct boards are connected and solvable by deduction alone', () {
+    final maps = <String>{};
+    for (var level = 1; level <= 500; level++) {
+      final board = NanodokuBoard.forLevel(level);
+      final repeat = NanodokuBoard.forLevel(level);
+      expect(maps.add(board.regions.join()), isTrue, reason: 'level $level');
+      final cats = <int>{};
+      for (int step = 0; step < board.size; step++) {
+        final hint = board.hint(cats);
+        expect(hint, isNotNull, reason: 'level $level step $step');
+        expect(board.isCat(hint!.cell), isTrue);
+        expect(cats.add(hint.cell), isTrue);
+      }
+      expect(board.hint(cats), isNull);
+      final areas = List.filled(board.size, 0);
+      for (final region in board.regions) {
+        areas[region]++;
+      }
+      expect(areas.where((count) => count > 1).length, greaterThan(1));
 
-        expect(board.size, inInclusiveRange(5, 8), reason: 'level $level size');
+      expect(board.size, inInclusiveRange(5, 8), reason: 'level $level size');
+      expect(
+        board.regions.length,
+        board.size * board.size,
+        reason: 'level $level regions length',
+      );
+      expect(
+        board.columns.length,
+        board.size,
+        reason: 'level $level columns length',
+      );
+
+      expect(
+        repeat.size,
+        board.size,
+        reason: 'level $level deterministic size',
+      );
+      expect(
+        repeat.regions,
+        board.regions,
+        reason: 'level $level deterministic regions',
+      );
+      expect(
+        repeat.columns,
+        board.columns,
+        reason: 'level $level deterministic columns',
+      );
+
+      for (final r in board.regions) {
         expect(
-          board.regions.length,
-          board.size * board.size,
-          reason: 'level $level regions length',
-        );
-        expect(
-          board.columns.length,
-          board.size,
-          reason: 'level $level columns length',
-        );
-
-        expect(
-          repeat.size,
-          board.size,
-          reason: 'level $level deterministic size',
-        );
-        expect(
-          repeat.regions,
-          board.regions,
-          reason: 'level $level deterministic regions',
-        );
-        expect(
-          repeat.columns,
-          board.columns,
-          reason: 'level $level deterministic columns',
-        );
-
-        for (final r in board.regions) {
-          expect(
-            r,
-            inInclusiveRange(0, board.size - 1),
-            reason: 'level $level region id range',
-          );
-        }
-
-        for (var regionId = 0; regionId < board.size; regionId++) {
-          expect(
-            _isRegionFourConnected(board.size, board.regions, regionId),
-            isTrue,
-            reason: 'level $level region $regionId not 4-connected',
-          );
-        }
-
-        final seenCols = <int>{};
-        final seenRegions = <int>{};
-        for (var row = 0; row < board.size; row++) {
-          final col = board.columns[row];
-          expect(
-            col,
-            inInclusiveRange(0, board.size - 1),
-            reason: 'level $level row $row column range',
-          );
-          expect(
-            seenCols.add(col),
-            isTrue,
-            reason: 'level $level duplicate column $col',
-          );
-
-          final region = board.regions[row * board.size + col];
-          expect(
-            seenRegions.add(region),
-            isTrue,
-            reason: 'level $level duplicate region $region',
-          );
-
-          if (row > 0) {
-            expect(
-              (col - board.columns[row - 1]).abs(),
-              greaterThan(1),
-              reason: 'level $level row $row consecutive columns too close',
-            );
-          }
-        }
-
-        expect(
-          _countSolutionsUpToTwo(board.size, board.regions),
-          1,
-          reason: 'level $level must have a unique solution',
+          r,
+          inInclusiveRange(0, board.size - 1),
+          reason: 'level $level region id range',
         );
       }
-    },
-  );
+
+      for (var regionId = 0; regionId < board.size; regionId++) {
+        expect(
+          _isRegionFourConnected(board.size, board.regions, regionId),
+          isTrue,
+          reason: 'level $level region $regionId not 4-connected',
+        );
+      }
+
+      final seenCols = <int>{};
+      final seenRegions = <int>{};
+      for (var row = 0; row < board.size; row++) {
+        final col = board.columns[row];
+        expect(
+          col,
+          inInclusiveRange(0, board.size - 1),
+          reason: 'level $level row $row column range',
+        );
+        expect(
+          seenCols.add(col),
+          isTrue,
+          reason: 'level $level duplicate column $col',
+        );
+
+        final region = board.regions[row * board.size + col];
+        expect(
+          seenRegions.add(region),
+          isTrue,
+          reason: 'level $level duplicate region $region',
+        );
+
+        if (row > 0) {
+          expect(
+            (col - board.columns[row - 1]).abs(),
+            greaterThan(1),
+            reason: 'level $level row $row consecutive columns too close',
+          );
+        }
+      }
+
+      expect(
+        _countSolutionsUpToTwo(board.size, board.regions),
+        1,
+        reason: 'level $level must have a unique solution',
+      );
+    }
+  });
 }

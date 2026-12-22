@@ -286,6 +286,20 @@ void main() {
         );
         expect(find.byKey(const ValueKey('difficulty_easy')), findsOneWidget);
         expect(find.byKey(const ValueKey('difficulty_hard')), findsOneWidget);
+        final nanodoku = find.byKey(const ValueKey('mode_nanodoku'));
+        if (key == 'menu_new_game_button') {
+          await tester.ensureVisible(nanodoku);
+          await tester.tap(nanodoku);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('nano_cell_0')), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('difficulty_hard')),
+          );
+        } else {
+          expect(nanodoku, findsNothing);
+        }
         expect(
           find.text('Hata yaparsan doğru blokların yerinde kalır.'),
           findsOneWidget,

@@ -46,40 +46,60 @@ class NanodokuBoard {
         if (i % n < n - 1) i + 1,
       ],
     );
-    // Keep one single-cell region as a starting clue. Grow the others
-    // along shared edges, so each color always forms one territory.
-    for (var attempt = 0; attempt < 96; attempt++) {
+    // Reserve every solution cell, then grow territories along shared edges.
+    // A cell may join a territory only if an earlier cat already rules it
+    // out. This gives the puzzle a deduction order with no guessing.
+    final colors = List.generate(n, (i) => i)..shuffle(random);
+    final order = List.generate(n, (i) => i);
+    NanodokuBoard? best;
+    var fewestSingles = n;
+    for (var attempt = 0; attempt < 24; attempt++) {
+      order.shuffle(random);
       final map = List.filled(n * n, -1);
-      final start = random.nextInt(n);
-      final frontier = <(int, int)>[];
-      void claim(int i, int color) {
-        map[i] = color;
-        if (color != start) {
-          for (final j in neighbors[i]) {
-            if (map[j] == -1) frontier.add((j, color));
+      final firstBlocked = List.filled(n * n, n);
+      for (var k = 0; k < n; k++) {
+        final row = order[k], col = cols[row];
+        map[seeds[row]] = colors[k];
+        for (var i = 0; i < map.length; i++) {
+          if (firstBlocked[i] != n) continue;
+          final dr = (i ~/ n - row).abs(), dc = (i % n - col).abs();
+          if (dr == 0 || dc == 0 || (dr == 1 && dc == 1)) {
+            firstBlocked[i] = k;
           }
         }
       }
+      final frontier = <(int, int)>[];
+      void expand(int i, int k) {
+        for (final j in neighbors[i]) {
+          if (map[j] == -1 && firstBlocked[j] < k) frontier.add((j, k));
+        }
+      }
 
-      for (var r = 0; r < n; r++) {
-        claim(seeds[r], r);
+      for (var k = 1; k < n; k++) {
+        expand(seeds[order[k]], k);
       }
       while (frontier.isNotEmpty) {
-        final k = random.nextInt(frontier.length);
-        final (i, color) = frontier[k];
-        frontier[k] = frontier.last;
+        final idx = random.nextInt(frontier.length);
+        final (i, k) = frontier[idx];
+        frontier[idx] = frontier.last;
         frontier.removeLast();
-        if (map[i] == -1) claim(i, color);
+        if (map[i] != -1) continue;
+        map[i] = colors[k];
+        expand(i, k);
       }
-      final board = NanodokuBoard._(cols, map);
-      final found = <int>{};
-      while (found.length < n) {
-        final hint = board.hint(found);
-        if (hint == null) break;
-        found.add(hint.cell);
+      if (map.contains(-1)) continue;
+      final counts = List.filled(n, 0);
+      for (final color in map) {
+        counts[color]++;
       }
-      if (found.length == n) return board;
+      final singles = counts.where((count) => count == 1).length;
+      if (singles < fewestSingles) {
+        best = NanodokuBoard._(cols, map);
+        fewestSingles = singles;
+        if (singles == 1) return best;
+      }
     }
+    if (best != null) return best;
     // Bounded fallback. Isolated, non-touching seeds cannot disconnect
     // the remaining background. All but one cat are forced immediately.
     final map = List.filled(n * n, 0);
