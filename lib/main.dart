@@ -9,19 +9,23 @@ import 'services/score_trash.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_shell.dart';
+import 'nanodoku/islands.dart';
 import 'settings/game_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  runApp(
-    Nanogram3DApp(showAds: android, watchAd: android ? SampleAds.watch : null),
-  );
+  runApp(Nanogram3DApp.nanodoku(showAds: android));
 }
 
 class Nanogram3DApp extends StatefulWidget {
-  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd});
+  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd})
+    : campaign = false;
+  const Nanogram3DApp.nanodoku({super.key, this.showAds = false})
+    : campaign = true,
+      watchAd = null;
+  final bool campaign;
   final bool showAds;
   final Future<RewardResult> Function()? watchAd;
   @override
@@ -119,7 +123,9 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             indicatorColor: Color(0x28D4AF37),
           ),
         ),
-        home: HomeShell(pass: _pass, watchAd: widget.watchAd),
+        home: widget.campaign
+            ? const IslandMap()
+            : HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),
   );

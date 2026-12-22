@@ -1,0 +1,201 @@
+part of 'voxel_canvas_3d.dart';
+
+/// A horizontal playing surface in the trophy studio. The orthographic
+/// projection is shared by the GLB blocks and Flutter's accessible hit boxes.
+class VoxelTable extends StatefulWidget {
+  const VoxelTable({
+    super.key,
+    required this.width,
+    required this.count,
+    required this.regions,
+    required this.palette,
+    required this.tilted,
+    required this.tile,
+    required this.accent,
+  });
+  final double width;
+  final int count;
+  final List<int> regions;
+  final List<Color> palette;
+  final Color accent;
+  final bool tilted;
+  final Widget Function(int index, double side) tile;
+
+  @override
+  State<VoxelTable> createState() => _VoxelTableState();
+}
+
+class _VoxelTableState extends State<VoxelTable> {
+  final _orbit = _Orbit();
+  final _block = TrophyBlocks.forOre(OreType.ruby);
+
+  @override
+  void dispose() {
+    _orbit.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.width, n = widget.count;
+    final side = w / (n + .34);
+    final angle = widget.tilted ? .57 : 0.0;
+    final s = math.sin(angle), c = math.cos(angle);
+    final h = side * (n * c + .34 + s * .54);
+    final camera = _orbit.current = _CameraBasis(
+      camPos: _Vec3(0, c * 10, s * 10),
+      forward: _Vec3(0, -c, -s),
+      right: const _Vec3(1, 0, 0),
+      up: _Vec3(0, s, -c),
+      focal: side,
+      center: Offset(w / 2, h / 2 - side * s * .27),
+    );
+    Offset point(int i) =>
+        camera.project(_Vec3(i % n - (n - 1) / 2, 0, i ~/ n - (n - 1) / 2));
+    final centers = List.generate(n * n, point);
+    return SizedBox(
+      width: w,
+      height: h,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: FutureBuilder<GlbMeshData>(
+                  future: _block,
+                  builder: (context, snapshot) => CustomPaint(
+                    painter: _VoxelBackdropPainter(_orbit),
+                    foregroundPainter: _TablePainter(
+                      camera,
+                      centers,
+                      widget.regions,
+                      widget.palette,
+                      widget.accent,
+                      snapshot.data,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            for (int i = 0; i < centers.length; i++)
+              Positioned.fromRect(
+                rect: Rect.fromCenter(
+                  center: centers[i],
+                  width: side,
+                  height: side * c,
+                ),
+                child: widget.tile(i, side * c),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TablePainter extends CustomPainter {
+  _TablePainter(
+    this.cam,
+    this.centers,
+    this.regions,
+    this.palette,
+    this.accent,
+    this.mesh,
+  );
+  final _CameraBasis cam;
+  final List<Offset> centers;
+  final List<int> regions;
+  final List<Color> palette;
+  final Color accent;
+  final GlbMeshData? mesh;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = cam.focal;
+    final frame = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(1),
+      const Radius.circular(17),
+    );
+    canvas.drawRRect(
+      frame,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = accent.withValues(alpha: .55),
+    );
+    // Record the projected mesh once per color, not once per square.
+    final stamps = <int, ui.Picture>{};
+    for (int i = 0; i < regions.length; i++) {
+      final id = regions[i];
+      final picture = stamps.putIfAbsent(id, () {
+        final recorder = ui.PictureRecorder();
+        final local = Canvas(recorder);
+        final block = mesh;
+        if (block == null) {
+          local.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(
+                center: Offset.zero,
+                width: side * .93,
+                height: side * cam.up.z.abs() * .93,
+              ),
+              Radius.circular(side * .1),
+            ),
+            Paint()..color = palette[id],
+          );
+        } else {
+          _drawBlock(local, block, palette[id]);
+        }
+        return recorder.endRecording();
+      });
+      canvas.save();
+      canvas.translate(centers[i].dx, centers[i].dy);
+      canvas.drawPicture(picture);
+      canvas.restore();
+    }
+    for (final pic in stamps.values) {
+      pic.dispose();
+    }
+  }
+
+  void _drawBlock(Canvas canvas, GlbMeshData block, Color tint) {
+    final mat = GlbMaterial(baseColor: tint, metallic: .26, roughness: .4);
+    final table = MeshSurfaceTable.of(block);
+    final batch = TriangleBatch();
+    final v = block.vertices;
+    final scale = .1 * math.sqrt(3) / .22;
+    // Keep tops on y=0. Compress the cube height so it reads as a keycap.
+    final points = List.generate(v.length ~/ 3, (i) {
+      final p = _Vec3(
+        v[i * 3] * scale,
+        (v[i * 3 + 1] * scale - .1 / .22) * .44,
+        v[i * 3 + 2] * scale,
+      );
+      return cam.project(p) - cam.center;
+    });
+    for (int i = 0; i < block.triangles.length; i++) {
+      final surface = table.surfaces[i];
+      if (surface < 0) continue;
+      final normal = table.facets[surface];
+      final axis = _Vec3(normal.x, normal.y / .44, normal.z).normalized();
+      final eye = -axis.dot(cam.forward);
+      if (eye <= 0) continue;
+      final tri = block.triangles[i];
+      final a = points[tri.i0], b = points[tri.i1], c = points[tri.i2];
+      final light = mat.studioColor(axis.x, axis.dot(cam.up), eye);
+      final color = Color.lerp(light, tint, axis.y > .94 ? .77 : .19)!;
+      batch.add(a.dx, a.dy, b.dx, b.dy, c.dx, c.dy, color.toARGB32());
+    }
+    batch.flush(canvas);
+  }
+
+  @override
+  bool shouldRepaint(_TablePainter old) =>
+      old.mesh != mesh ||
+      old.regions != regions ||
+      old.palette != palette ||
+      old.accent != accent ||
+      old.cam.focal != cam.focal ||
+      old.cam.up.z != cam.up.z;
+}

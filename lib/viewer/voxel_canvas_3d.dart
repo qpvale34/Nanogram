@@ -14,6 +14,8 @@ import '../settings/game_settings.dart';
 import 'glb_3d_viewer.dart';
 import 'slot_style.dart';
 
+part 'voxel_table.dart';
+
 const double _pedestalTop = 0.44;
 
 class DebrisParticle {

@@ -60,6 +60,13 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Upload Nanodoku test frames
+        uses: actions/upload-artifact@v6
+        with:
+          name: nanodoku-samples
+          path: build/nanodoku-samples/*.png
+          retention-days: 5
+
       - name: Locate Android NDK
         run: echo "NDK_DIR=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 

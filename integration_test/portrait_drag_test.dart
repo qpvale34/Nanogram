@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../test/drag_test.dart' as drag;
+import '../test/nanodoku_campaign_test.dart' as campaign;
 import '../test/nanodoku_screen_test.dart' as nanodoku;
 
 import 'package:flutter/services.dart';
@@ -22,4 +23,5 @@ void main() {
   });
   drag.main();
   nanodoku.main();
+  campaign.main();
 }

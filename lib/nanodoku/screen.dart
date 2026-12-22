@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/language.dart';
 import '../services/game_feedback.dart';
+import '../viewer/voxel_canvas_3d.dart';
+import 'campaign.dart';
 import 'board.dart';
 import 'cat.dart';
 
@@ -23,7 +25,9 @@ const _palette = [
 ];
 
 class NanodokuScreen extends StatefulWidget {
-  const NanodokuScreen({super.key});
+  const NanodokuScreen({super.key, this.replay, this.daily})
+    : assert(replay == null || daily == null);
+  final int? replay, daily;
   @override
   State<NanodokuScreen> createState() => _NanodokuScreenState();
 }
@@ -31,6 +35,14 @@ class NanodokuScreen extends StatefulWidget {
 class _NanodokuScreenState extends State<NanodokuScreen> {
   late SharedPreferences _prefs;
   late String _key;
+  late Campaign _save;
+  bool _tilted = true, _usedHint = false;
+  bool get _single => widget.replay != null || widget.daily != null;
+  Island get _island => widget.daily != null
+      ? islands[widget.daily! % islands.length]
+      : Island.of(_level);
+  int get _stars => math.max(1, 3 - _misses.length - (_usedHint ? 1 : 0));
+  bool get _cleared => !_single && _won && _level == _island.last;
   late NanodokuBoard _board;
   bool _ready = false, _coords = false, _auto = false;
   int _level = 1;
@@ -49,19 +61,29 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
   Future<void> _load() async {
     _prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    _key = 'nanodoku_v1:${_prefs.getString('last_player') ?? ''}';
+    _save = Campaign(_prefs);
+    _key = widget.daily == null ? _save.key : _save.dailyKey;
     final data = _prefs.getStringList(_key) ?? [];
-    if (data.isNotEmpty) _level = math.max(1, int.tryParse(data.first) ?? 1);
+    _level = widget.daily ?? widget.replay ?? _save.unlocked;
     _board = NanodokuBoard.forLevel(_level);
-    for (final entry in data.skip(1)) {
-      if (entry == 'coords') _coords = true;
-      if (entry == 'auto') _auto = true;
-      if (entry.length < 2) continue;
-      final i = int.tryParse(entry.substring(1));
-      if (i == null || i < 0 || i >= _board.regions.length) continue;
-      if (entry.startsWith('c') && _board.isCat(i)) _cats.add(i);
-      if (entry.startsWith('m')) _marks.add(i);
-      if (entry.startsWith('x') && !_board.isCat(i)) _misses.add(i);
+    _coords = data.contains('coords');
+    _auto = data.contains('auto');
+    _tilted = !data.contains('flat');
+    if (widget.replay == null && data.firstOrNull == '$_level') {
+      _usedHint = data.contains('hint');
+      for (final entry in data.skip(1)) {
+        if (entry.length < 2) continue;
+        final i = int.tryParse(entry.substring(1));
+        if (i == null || i < 0 || i >= _board.regions.length) continue;
+        if (entry.startsWith('c') && _board.isCat(i)) _cats.add(i);
+        if (entry.startsWith('m')) _marks.add(i);
+        if (entry.startsWith('x') && !_board.isCat(i)) _misses.add(i);
+      }
+    }
+    if (_won && !_single) {
+      _save.complete(_level, _stars);
+      _reset(_level + 1);
+      _store();
     }
     setState(() => _ready = true);
   }
@@ -72,8 +94,15 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       _focus = null;
       update();
     });
+    _store();
+  }
+
+  void _store() {
+    if (widget.replay != null) return;
     _prefs.setStringList(_key, [
       '$_level',
+      if (_usedHint) 'hint',
+      if (!_tilted) 'flat',
       if (_coords) 'coords',
       if (_auto) 'auto',
       for (final i in _cats) 'c$i',
@@ -89,6 +118,13 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       if (_board.isCat(i)) {
         _cats.add(i);
         _focus = i;
+        if (_won) {
+          if (widget.daily != null) {
+            _prefs.setInt('won:${_save.dailyKey}', _level);
+          } else {
+            _save.complete(_level, _stars);
+          }
+        }
         GameFeedback.confirmPlacement(context);
       } else {
         _misses.add(i);
@@ -97,13 +133,23 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     });
   }
 
+  void _reset(int level) {
+    _level = level;
+    _board = NanodokuBoard.forLevel(level);
+    _cats.clear();
+    _marks.clear();
+    _misses.clear();
+    _usedHint = false;
+    _focus = null;
+    _hint = null;
+  }
+
   void _advance() {
-    _change(() {
-      if (_won) _board = NanodokuBoard.forLevel(++_level);
-      _cats.clear();
-      _marks.clear();
-      _misses.clear();
-    });
+    if (_won && (_single || _cleared)) {
+      Navigator.maybePop(context);
+      return;
+    }
+    _change(() => _reset(_won ? _level + 1 : _level));
   }
 
   String _message(BuildContext context) {
@@ -147,7 +193,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     final marked = _marks.contains(i) || blocked || _won;
     final locked = _done || cat || miss;
     final region = _board.regions[i];
-    final color = _palette[region];
+
     final coordinate = '${String.fromCharCode(65 + c)}${r + 1}';
     final state = cat
         ? context.tr('kedi', 'cat')
@@ -185,14 +231,16 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
           duration: const Duration(milliseconds: 165),
           margin: const EdgeInsets.all(1.6),
           decoration: BoxDecoration(
-            color: Color.lerp(color, _night, faded || miss ? .40 : 0),
+            color: faded || miss
+                ? _night.withValues(alpha: .37)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(side * .18),
             border: Border.all(
               color: hint
                   ? Colors.white
                   : cat
                   ? _gold
-                  : Colors.white24,
+                  : Colors.transparent,
               width: hint ? 3 : 1,
             ),
             boxShadow: hint || cat
@@ -254,30 +302,16 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     );
   }
 
-  Widget _grid(double width) {
-    final n = _board.size;
-    final side = width / n;
-    return SizedBox.square(
-      dimension: width,
-      child: Column(
-        children: [
-          for (var row = 0; row < n; row++)
-            Expanded(
-              child: Row(
-                children: [
-                  for (int col = 0; col < n; col++)
-                    Expanded(
-                      child: SizedBox.expand(
-                        child: _tile(context, row * n + col, side),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _grid(double width) => VoxelTable(
+    key: ValueKey('nano_board_$_level'),
+    count: _board.size,
+    width: width,
+    regions: _board.regions,
+    palette: _palette,
+    tilted: _tilted,
+    accent: _island.tint,
+    tile: (index, side) => _tile(context, index, side),
+  );
 
   Widget _tool(
     IconData icon,
@@ -364,7 +398,9 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
         icon: Icon(_won ? Icons.arrow_forward_rounded : Icons.replay_rounded),
         label: Text(
           _won
-              ? context.tr('Sonraki bölüm', 'Next level')
+              ? _single || _cleared
+                    ? context.tr('Adalara dön', 'Back to islands')
+                    : context.tr('Sonraki bölüm', 'Next level')
               : context.tr('Tekrar dene', 'Try again'),
         ),
       );
@@ -388,6 +424,10 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
           () => setState(() {
             _focus = null;
             _hint = _hint == null ? _board.hint(_cats) : null;
+            if (_hint != null) {
+              _usedHint = true;
+              _store();
+            }
           }),
           active: _hint != null,
         ),
@@ -406,14 +446,32 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     return Scaffold(
       backgroundColor: _night,
       appBar: AppBar(
-        title: const Text(
-          'NANODOKU',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 19,
-            letterSpacing: 2,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            !_ready
+                ? 'NANODOKU'
+                : widget.daily != null
+                ? context.tr('Günün bulmacası', 'Daily puzzle')
+                : _level > 48
+                ? context.tr('Sonsuz', 'Endless')
+                : _island.name(context),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
           ),
         ),
+        actions: [
+          if (_ready)
+            IconButton(
+              key: const ValueKey('nano_view'),
+              tooltip: _tilted
+                  ? context.tr('Üstten bak', 'Top view')
+                  : context.tr('3D görünüm', '3D view'),
+              icon: Icon(
+                _tilted ? Icons.grid_view_rounded : Icons.view_in_ar_rounded,
+              ),
+              onPressed: () => _change(() => _tilted = !_tilted),
+            ),
+        ],
         centerTitle: true,
         backgroundColor: _night,
         foregroundColor: _aqua,
@@ -442,7 +500,12 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Tabby(happy: _won),
+                                  Image.asset(
+                                    _island.portrait,
+                                    width: 44,
+                                    height: 36,
+                                    semanticLabel: _island.cat,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${_cats.length}/${_board.size}',
@@ -456,10 +519,12 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
-                                        context.tr(
-                                          'Bölüm $_level',
-                                          'Level $_level',
-                                        ),
+                                        widget.daily != null
+                                            ? _island.cat
+                                            : context.tr(
+                                                'Bölüm $_level',
+                                                'Level $_level',
+                                              ),
                                         style: const TextStyle(
                                           color: _gold,
                                           fontWeight: FontWeight.w800,
@@ -487,10 +552,15 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
                               const SizedBox(height: 16),
                               Text(
                                 _won
-                                    ? context.tr(
-                                        'Tüm kedileri buldun!',
-                                        'All cats found!',
-                                      )
+                                    ? _cleared
+                                          ? context.tr(
+                                              '${_island.cat} kurtuldu!  ${'★' * _stars}',
+                                              '${_island.cat} rescued!  ${'★' * _stars}',
+                                            )
+                                          : context.tr(
+                                              'Tüm kedileri buldun!  ${'★' * _stars}',
+                                              'All cats found!  ${'★' * _stars}',
+                                            )
                                     : _done
                                     ? context.tr(
                                         'Canın bitti.',
