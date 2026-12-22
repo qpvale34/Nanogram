@@ -724,7 +724,27 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                   );
                                 },
                               ),
-                              if (_won) StarRating(stars: _stars, size: 22),
+                              if (_won)
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 10,
+                                  children: [
+                                    StarRating(stars: _stars, size: 22),
+                                    if (_earned > 0)
+                                      Text(
+                                        context.tr(
+                                          'Görevler · +$_earned yumak',
+                                          'Quests · +$_earned yarn',
+                                        ),
+                                        style: const TextStyle(
+                                          color: _aqua,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               const SizedBox(height: 6),
                               Text(
                                 _won
@@ -753,20 +773,6 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              if (_earned > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Text(
-                                    context.tr(
-                                      'Günlük görevler · +$_earned yumak',
-                                      'Daily quests · +$_earned yarn',
-                                    ),
-                                    style: const TextStyle(
-                                      color: _aqua,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
                               _actions(),
                               const SizedBox(height: 8),
                             ],
