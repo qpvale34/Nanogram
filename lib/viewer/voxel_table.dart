@@ -11,6 +11,7 @@ class VoxelTable extends StatefulWidget {
     required this.palette,
     required this.tilted,
     required this.tile,
+    required this.onSwipe,
     required this.accent,
   });
   final double width;
@@ -19,6 +20,7 @@ class VoxelTable extends StatefulWidget {
   final List<Color> palette;
   final Color accent;
   final bool tilted;
+  final ValueChanged<List<int>>? onSwipe;
   final Widget Function(int index, double side) tile;
 
   @override
@@ -27,6 +29,8 @@ class VoxelTable extends StatefulWidget {
 
 class _VoxelTableState extends State<VoxelTable> {
   final _orbit = _Orbit();
+  Offset? _start;
+  Offset? _end;
   final _block = TrophyBlocks.forOre(OreType.ruby);
 
   @override
@@ -56,38 +60,70 @@ class _VoxelTableState extends State<VoxelTable> {
     return SizedBox(
       width: w,
       height: h,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: FutureBuilder<GlbMeshData>(
-                  future: _block,
-                  builder: (context, snapshot) => CustomPaint(
-                    painter: _VoxelBackdropPainter(_orbit),
-                    foregroundPainter: _TablePainter(
-                      camera,
-                      centers,
-                      widget.regions,
-                      widget.palette,
-                      widget.accent,
-                      snapshot.data,
+      child: GestureDetector(
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: widget.onSwipe == null
+            ? null
+            : (details) {
+                _start = details.localPosition;
+                _end = null;
+              },
+        onPanUpdate: widget.onSwipe == null
+            ? null
+            : (details) => _end = details.localPosition,
+        onPanEnd: widget.onSwipe == null
+            ? null
+            : (_) {
+                final start = _start, end = _end;
+                if (start == null || end == null) return;
+                int col(Offset p) =>
+                    ((p.dx - centers.first.dx) / side).round().clamp(0, n - 1);
+                int row(Offset p) => ((p.dy - centers.first.dy) / (side * c))
+                    .round()
+                    .clamp(0, n - 1);
+                final first = row(start) * n + col(start);
+                final dx = col(end) - col(start), dy = row(end) - row(start);
+                final horizontal = dx.abs() >= dy.abs();
+                final delta = horizontal ? dx : dy;
+                if (delta == 0) return;
+                final stride = delta.sign * (horizontal ? 1 : n);
+                widget.onSwipe!([
+                  for (int k = 0; k <= delta.abs(); k++) first + k * stride,
+                ]);
+              },
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: FutureBuilder<GlbMeshData>(
+                    future: _block,
+                    builder: (context, snapshot) => CustomPaint(
+                      painter: _VoxelBackdropPainter(_orbit),
+                      foregroundPainter: _TablePainter(
+                        camera,
+                        centers,
+                        widget.regions,
+                        widget.palette,
+                        widget.accent,
+                        snapshot.data,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            for (int i = 0; i < centers.length; i++)
-              Positioned.fromRect(
-                rect: Rect.fromCenter(
-                  center: centers[i],
-                  width: side,
-                  height: side * c,
+              for (int i = 0; i < centers.length; i++)
+                Positioned.fromRect(
+                  rect: Rect.fromCenter(
+                    center: centers[i],
+                    width: side,
+                    height: side * c,
+                  ),
+                  child: widget.tile(i, side * c),
                 ),
-                child: widget.tile(i, side * c),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -20,6 +20,36 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     await tester.runAsync(() => TrophyBlocks.forOre(OreType.ruby));
+    await tester.runAsync(() async {
+      final root = Platform.environment['FLUTTER_ROOT'];
+      if (root == null) return;
+      Future<void> font(String file, String family) async {
+        final path = File('$root/bin/cache/artifacts/material_fonts/$file');
+        if (await path.exists()) {
+          await ui.loadFontFromList(
+            await path.readAsBytes(),
+            fontFamily: family,
+          );
+        }
+      }
+
+      await font('roboto-regular.ttf', 'Roboto');
+      await font('roboto-bold.ttf', 'Roboto');
+      await font('materialicons-regular.otf', 'MaterialIcons');
+    });
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/nanodoku/stage_0.png'),
+        context,
+      );
+      await precacheImage(
+        const AssetImage('assets/nanodoku/tabby.png'),
+        context,
+      );
+    });
+
     final key = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(key: key, child: const Nanogram3DApp.nanodoku()),
@@ -27,6 +57,8 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> capture(String name) async {
       if (Platform.environment['GITHUB_ACTIONS'] != 'true') return;
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
@@ -48,6 +80,13 @@ void main() {
     await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nano_cat_0')), findsOneWidget);
+    final start = tester.getCenter(find.byKey(const ValueKey('nano_cell_1')));
+    final end = tester.getCenter(find.byKey(const ValueKey('nano_cell_4')));
+    await tester.dragFrom(start, end - start);
+    await tester.pumpAndSettle();
+    for (int i = 1; i < 5; i++) {
+      expect(find.byKey(ValueKey('nano_mark_$i')), findsOneWidget);
+    }
     await capture('studio');
     await tester.tap(find.byKey(const ValueKey('nano_view')));
     await tester.pumpAndSettle();

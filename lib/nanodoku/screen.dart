@@ -177,8 +177,8 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       );
     }
     return context.tr(
-      'Dokun → ×     Çift dokun → kedi',
-      'Tap → ×     Double tap → cat',
+      'Dokun veya kaydır → ×   Çift dokun → kedi',
+      'Tap or swipe → ×   Double tap → cat',
     );
   }
 
@@ -308,6 +308,22 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     width: width,
     regions: _board.regions,
     palette: _palette,
+    onSwipe: _done
+        ? null
+        : (cells) {
+            final clear = _marks.contains(cells.first);
+            _change(() {
+              for (final i in cells) {
+                if (_cats.contains(i) || _misses.contains(i)) continue;
+                if (clear) {
+                  _marks.remove(i);
+                } else if (!_auto ||
+                    !_cats.any((cat) => _board.excludes(i, cat))) {
+                  _marks.add(i);
+                }
+              }
+            });
+          },
     tilted: _tilted,
     accent: _island.tint,
     tile: (index, side) => _tile(context, index, side),
