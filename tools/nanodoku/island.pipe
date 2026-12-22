@@ -1,7 +1,6 @@
-# Bob studio portrait. Append to the shared tabby geometry before the lights.
+# Bob stage behind the kitten sprite.
 def jewel(m) = mat(m, color="#52e3d0", metallic=0.28, roughness=0.24)
 def brass(m) = mat(m, color="#ffb948", metallic=0.62, roughness=0.23)
-paws = join([oval(s*0.51,-0.48,-0.68,0.26,0.33,0.19) for s in (-1,1)]) | milk()
 plinth = box(2.56,1.95,0.36,at=(0,0,-1.02)) | bevel(all,0.105) | rot(0,0,9) | jewel()
 rim = box(2.38,1.81,0.17,at=(0,0,-1.22)) | bevel(all,0.064) | rot(0,0,9) | brass()
 halo = torus(1.34,0.028,segs=96,rings=12,axis=y,at=(0,0.76,0.09)) | mat(color="#52e3d0",emissive="#52e3d0",emission=1.45)
