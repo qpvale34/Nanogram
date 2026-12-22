@@ -98,7 +98,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             ),
           );
         },
-        title: 'Nanogram 3D',
+        title: 'Nanodoku',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.dark,
         darkTheme: ThemeData(

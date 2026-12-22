@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nanodoku_background">#10354C</color>
+    <item type="mipmap" name="ic_nanodoku">@drawable/nanodoku_tabby</item>
+</resources>

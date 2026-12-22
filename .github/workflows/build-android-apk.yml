@@ -116,15 +116,28 @@ jobs:
       - name: Build Android test APK (arm64 profile)
         run: flutter build apk --profile --target-platform android-arm64 --split-debug-info=build/symbols
 
+      - name: Verify APK application ID and rename APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_path="build/app/outputs/flutter-apk/app-profile.apk"
+          app_id="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk_path")"
+          echo "Detected applicationId: $app_id"
+          if [[ "$app_id" != "com.nanodoku.app" ]]; then
+            echo "::error::Expected applicationId com.nanodoku.app, got $app_id"
+            exit 1
+          fi
+          mv "$apk_path" "build/app/outputs/flutter-apk/Nanodoku-arm64.apk"
+
       - name: Archive debug symbols
         run: cd build && zip -r symbols.zip symbols
 
       - name: Upload APK and debug symbols
         uses: actions/upload-artifact@v6
         with:
-          name: android-release-apk
+          name: nanodoku-android-arm64
           path: |
-            build/app/outputs/flutter-apk/app-profile.apk
+            build/app/outputs/flutter-apk/Nanodoku-arm64.apk
             build/symbols.zip
           retention-days: 14
 
