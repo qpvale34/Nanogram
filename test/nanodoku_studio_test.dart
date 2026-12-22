@@ -36,11 +36,12 @@ void main() {
           'materialicons-regular.otf' => 'MaterialIcons',
           _ => null,
         };
-        if (family != null)
+        if (family != null) {
           await ui.loadFontFromList(
             await file.readAsBytes(),
             fontFamily: family,
           );
+        }
       }
     });
     await tester.pumpWidget(const SizedBox());
