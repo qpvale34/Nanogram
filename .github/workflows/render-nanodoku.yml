@@ -42,6 +42,9 @@ jobs:
           sed 's/happy = 0/happy = 1/' tools/nanodoku/tabby.pipe > "$RUNNER_TEMP/tabby_happy.pipe"
           .bob/dist/bob-linux-x86_64 eval --render output/tabby_happy.png "$RUNNER_TEMP/tabby_happy.pipe"
 
+      - name: Render six Bob island portraits
+        run: python3 tools/nanodoku/render_stages.py
+
       - name: Upload rendered artifacts
         uses: actions/upload-artifact@v4
         with:
