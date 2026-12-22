@@ -69,7 +69,8 @@ class CatJournal {
   }
 
   void equip(int index) {
-    if (canEquip(index))
+    if (canEquip(index)) {
       save.prefs.setInt('nanodoku_journal:charm:${save.key}', index);
+    }
   }
 }
