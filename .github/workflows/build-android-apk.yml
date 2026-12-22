@@ -151,7 +151,7 @@ jobs:
           sed -i '/^org.gradle.java.home=/d; /^org.gradle.jvmargs=/d' android/gradle.properties
           echo 'org.gradle.jvmargs=-Xmx3072M -XX:MaxMetaspaceSize=1024M' >> android/gradle.properties
           flutter pub get
-      - name: Run both boards on Android
+      - name: Run 3D boards and Nanodoku on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

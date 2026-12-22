@@ -32,6 +32,7 @@ class GameDataReset {
             'completed_trophies:',
             'nanogram_run:',
             'nanogram_slot:',
+            'nanodoku_v1:',
             'blocks_seen_v1:nano:',
             'stage_reward_v1:nano:',
             'nano_cup:',

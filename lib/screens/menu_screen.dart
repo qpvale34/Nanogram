@@ -6,6 +6,7 @@ import '../l10n/language.dart';
 import 'package:flutter/material.dart';
 
 import '../models/nonogram_puzzle.dart';
+import '../nanodoku/screen.dart';
 import '../services/game_feedback.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/neon_menu_button.dart';
@@ -369,6 +370,24 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                       onTap: () =>
                           Navigator.pop(context, (fresh: false, hard: _hard)),
                     ),
+                    if (!widget.hex) ...[
+                      const SizedBox(height: 12),
+                      NeonMenuButton(
+                        key: const ValueKey('mode_nanodoku'),
+                        label: 'NANODOKU',
+                        icon: Icons.pets_rounded,
+                        highlighted: true,
+                        neonColor: const Color(0xFFFFBA66),
+                        onTap: () {
+                          GameFeedback.button(context);
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const NanodokuScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),

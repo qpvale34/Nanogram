@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../test/drag_test.dart' as drag;
+import '../test/nanodoku_screen_test.dart' as nanodoku;
 
 import 'package:flutter/services.dart';
 
@@ -20,4 +21,5 @@ void main() {
     await HapticFeedback.heavyImpact();
   });
   drag.main();
+  nanodoku.main();
 }
