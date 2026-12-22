@@ -9,19 +9,22 @@ import '../viewer/voxel_canvas_3d.dart';
 import 'campaign.dart';
 import 'board.dart';
 import 'cat.dart';
+import 'records.dart';
+
+part 'tutorial.dart';
 
 const _aqua = Color(0xff72f6e1);
 const _gold = Color(0xffffc875);
 const _night = Color(0xff081828);
 const _palette = [
-  Color(0xff75ddc8),
+  Color(0xff52d9ce),
   Color(0xffffab87),
   Color(0xffb7a3ff),
   Color(0xffffd669),
-  Color(0xff78c6ff),
+  Color(0xff349bf7),
   Color(0xfffa90ba),
   Color(0xffbadd78),
-  Color(0xffe8e1cf),
+  Color(0xffaebdd3),
 ];
 
 class NanodokuScreen extends StatefulWidget {
@@ -32,7 +35,69 @@ class NanodokuScreen extends StatefulWidget {
   State<NanodokuScreen> createState() => _NanodokuScreenState();
 }
 
-class _NanodokuScreenState extends State<NanodokuScreen> {
+class _NanodokuScreenState extends State<NanodokuScreen>
+    with WidgetsBindingObserver {
+  final _watch = Stopwatch();
+  int _previousMs = 0;
+  int get _ms => _previousMs + _watch.elapsedMilliseconds;
+  final _ticks = Stream.periodic(
+    const Duration(seconds: 1),
+    (i) => i,
+  ).asBroadcastStream(onCancel: (sub) => sub.cancel());
+  final _history = <Set<int>>[];
+
+  void _editMarks(VoidCallback action) {
+    final before = {..._marks};
+    _change(action);
+    if (before.length != _marks.length || !before.containsAll(_marks)) {
+      _history.add(before);
+    }
+  }
+
+  void _undo() {
+    if (_history.isEmpty) return;
+    _change(() {
+      _marks
+        ..clear()
+        ..addAll(
+          _history.removeLast().where(
+            (i) => !_cats.contains(i) && !_misses.contains(i),
+          ),
+        );
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_ready || _done) return;
+    if (state == AppLifecycleState.resumed) {
+      _watch.start();
+    } else {
+      _watch.stop();
+      _store();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _watch.stop();
+    if (_ready && !_done) _store();
+    super.dispose();
+  }
+
+  String _time(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, "0")}';
+
+  Future<void> _teach() async {
+    _watch.stop();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const NanoTutorial()),
+    );
+    if (mounted && !_done) _watch.start();
+  }
+
   late SharedPreferences _prefs;
   late String _key;
   late Campaign _save;
@@ -55,6 +120,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
@@ -74,6 +140,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       for (final entry in data.skip(1)) {
         if (entry.length < 2) continue;
         final i = int.tryParse(entry.substring(1));
+        if (entry.startsWith('t') && i != null && i >= 0) _previousMs = i;
         if (i == null || i < 0 || i >= _board.regions.length) continue;
         if (entry.startsWith('c') && _board.isCat(i)) _cats.add(i);
         if (entry.startsWith('m')) _marks.add(i);
@@ -85,6 +152,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       _reset(_level + 1);
       _store();
     }
+    if (!_done) _watch.start();
     setState(() => _ready = true);
   }
 
@@ -101,6 +169,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     if (widget.replay != null) return;
     _prefs.setStringList(_key, [
       '$_level',
+      't$_ms',
       if (_usedHint) 'hint',
       if (!_tilted) 'flat',
       if (_coords) 'coords',
@@ -119,6 +188,12 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
         _cats.add(i);
         _focus = i;
         if (_won) {
+          _watch.stop();
+          NanoRecords(_save).win(
+            level: _level,
+            seconds: math.max(1, (_ms / 1000).ceil()),
+            daily: widget.daily,
+          );
           if (widget.daily != null) {
             _prefs.setInt('won:${_save.dailyKey}', _level);
           } else {
@@ -128,6 +203,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
         GameFeedback.confirmPlacement(context);
       } else {
         _misses.add(i);
+        if (_done) _watch.stop();
         GameFeedback.rejectPlacement(context);
       }
     });
@@ -138,6 +214,11 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     _board = NanodokuBoard.forLevel(level);
     _cats.clear();
     _marks.clear();
+    _history.clear();
+    _previousMs = 0;
+    _watch
+      ..reset()
+      ..start();
     _misses.clear();
     _usedHint = false;
     _focus = null;
@@ -221,7 +302,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
             ? null
             : () {
                 if (_done || _cats.contains(i) || _misses.contains(i)) return;
-                _change(() {
+                _editMarks(() {
                   if (!_marks.remove(i) && !blocked) _marks.add(i);
                 });
               },
@@ -312,7 +393,7 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
         ? null
         : (cells) {
             final clear = _marks.contains(cells.first);
-            _change(() {
+            _editMarks(() {
               for (final i in cells) {
                 if (_cats.contains(i) || _misses.contains(i)) continue;
                 if (clear) {
@@ -332,12 +413,17 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
   Widget _tool(
     IconData icon,
     String label,
-    VoidCallback tap, {
+    VoidCallback? tap, {
     bool active = false,
   }) {
-    final color = active ? _gold : _aqua;
+    final color = tap == null
+        ? Colors.white38
+        : active
+        ? _gold
+        : _aqua;
     return Expanded(
       child: TextButton(
+        key: icon == Icons.undo_rounded ? const ValueKey('nano_undo') : null,
         style: TextButton.styleFrom(
           foregroundColor: color,
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -424,9 +510,14 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
     return Row(
       children: [
         _tool(
+          Icons.undo_rounded,
+          context.tr('Geri al', 'Undo'),
+          _history.isEmpty ? null : _undo,
+        ),
+        _tool(
           Icons.cleaning_services_outlined,
           context.tr('X’leri sil', 'Clear X'),
-          () => _change(_marks.clear),
+          () => _editMarks(_marks.clear),
         ),
         _tool(
           Icons.auto_fix_high_rounded,
@@ -478,6 +569,13 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
         actions: [
           if (_ready)
             IconButton(
+              key: const ValueKey('game_tutorial'),
+              onPressed: _teach,
+              icon: const Icon(Icons.school_outlined),
+              tooltip: context.tr('Nasıl oynanır?', 'How to play'),
+            ),
+          if (_ready)
+            IconButton(
               key: const ValueKey('nano_view'),
               tooltip: _tilted
                   ? context.tr('Üstten bak', 'Top view')
@@ -498,10 +596,13 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
               child: LayoutBuilder(
                 builder: (context, box) {
                   final width = math.min(
-                    490.0,
+                    700.0,
                     math.min(
-                      box.maxWidth - 28,
-                      math.max(260.0, box.maxHeight - 252),
+                      box.maxWidth - 10,
+                      math.max(
+                        288.0,
+                        (box.maxHeight - 238) / (_tilted ? 1.06 : 1.12),
+                      ),
                     ),
                   );
                   return SingleChildScrollView(
@@ -561,12 +662,55 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 6),
                               _rules(),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 10),
                               _grid(width),
+                              const SizedBox(height: 8),
+                              StreamBuilder<int>(
+                                stream: _ticks,
+                                builder: (context, _) {
+                                  final best = widget.daily == null
+                                      ? NanoRecords(_save).best(_level)
+                                      : null;
+                                  final elapsed = _won
+                                      ? math.max(1, (_ms / 1000).ceil())
+                                      : _ms ~/ 1000;
+                                  return Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.timer_outlined,
+                                        size: 16,
+                                        color: _aqua,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _time(elapsed),
+                                        style: const TextStyle(
+                                          color: _aqua,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      if (best != null) ...[
+                                        const SizedBox(width: 16),
+                                        const Icon(
+                                          Icons.emoji_events_outlined,
+                                          size: 16,
+                                          color: _gold,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          _time(best),
+                                          style: const TextStyle(color: _gold),
+                                        ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
                               if (_won) StarRating(stars: _stars, size: 22),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 6),
                               Text(
                                 _won
                                     ? _cleared

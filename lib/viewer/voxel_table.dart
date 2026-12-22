@@ -29,12 +29,31 @@ class VoxelTable extends StatefulWidget {
 
 class _VoxelTableState extends State<VoxelTable> {
   final _orbit = _Orbit();
+  ImageStream? _stream;
+  ImageInfo? _atlas;
+  late final _listener = ImageStreamListener((image, _) {
+    _atlas?.dispose();
+    setState(() => _atlas = image);
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final stream = const AssetImage('assets/nanodoku/surfaces.png')
+        .resolve(createLocalImageConfiguration(context));
+    if (_stream?.key == stream.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
   Offset? _start;
   Offset? _end;
   final _block = TrophyBlocks.forOre(OreType.ruby);
 
   @override
   void dispose() {
+    _stream?.removeListener(_listener);
+    _atlas?.dispose();
     _orbit.dispose();
     super.dispose();
   }
@@ -42,20 +61,21 @@ class _VoxelTableState extends State<VoxelTable> {
   @override
   Widget build(BuildContext context) {
     final w = widget.width, n = widget.count;
-    final side = w / (n + .34);
-    final angle = widget.tilted ? .57 : 0.0;
+    final side = w / (n + .22);
+    final angle = widget.tilted ? .46 : 0.0;
     final s = math.sin(angle), c = math.cos(angle);
-    final h = side * (n * c + .34 + s * .54);
+    final h = side * (n * c * _depth + .23 + s * .62);
     final camera = _orbit.current = _CameraBasis(
       camPos: _Vec3(0, c * 10, s * 10),
       forward: _Vec3(0, -c, -s),
       right: const _Vec3(1, 0, 0),
       up: _Vec3(0, s, -c),
       focal: side,
-      center: Offset(w / 2, h / 2 - side * s * .27),
+      center: Offset(w / 2, h / 2 - side * s * .31),
     );
-    Offset point(int i) =>
-        camera.project(_Vec3(i % n - (n - 1) / 2, 0, i ~/ n - (n - 1) / 2));
+    Offset point(int i) => camera.project(
+      _Vec3(i % n - (n - 1) / 2, 0, (i ~/ n - (n - 1) / 2) * _depth),
+    );
     final centers = List.generate(n * n, point);
     return SizedBox(
       width: w,
@@ -78,9 +98,10 @@ class _VoxelTableState extends State<VoxelTable> {
                 if (start == null || end == null) return;
                 int col(Offset p) =>
                     ((p.dx - centers.first.dx) / side).round().clamp(0, n - 1);
-                int row(Offset p) => ((p.dy - centers.first.dy) / (side * c))
-                    .round()
-                    .clamp(0, n - 1);
+                int row(Offset p) =>
+                    ((p.dy - centers.first.dy) / (side * c * _depth))
+                        .round()
+                        .clamp(0, n - 1);
                 final first = row(start) * n + col(start);
                 final dx = col(end) - col(start), dy = row(end) - row(start);
                 final horizontal = dx.abs() >= dy.abs();
@@ -108,6 +129,7 @@ class _VoxelTableState extends State<VoxelTable> {
                         widget.palette,
                         widget.accent,
                         snapshot.data,
+                        _atlas?.image,
                       ),
                     ),
                   ),
@@ -118,9 +140,9 @@ class _VoxelTableState extends State<VoxelTable> {
                   rect: Rect.fromCenter(
                     center: centers[i],
                     width: side,
-                    height: side * c,
+                    height: side * c * _depth,
                   ),
-                  child: widget.tile(i, side * c),
+                  child: widget.tile(i, side * .96),
                 ),
             ],
           ),
@@ -130,6 +152,8 @@ class _VoxelTableState extends State<VoxelTable> {
   }
 }
 
+const _depth = 1.12;
+
 class _TablePainter extends CustomPainter {
   _TablePainter(
     this.cam,
@@ -138,6 +162,7 @@ class _TablePainter extends CustomPainter {
     this.palette,
     this.accent,
     this.mesh,
+    this.atlas,
   );
   final _CameraBasis cam;
   final List<Offset> centers;
@@ -145,6 +170,7 @@ class _TablePainter extends CustomPainter {
   final List<Color> palette;
   final Color accent;
   final GlbMeshData? mesh;
+  final ui.Image? atlas;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -174,14 +200,14 @@ class _TablePainter extends CustomPainter {
               Rect.fromCenter(
                 center: Offset.zero,
                 width: side * .93,
-                height: side * cam.up.z.abs() * .93,
+                height: side * cam.up.z.abs() * .93 * _depth,
               ),
               Radius.circular(side * .1),
             ),
             Paint()..color = palette[id],
           );
         } else {
-          _drawBlock(local, block, palette[id]);
+          _drawBlock(local, block, palette[id], id);
         }
         return recorder.endRecording();
       });
@@ -195,8 +221,12 @@ class _TablePainter extends CustomPainter {
     }
   }
 
-  void _drawBlock(Canvas canvas, GlbMeshData block, Color tint) {
-    final mat = GlbMaterial(baseColor: tint, metallic: .26, roughness: .4);
+  void _drawBlock(Canvas canvas, GlbMeshData block, Color tint, int id) {
+    final mat = GlbMaterial(
+      baseColor: tint,
+      metallic: const [1, 3, 7].contains(id) ? .94 : .48,
+      roughness: .18,
+    );
     final table = MeshSurfaceTable.of(block);
     final batch = TriangleBatch();
     final v = block.vertices;
@@ -205,8 +235,8 @@ class _TablePainter extends CustomPainter {
     final points = List.generate(v.length ~/ 3, (i) {
       final p = _Vec3(
         v[i * 3] * scale,
-        (v[i * 3 + 1] * scale - .1 / .22) * .44,
-        v[i * 3 + 2] * scale,
+        (v[i * 3 + 1] * scale - .1 / .22) * .56,
+        v[i * 3 + 2] * scale * _depth,
       );
       return cam.project(p) - cam.center;
     });
@@ -214,7 +244,11 @@ class _TablePainter extends CustomPainter {
       final surface = table.surfaces[i];
       if (surface < 0) continue;
       final normal = table.facets[surface];
-      final axis = _Vec3(normal.x, normal.y / .44, normal.z).normalized();
+      final axis = _Vec3(
+        normal.x,
+        normal.y / .56,
+        normal.z / _depth,
+      ).normalized();
       final eye = -axis.dot(cam.forward);
       if (eye <= 0) continue;
       final tri = block.triangles[i];
@@ -224,11 +258,69 @@ class _TablePainter extends CustomPainter {
       batch.add(a.dx, a.dy, b.dx, b.dy, c.dx, c.dy, color.toARGB32());
     }
     batch.flush(canvas);
+    final image = atlas;
+    if (image != null) _finish(canvas, image, id, tint);
+  }
+
+  // The bevel belongs to the original GLB. Only the planar inset receives a
+  // sampled texture. The little inset in the source prevents mip bleeding.
+  void _finish(Canvas canvas, ui.Image image, int id, Color tint) {
+    final side = cam.focal;
+    final height = side * cam.up.z.abs() * _depth;
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: side * .766,
+      height: height * .766,
+    );
+    final face = RRect.fromRectAndRadius(rect, Radius.circular(side * .035));
+    final tile = image.width / 4;
+    final source = Rect.fromLTWH(
+      id % 4 * tile,
+      id ~/ 4 * tile,
+      tile,
+      tile,
+    ).deflate(3);
+    canvas.save();
+    canvas.clipRRect(face);
+    canvas.drawImageRect(
+      image,
+      source,
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0x73ffffff),
+            Color(0x08ffffff),
+            Color(0x00000000),
+            Color(0x38031c36),
+          ],
+          stops: [0, .22, .63, 1],
+        ).createShader(rect),
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      face,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = side * .013
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Colors.white24, tint, Colors.white60],
+        ).createShader(rect),
+    );
   }
 
   @override
   bool shouldRepaint(_TablePainter old) =>
       old.mesh != mesh ||
+      old.atlas != atlas ||
       old.regions != regions ||
       old.palette != palette ||
       old.accent != accent ||

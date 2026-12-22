@@ -8,6 +8,7 @@ import '../settings/game_settings.dart';
 import 'campaign.dart';
 import 'options.dart';
 import 'screen.dart';
+import 'records.dart';
 
 class IslandMap extends StatefulWidget {
   const IslandMap({super.key});
@@ -106,6 +107,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final finished = (current - island.first).clamp(0, island.count);
     final date = Campaign.day(DateTime.now());
     final dailyDone = save.dailyWon(date);
+    final streak = NanoRecords(save).streak(date);
     final tint = island.tint;
     const navy = Color(0xff071524);
     return Scaffold(
@@ -148,6 +150,15 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                     fontSize: 19,
                                   ),
                                 ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('nano_records'),
+                                icon: const Icon(Icons.leaderboard_rounded),
+                                tooltip: context.tr(
+                                  'İstatistikler',
+                                  'Statistics',
+                                ),
+                                onPressed: () => showNanoRecords(context, save),
                               ),
                               IconButton(
                                 onPressed: () => showNanoOptions(context),
@@ -295,10 +306,29 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                   : Icons.calendar_month_rounded,
                             ),
                             label: Text(
-                              '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
+                              streak > 0
+                                  ? context.tr(
+                                      'Günün bulmacası · $streak gün seri',
+                                      'Daily puzzle · $streak day streak',
+                                    )
+                                  : '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
                             ),
                           ),
-                          const SizedBox(height: 18),
+                          TextButton.icon(
+                            key: const ValueKey('nano_tutorial'),
+                            style: TextButton.styleFrom(foregroundColor: tint),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const NanoTutorial(),
+                              ),
+                            ),
+                            icon: const Icon(Icons.school_rounded),
+                            label: Text(
+                              context.tr('Nasıl oynanır?', 'How to play'),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
                           LayoutBuilder(
                             builder: (_, limits) {
                               final cols = limits.maxWidth < 335 ? 5 : 6;

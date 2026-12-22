@@ -48,6 +48,10 @@ void main() {
     final context = tester.element(find.byType(SizedBox));
     await tester.runAsync(() async {
       await precacheImage(
+        const AssetImage('assets/nanodoku/surfaces.png'),
+        context,
+      );
+      await precacheImage(
         const AssetImage('assets/nanodoku/stage_0.png'),
         context,
       );
@@ -79,6 +83,16 @@ void main() {
     }
 
     await capture('islands');
+    await tester.tap(find.byKey(const ValueKey('nano_tutorial')));
+    await tester.pumpAndSettle();
+    await capture('lesson');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nano_records')));
+    await tester.pumpAndSettle();
+    await capture('records');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nano_play')));
     await tester.pumpAndSettle();
     final cell = find.byKey(const ValueKey('nano_cell_24'));
@@ -95,6 +109,10 @@ void main() {
       expect(find.byKey(ValueKey('nano_mark_$i')), findsOneWidget);
     }
     await capture('studio');
+    await tester.ensureVisible(find.byKey(const ValueKey('nano_undo')));
+    await tester.tap(find.byKey(const ValueKey('nano_undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nano_mark_1')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('nano_view')));
     await tester.pumpAndSettle();
     expect(tester.getCenter(cell).dy, greaterThan(y));
