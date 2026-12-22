@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/nanodoku/cat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,7 +105,19 @@ void main() {
       if (level < 48) {
         expect(find.byKey(ValueKey('nano_level_${level + 1}')), findsOneWidget);
       }
+      if (level == 6) {
+        await tap('nano_collection');
+        await tap('nano_pick_0');
+        await tap('nano_charm_1');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
       await tap('nano_play');
+      if (level == 6) {
+        final avatar = tester.widget<Tabby>(find.byType(Tabby).first);
+        expect(avatar.index, 0);
+        expect(avatar.charm, 1);
+      }
       expect(find.byKey(ValueKey('nano_board_${level + 1}')), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

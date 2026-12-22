@@ -37,6 +37,7 @@ class GameDataReset {
             'won:nanodoku_daily:',
             'nanodoku_stars:',
             'nanodoku_records:',
+            'nanodoku_journal:',
             'blocks_seen_v1:nano:',
             'stage_reward_v1:nano:',
             'nano_cup:',

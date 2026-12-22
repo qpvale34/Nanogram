@@ -10,6 +10,7 @@ import 'campaign.dart';
 import 'board.dart';
 import 'cat.dart';
 import 'records.dart';
+import 'quests.dart';
 
 part 'tutorial.dart';
 
@@ -101,6 +102,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   late SharedPreferences _prefs;
   late String _key;
   late Campaign _save;
+  late CatJournal _journal;
+  int _earned = 0;
+  int get _companion => _journal.favorite ?? _island.index;
   bool _tilted = true, _usedHint = false;
   bool get _single => widget.replay != null || widget.daily != null;
   Island get _island => widget.daily != null
@@ -128,6 +132,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     _save = Campaign(_prefs);
+    _journal = CatJournal(_save);
     _key = widget.daily == null ? _save.key : _save.dailyKey;
     final data = _prefs.getStringList(_key) ?? [];
     _level = widget.daily ?? widget.replay ?? _save.unlocked;
@@ -189,6 +194,11 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         _focus = i;
         if (_won) {
           _watch.stop();
+          _earned = _journal.record(
+            DateTime.now(),
+            flawless: _misses.isEmpty,
+            unaided: !_usedHint,
+          );
           NanoRecords(_save).win(
             level: _level,
             seconds: math.max(1, (_ms / 1000).ceil()),
@@ -220,6 +230,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
       ..reset()
       ..start();
     _misses.clear();
+    _earned = 0;
     _usedHint = false;
     _focus = null;
     _hint = null;
@@ -341,7 +352,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
               if (cat)
                 Tabby(
                   key: ValueKey('nano_cat_$i'),
-                  size: side * .84,
+                  size: side * .95,
+                  index: _companion,
+                  charm: _journal.charm,
                   happy: _won,
                 )
               else if (hint)
@@ -617,11 +630,13 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Image.asset(
-                                    _island.portrait,
-                                    width: 44,
-                                    height: 36,
-                                    semanticLabel: _island.cat,
+                                  Semantics(
+                                    label: islands[_companion].cat,
+                                    child: Tabby(
+                                      size: 36,
+                                      index: _companion,
+                                      charm: _journal.charm,
+                                    ),
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
@@ -738,6 +753,20 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                 ),
                               ),
                               const SizedBox(height: 8),
+                              if (_earned > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Text(
+                                    context.tr(
+                                      'Günlük görevler · +$_earned yumak',
+                                      'Daily quests · +$_earned yarn',
+                                    ),
+                                    style: const TextStyle(
+                                      color: _aqua,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
                               _actions(),
                               const SizedBox(height: 8),
                             ],

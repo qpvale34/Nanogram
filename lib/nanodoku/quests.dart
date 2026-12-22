@@ -1,0 +1,75 @@
+import 'campaign.dart';
+
+/// One local calendar day per player. Save rewards and their claim bits together.
+class CatJournal {
+  CatJournal(this.save) : _key = 'nanodoku_journal:progress:${save.key}';
+  final Campaign save;
+  final String _key;
+  static const costs = [0, 3, 6, 12, 21, 36];
+
+  List<int> get _progress {
+    final raw = save.prefs.getStringList(_key);
+    if (raw == null || raw.length != 3) return [0, 0, 0];
+    return raw.map((s) => int.tryParse(s) ?? 0).toList();
+  }
+
+  int get yarn => _progress[2];
+
+  int _mask(DateTime now, List<int> data) =>
+      data[0] == Campaign.day(now) ? data[1] : 0;
+
+  List<bool> tasks(DateTime now) {
+    final bits = _mask(now, _progress);
+    return [
+      for (final goal in [1, 2, 4]) (bits & goal) != 0,
+    ];
+  }
+
+  int completed(DateTime now) => tasks(now).where((done) => done).length;
+
+  int record(DateTime now, {required bool flawless, required bool unaided}) {
+    final data = _progress;
+    final day = Campaign.day(now);
+    if (day < data[0]) return 0;
+    final before = _mask(now, data);
+    final after = before | 1 | (flawless ? 2 : 0) | (unaided ? 4 : 0);
+    final gained = [
+      1,
+      2,
+      4,
+    ].where((bit) => ((after ^ before) & bit) != 0).length;
+    if (gained > 0) {
+      save.prefs.setStringList(_key, ['$day', '$after', '${data[2] + gained}']);
+    }
+    return gained;
+  }
+
+  bool owns(int index) =>
+      index >= 0 &&
+      index < islands.length &&
+      save.unlocked >= islands[index].first;
+  int? get favorite {
+    final pick = save.prefs.getInt('nanodoku_journal:cat:${save.key}');
+    return pick != null && owns(pick) ? pick : null;
+  }
+
+  void choose(int? index) {
+    if (index == null) {
+      save.prefs.remove('nanodoku_journal:cat:${save.key}');
+    } else if (owns(index)) {
+      save.prefs.setInt('nanodoku_journal:cat:${save.key}', index);
+    }
+  }
+
+  bool canEquip(int index) =>
+      index >= 0 && index < costs.length && yarn >= costs[index];
+  int get charm {
+    final pick = save.prefs.getInt('nanodoku_journal:charm:${save.key}') ?? 0;
+    return canEquip(pick) ? pick : 0;
+  }
+
+  void equip(int index) {
+    if (canEquip(index))
+      save.prefs.setInt('nanodoku_journal:charm:${save.key}', index);
+  }
+}

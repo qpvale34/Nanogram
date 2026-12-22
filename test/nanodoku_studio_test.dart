@@ -56,7 +56,7 @@ void main() {
         context,
       );
       await precacheImage(
-        const AssetImage('assets/nanodoku/tabby.png'),
+        const AssetImage('assets/nanodoku/kittens.png'),
         context,
       );
     });
@@ -83,6 +83,12 @@ void main() {
     }
 
     await capture('islands');
+    await tester.tap(find.byKey(const ValueKey('nano_collection')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('nano_pick_0')));
+    await capture('collection');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nano_tutorial')));
     await tester.pumpAndSettle();
     await capture('lesson');

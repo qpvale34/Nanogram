@@ -6,6 +6,9 @@ import '../services/game_audio.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import 'campaign.dart';
+import 'cat.dart';
+import 'collection.dart';
+import 'quests.dart';
 import 'options.dart';
 import 'screen.dart';
 import 'records.dart';
@@ -105,7 +108,10 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final complete = current > island.last;
     final endless = complete && island == islands.last;
     final finished = (current - island.first).clamp(0, island.count);
-    final date = Campaign.day(DateTime.now());
+    final today = DateTime.now();
+    final date = Campaign.day(today);
+    final journal = CatJournal(save);
+    final done = journal.completed(today);
     final dailyDone = save.dailyWon(date);
     final streak = NanoRecords(save).streak(date);
     final tint = island.tint;
@@ -214,12 +220,11 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                     duration: _settings.reducedMotion
                                         ? Duration.zero
                                         : const Duration(milliseconds: 240),
-                                    child: Image.asset(
-                                      island.portrait,
+                                    child: IslandPortrait(
                                       key: ValueKey(_index),
+                                      island: island,
                                       height: hero,
-                                      fit: BoxFit.contain,
-                                      semanticLabel: island.cat,
+                                      charm: locked ? 0 : journal.charm,
                                     ),
                                   ),
                                 ),
@@ -314,19 +319,54 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                   : '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
                             ),
                           ),
-                          TextButton.icon(
-                            key: const ValueKey('nano_tutorial'),
-                            style: TextButton.styleFrom(foregroundColor: tint),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const NanoTutorial(),
+                          Wrap(
+                            alignment: WrapAlignment.spaceEvenly,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TextButton.icon(
+                                key: const ValueKey('nano_collection'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xffffd58a),
+                                ),
+                                onPressed: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => CatCollection(journal),
+                                    ),
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                                icon: Icon(
+                                  done == 3
+                                      ? Icons.task_alt_rounded
+                                      : Icons.pets_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  context.tr(
+                                    'Kedi evi · $done/3',
+                                    'Cat house · $done/3',
+                                  ),
+                                ),
                               ),
-                            ),
-                            icon: const Icon(Icons.school_rounded),
-                            label: Text(
-                              context.tr('Nasıl oynanır?', 'How to play'),
-                            ),
+                              TextButton.icon(
+                                key: const ValueKey('nano_tutorial'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: tint,
+                                ),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const NanoTutorial(),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.school_rounded),
+                                label: Text(
+                                  context.tr('Nasıl oynanır?', 'How to play'),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           LayoutBuilder(
