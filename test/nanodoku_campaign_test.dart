@@ -74,4 +74,40 @@ void main() {
 
     expect(find.byKey(const ValueKey('nano_board_2')), findsOneWidget);
   });
+  testWidgets('Island milestones unlock the next map and endless play', (
+    tester,
+  ) async {
+    for (final level in [6, 12, 18, 27, 36, 48]) {
+      final board = NanodokuBoard.forLevel(level);
+      SharedPreferences.setMockInitialValues({
+        'nanodoku_v1:': <String>[
+          '$level',
+          for (var r = 1; r < board.size; r++)
+            'c${r * board.size + board.columns[r]}',
+        ],
+      });
+      await tester.pumpWidget(Nanogram3DApp.nanodoku(key: ValueKey(level)));
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        final target = find.byKey(ValueKey(key));
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('nano_play');
+      final last = find.byKey(ValueKey('nano_cell_${board.columns[0]}'));
+      await tester.ensureVisible(last);
+      await tester.longPress(last);
+      await tester.pumpAndSettle();
+      await tap('nano_next');
+      if (level < 48) {
+        expect(find.byKey(ValueKey('nano_level_${level + 1}')), findsOneWidget);
+      }
+      await tap('nano_play');
+      expect(find.byKey(ValueKey('nano_board_${level + 1}')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+  });
 }

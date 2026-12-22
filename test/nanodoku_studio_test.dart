@@ -22,20 +22,26 @@ void main() {
     await tester.runAsync(() => TrophyBlocks.forOre(OreType.ruby));
     await tester.runAsync(() async {
       final root = Platform.environment['FLUTTER_ROOT'];
-      if (root == null) return;
-      Future<void> font(String file, String family) async {
-        final path = File('$root/bin/cache/artifacts/material_fonts/$file');
-        if (await path.exists()) {
+      final artifacts = root == null
+          ? File(Platform.resolvedExecutable).parent.parent.parent
+          : Directory('$root/bin/cache/artifacts');
+      final fonts = Directory('${artifacts.path}/material_fonts');
+      if (!await fonts.exists()) return;
+      for (final file in fonts.listSync().whereType<File>()) {
+        final name = file.uri.pathSegments.last.toLowerCase();
+        final family = switch (name) {
+          'roboto-regular.ttf' ||
+          'roboto-bold.ttf' ||
+          'roboto-black.ttf' => 'Roboto',
+          'materialicons-regular.otf' => 'MaterialIcons',
+          _ => null,
+        };
+        if (family != null)
           await ui.loadFontFromList(
-            await path.readAsBytes(),
+            await file.readAsBytes(),
             fontFamily: family,
           );
-        }
       }
-
-      await font('roboto-regular.ttf', 'Roboto');
-      await font('roboto-bold.ttf', 'Roboto');
-      await font('materialicons-regular.otf', 'MaterialIcons');
     });
     await tester.pumpWidget(const SizedBox());
     final context = tester.element(find.byType(SizedBox));
