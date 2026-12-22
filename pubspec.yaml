@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/models/
+    - assets/nanodoku/
     - docs/play/icon.png
 
   # To add assets to your application, add an assets section, like this:
