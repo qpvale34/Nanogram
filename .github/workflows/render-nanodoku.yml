@@ -1,0 +1,50 @@
+name: Render Nanodoku
+
+on:
+  push:
+    branches:
+      - nanodoku
+    paths:
+      - 'tools/nanodoku/**'
+      - '.github/workflows/render-nanodoku.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Checkout bob
+        uses: actions/checkout@v6
+        with:
+          repository: bndrwe/bob
+          ref: ffc04341257346579ea5f55ef7d7153540903eb4
+          path: .bob
+          sparse-checkout: dist
+          persist-credentials: false
+
+      - name: Verify bob binary and render pipes
+        run: |
+          echo "ebcb7e79f46af209b80297e2a1a88e5ee8f0501f206c194c0f1b3a894f70bc2a  .bob/dist/bob-linux-x86_64" | sha256sum -c -
+          chmod +x .bob/dist/bob-linux-x86_64
+          .bob/dist/bob-linux-x86_64 version
+          .bob/dist/bob-linux-x86_64 spec
+          mkdir -p output
+          .bob/dist/bob-linux-x86_64 eval --render output/tabby.png tools/nanodoku/tabby.pipe
+          sed 's/happy = 0/happy = 1/' tools/nanodoku/tabby.pipe > "$RUNNER_TEMP/tabby_happy.pipe"
+          .bob/dist/bob-linux-x86_64 eval --render output/tabby_happy.png "$RUNNER_TEMP/tabby_happy.pipe"
+
+      - name: Upload rendered artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nanodoku-art
+          path: output/*.png
+          retention-days: 5
