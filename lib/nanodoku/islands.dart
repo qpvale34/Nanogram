@@ -358,16 +358,11 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                                         ),
                                                       ),
                                                       if (level < current)
-                                                        Text(
-                                                          '★' *
-                                                              save.stars(level),
-                                                          style:
-                                                              const TextStyle(
-                                                                color: Color(
-                                                                  0xffffcf75,
-                                                                ),
-                                                                fontSize: 10,
-                                                              ),
+                                                        StarRating(
+                                                          stars: save.stars(
+                                                            level,
+                                                          ),
+                                                          size: 11,
                                                         ),
                                                     ],
                                                   ),

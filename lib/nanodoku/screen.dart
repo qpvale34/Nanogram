@@ -177,8 +177,8 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
       );
     }
     return context.tr(
-      'Dokun veya kaydır → ×   Çift dokun → kedi',
-      'Tap or swipe → ×   Double tap → cat',
+      'X için dokun veya kaydır. Kedi için çift dokun.',
+      'Tap or swipe for X. Double tap for a cat.',
     );
   }
 
@@ -565,17 +565,18 @@ class _NanodokuScreenState extends State<NanodokuScreen> {
                               _rules(),
                               const SizedBox(height: 18),
                               _grid(width),
+                              if (_won) StarRating(stars: _stars, size: 22),
                               const SizedBox(height: 16),
                               Text(
                                 _won
                                     ? _cleared
                                           ? context.tr(
-                                              '${_island.cat} kurtuldu!  ${'★' * _stars}',
-                                              '${_island.cat} rescued!  ${'★' * _stars}',
+                                              '${_island.cat} kurtuldu!',
+                                              '${_island.cat} rescued!',
                                             )
                                           : context.tr(
-                                              'Tüm kedileri buldun!  ${'★' * _stars}',
-                                              'All cats found!  ${'★' * _stars}',
+                                              'Tüm kedileri buldun!',
+                                              'All cats found!',
                                             )
                                     : _done
                                     ? context.tr(

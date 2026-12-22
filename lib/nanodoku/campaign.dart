@@ -56,3 +56,27 @@ class Campaign {
   static int day(DateTime now) => now.year * 10000 + now.month * 100 + now.day;
   bool dailyWon(int date) => prefs.getInt('won:$dailyKey') == date;
 }
+
+class StarRating extends StatelessWidget {
+  const StarRating({super.key, required this.stars, required this.size});
+  final int stars;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: context.tr('$stars yıldız', '$stars stars'),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < 3; i++)
+            Icon(
+              i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: const Color(0xffffcf75),
+              size: size,
+            ),
+        ],
+      ),
+    ),
+  );
+}
