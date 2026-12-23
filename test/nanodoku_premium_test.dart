@@ -5,7 +5,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/premium.dart';
 
+import 'package:reklam_getirisi_uygulamasi/nanodoku/quests.dart';
+
 void main() {
+  test('wing access follows progress and Premium for each profile', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final save = Campaign(prefs);
+    final journal = CatJournal(save);
+    journal.equipWings(1);
+    journal.equipWings(2);
+    expect(journal.wings, 1);
+    PremiumAccess(save).activate('123456');
+    journal.equipWings(5);
+    expect(CatJournal(save).wings, 5);
+    expect(CatJournal(Campaign.forPlayer(prefs, 'X')).wings, 0);
+    PremiumAccess(save).deactivate();
+    expect(journal.wings, 0);
+    for (var i = 1; i <= 6; i++) {
+      journal.record(DateTime(2026, 1, i), flawless: true, unaided: true);
+      expect(journal.canEquipWings(3), i >= 3);
+      expect(journal.canEquipWings(4), i >= 6);
+    }
+  });
   test(
     'PremiumAccess activates with dev code, persists per player, and resets',
     () async {

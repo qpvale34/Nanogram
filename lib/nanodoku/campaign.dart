@@ -60,6 +60,11 @@ class Campaign {
   int stars(int level) =>
       prefs.getInt('$_scores$level') ?? (level < current ? 1 : 0);
   // Legacy saves grant one star for earlier stages without a score entry.
+  int get campaignStars => List.generate(
+    islands.last.last,
+    (i) => stars(i + 1),
+  ).fold<int>(0, (a, b) => a + b);
+
   int get totalStars {
     final prior = current - 1;
     var total = prior;

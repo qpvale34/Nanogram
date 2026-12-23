@@ -741,13 +741,13 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                               const SizedBox(height: 6),
                               _rules(),
                               const SizedBox(height: 10),
-                              if (_premium.showTrail &&
-                                  _focus != null &&
-                                  !quietMotion(context))
-                                Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    _grid(width),
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  _grid(width),
+                                  if (_premium.showTrail &&
+                                      _focus != null &&
+                                      !quietMotion(context))
                                     Positioned.fill(
                                       child: IgnorePointer(
                                         child: TweenAnimationBuilder<double>(
@@ -765,10 +765,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                         ),
                                       ),
                                     ),
-                                  ],
-                                )
-                              else
-                                _grid(width),
+                                ],
+                              ),
                               const SizedBox(height: 8),
                               if (!_premium.hideTimer || _done)
                                 StreamBuilder<int>(

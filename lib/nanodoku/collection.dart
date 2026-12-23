@@ -230,7 +230,7 @@ class _CatCollectionState extends State<CatCollection>
                               if (!isPremium) ...[
                                 const SizedBox(height: 8),
                                 FilledButton.tonalIcon(
-                                  onPressed: paid ? _openPremium : null,
+                                  onPressed: _openPremium,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: _gold.withValues(
                                       alpha: .18,

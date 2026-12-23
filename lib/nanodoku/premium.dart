@@ -3,124 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:reklam_getirisi_uygulamasi/l10n/language.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
 
-class PremiumThemeMeta {
-  const PremiumThemeMeta({
-    required this.index,
-    required this.trName,
-    required this.enName,
-    required this.accent,
-    required this.background,
-  });
+import 'cat.dart';
+import 'premium_access.dart';
+import 'quests.dart';
 
-  final int index;
-  final String trName;
-  final String enName;
-  final Color accent;
-  final Color background;
-
-  String name(BuildContext context) => context.tr(trName, enName);
-}
-
-const List<PremiumThemeMeta> premiumThemes = [
-  PremiumThemeMeta(
-    index: 0,
-    trName: 'Orijinal',
-    enName: 'Original',
-    accent: Color(0xFF79EAD8),
-    background: Color(0xFF071524),
-  ),
-  PremiumThemeMeta(
-    index: 1,
-    trName: 'Aurora Yeşili',
-    enName: 'Aurora Green',
-    accent: Color(0xFF7BF3AE),
-    background: Color(0xFF072822),
-  ),
-  PremiumThemeMeta(
-    index: 2,
-    trName: 'Menekşe',
-    enName: 'Violet',
-    accent: Color(0xFFD1ABFF),
-    background: Color(0xFF1D1037),
-  ),
-  PremiumThemeMeta(
-    index: 3,
-    trName: 'Gün Batımı',
-    enName: 'Sunset',
-    accent: Color(0xFFFFB774),
-    background: Color(0xFF36162A),
-  ),
-];
-
-class PremiumAccess {
-  const PremiumAccess(this.save);
-
-  final Campaign save;
-
-  String get _prefix => 'nanodoku_premium:${save.key}:';
-  String get _activeKey => '${_prefix}active';
-  String get _themeKey => '${_prefix}theme';
-  String get _hideTimerKey => '${_prefix}hide_timer';
-  String get _showTrailKey => '${_prefix}show_trail';
-
-  bool get active {
-    if (kReleaseMode) return false;
-    return save.prefs.getBool(_activeKey) ?? false;
-  }
-
-  int get themeIndex {
-    if (!active) return 0;
-    final raw = save.prefs.getInt(_themeKey) ?? 0;
-    if (raw < 0 || raw >= premiumThemes.length) return 0;
-    return raw;
-  }
-
-  PremiumThemeMeta get _theme => premiumThemes[themeIndex];
-
-  Color get accent => _theme.accent;
-
-  Color get background => _theme.background;
-
-  bool get hideTimer => active && (save.prefs.getBool(_hideTimerKey) ?? false);
-
-  bool get showTrail => active && (save.prefs.getBool(_showTrailKey) ?? false);
-
-  bool activate(String code) {
-    if (!kReleaseMode) {
-      if (code.trim() == '123456') {
-        save.prefs.setBool(_activeKey, true);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  void deactivate() {
-    save.prefs.setBool(_activeKey, false);
-  }
-
-  void setTheme(int index) {
-    if (!active) return;
-    final clamped = index.clamp(0, premiumThemes.length - 1);
-    save.prefs.setInt(_themeKey, clamped);
-  }
-
-  void setHideTimer(bool value) {
-    if (!active) return;
-    save.prefs.setBool(_hideTimerKey, value);
-  }
-
-  void setShowTrail(bool value) {
-    if (!active) return;
-    save.prefs.setBool(_showTrailKey, value);
-  }
-
-  void resetToOriginal() {
-    save.prefs.setInt(_themeKey, 0);
-    save.prefs.setBool(_hideTimerKey, false);
-    save.prefs.setBool(_showTrailKey, false);
-  }
-}
+export 'premium_access.dart';
 
 class PremiumPage extends StatefulWidget {
   const PremiumPage(this.save, {super.key});
@@ -190,9 +77,9 @@ class _PremiumPageState extends State<PremiumPage> {
                     _buildDevCard(context, active, accent),
                   ],
                   const SizedBox(height: 12),
-                  _buildCustomizationCard(context, active, accent),
-                  const SizedBox(height: 12),
                   _buildWingPerkCard(context, accent),
+                  const SizedBox(height: 12),
+                  _buildCustomizationCard(context, active, accent),
                   const SizedBox(height: 12),
                   _buildBillingCard(context),
                   if (!kReleaseMode && active) ...[
@@ -299,23 +186,87 @@ class _PremiumPageState extends State<PremiumPage> {
   }
 
   Widget _buildWingPerkCard(BuildContext context, Color accent) {
+    final journal = CatJournal(widget.save);
+    final cat = journal.favorite ?? Island.of(widget.save.unlocked).index;
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: accent.withValues(alpha: 0.15),
-          child: Icon(Icons.auto_awesome_rounded, color: accent),
-        ),
-        title: Text(
-          context.tr('Özel Kanat Ayrıcalığı', 'Exclusive Wing Perk'),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(
-          context.tr(
-            'Özel kanat rozeti, 3D sahnede parıltı izi, özel temalar ve süresiz zen modu.',
-            'Exclusive wing badge, 3D scene sparkle trail, custom themes, and timer-free zen mode.',
-          ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr('Özel kanatlar', 'Exclusive wings'),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (final id in [2, 5])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Material(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: journal.wings == id
+                                ? accent
+                                : Colors.white12,
+                          ),
+                        ),
+                        color: _access.background,
+                        child: InkWell(
+                          key: ValueKey('premium_wing_$id'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: _access.active
+                              ? () => setState(
+                                  () => journal.equipWings(
+                                    journal.wings == id ? 0 : id,
+                                  ),
+                                )
+                              : null,
+                          child: Column(
+                            children: [
+                              Tabby(
+                                index: cat,
+                                size: 94,
+                                wings: id,
+                                charm: journal.charm,
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (!_access.active)
+                                    const Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 16,
+                                    )
+                                  else if (journal.wings == id)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      color: accent,
+                                      size: 17,
+                                    ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    id == 2
+                                        ? context.tr('Altın', 'Gold')
+                                        : 'Sakura',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );

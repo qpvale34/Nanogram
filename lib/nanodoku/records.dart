@@ -60,7 +60,7 @@ class NanoRecords {
   int get badgeCount {
     final best = bestStreak;
     final unlocked = save.unlocked.clamp(1, 49);
-    final totalStars = save.totalStars;
+    final totalStars = save.campaignStars;
     int? fastestTime;
     for (var lvl = 1; lvl <= 48; lvl++) {
       final t = this.best(lvl);
@@ -142,7 +142,7 @@ class _NanoRecordsSheetState extends State<_NanoRecordsSheet> {
     final bestStreak = records.bestStreak;
     final unlocked = save.unlocked.clamp(1, 49);
     final completedLevels = (unlocked - 1).clamp(0, 48);
-    final totalStars = save.totalStars;
+    final totalStars = save.campaignStars;
     final trophyUnlocked = unlocked > 48;
 
     final bestEntries = <MapEntry<int, int>>[];

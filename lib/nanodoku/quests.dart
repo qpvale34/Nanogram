@@ -1,5 +1,5 @@
 import 'campaign.dart';
-import 'premium.dart';
+import 'premium_access.dart';
 
 /// One local calendar day per player. Save rewards and their claim bits together.
 class CatJournal {
