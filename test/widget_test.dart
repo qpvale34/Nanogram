@@ -263,6 +263,10 @@ void main() {
           await tester.tap(find.text('Video ile aç'));
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('reward_yes')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.textContaining('Teşekkür'), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('premium_done')));
         } else {
           await tester.tap(find.text('Sonraki Model'));
         }

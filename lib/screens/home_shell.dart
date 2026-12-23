@@ -73,7 +73,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           watchAd: widget.watchAd,
           grant: widget.pass.grantReward,
         );
-        if (mounted && !renewed) await widget.pass.declineRenewal();
+        if (!mounted) return;
+        if (renewed) {
+          await PremiumAccess.showSuccess(context, renewal: true);
+        } else {
+          await widget.pass.declineRenewal();
+        }
       } finally {
         _offering = false;
       }
@@ -96,7 +101,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         watchAd: widget.watchAd,
         grant: widget.pass.grantReward,
       );
-      if (earned && mounted) await WidgetsBinding.instance.endOfFrame;
+      if (earned && mounted) {
+        await PremiumAccess.showSuccess(context);
+        await WidgetsBinding.instance.endOfFrame;
+      }
       return mounted && earned && _premium;
     } finally {
       _offering = false;

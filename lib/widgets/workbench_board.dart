@@ -80,10 +80,12 @@ class HoldModelPreview extends StatefulWidget {
     super.key,
     required this.thumbnail,
     required this.buildViewer,
+    this.onInspected,
   });
 
   final Widget thumbnail;
   final Widget Function() buildViewer;
+  final VoidCallback? onInspected;
 
   @override
   State<HoldModelPreview> createState() => _HoldModelPreviewState();
@@ -113,7 +115,9 @@ class _HoldModelPreviewState extends State<HoldModelPreview> {
   }
 
   void _releasePreview(PointerEvent event) {
-    if (_previewPointer == event.pointer) _hidePreview();
+    if (_previewPointer != event.pointer) return;
+    _hidePreview();
+    if (event is PointerUpEvent) widget.onInspected?.call();
   }
 
   void _hidePreview() {

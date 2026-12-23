@@ -108,6 +108,13 @@ void main() {
       await tester.tap(find.text('Video ile aç'));
       await tester.pumpAndSettle();
       await tester.tap(yes);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
+      expect(find.text('Teşekkürler!'), findsOneWidget);
+      final done = find.byKey(const ValueKey('premium_done'));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
       await tester.pumpAndSettle();
       expect(stage, findsOneWidget);
       expect(pass.active, isTrue);
@@ -155,7 +162,13 @@ void main() {
     expect(watched, 0);
     await tester.tap(yes);
     await tester.pump();
-    expect(pass.remaining, PremiumPass.duration);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
+    expect(find.text('Teşekkürler!'), findsOneWidget);
+    expect(pass.remaining, PremiumPass.duration - const Duration(milliseconds: 300));
+    final done = find.byKey(const ValueKey('premium_done'));
+    await tester.ensureVisible(done);
+    await tester.tap(done);
     await tester.pumpAndSettle();
     expect(renewal, findsNothing);
     await tester.pump(PremiumPass.duration);

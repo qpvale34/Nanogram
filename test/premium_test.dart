@@ -85,6 +85,7 @@ void main() {
 
       expect(find.byType(GoldenHeart), findsOneWidget);
       expect(find.byType(ConfettiOverlay), findsOneWidget);
+      expect(find.text('Teşekkürler!'), findsOneWidget);
       expect(find.byKey(const ValueKey('premium_done')), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const ValueKey('premium_done')));
@@ -109,4 +110,70 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('Verified store purchase unlocks Premium after cancellation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    final fake = _FakePremiumStore();
+
+    await tester.pumpWidget(Nanogram3DApp(store: fake));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('menu_premium')));
+    await tester.pumpAndSettle();
+
+    final purchase = find.byKey(const ValueKey('premium_purchase'));
+    expect(tester.widget<ListTile>(purchase).enabled, isTrue);
+
+    await tester.ensureVisible(purchase);
+    await tester.tap(purchase);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('premium_success')), findsNothing);
+    expect(find.text('PREMIUM AKTİF'), findsNothing);
+
+    fake.nextPurchaseResult = true;
+    await tester.ensureVisible(purchase);
+    await tester.tap(purchase);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
+    expect(find.text('Satın alma başarılı!'), findsOneWidget);
+    expect(find.text('Teşekkürler!'), findsOneWidget);
+    expect(find.byType(GoldenHeart), findsOneWidget);
+
+    final done = find.byKey(const ValueKey('premium_done'));
+    expect(done, findsOneWidget);
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('premium_done')), findsNothing);
+    expect(find.text('PREMIUM AKTİF'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+class _FakePremiumStore implements PremiumStore {
+  bool purchased = false;
+  bool nextPurchaseResult = false;
+
+  @override
+  Future<bool> purchaseVerified() async {
+    if (!nextPurchaseResult) return false;
+    purchased = true;
+    return true;
+  }
+
+  @override
+  Future<bool> restoreVerified() async => purchased;
 }

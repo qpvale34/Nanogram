@@ -209,8 +209,8 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   bool _touching = false;
 
   double _yaw = _heroYaw;
-  @visibleForTesting
   double get cameraYaw => _yaw;
+  Listenable get cameraChanges => _orbit;
   double _pitch = _heroPitch;
   double _zoom = _heroZoom;
   double _baseZoom = _heroZoom;

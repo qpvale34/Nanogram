@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Device-local reward for the test integration. Play purchases will use a
-/// separate verified entitlement, never a local flag or a developer password.
+/// Only a verified, acknowledged non-consumable entitlement may return true.
+/// No store is installed until Play Billing is configured.
+abstract interface class PremiumStore {
+  Future<bool> purchaseVerified();
+  Future<bool> restoreVerified();
+}
+
 class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
   static const duration = Duration(minutes: 30);
   static const key = 'reward_until_ms';
   final DateTime Function() now;
-  PremiumPass({DateTime Function()? clock}) : now = clock ?? DateTime.now {
+  PremiumPass({DateTime Function()? clock, this.store}) : now = clock ?? DateTime.now {
     WidgetsBinding.instance.addObserver(this);
   }
   Timer? _timer;
@@ -18,10 +23,38 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
   bool ready = false;
   bool _renewalDue = false;
   bool get renewalDue => _renewalDue;
-  bool get active => remaining > Duration.zero;
+  final PremiumStore? store;
+  bool _permanent = false;
+  bool get permanent => _permanent;
+  bool get active => permanent || remaining > Duration.zero;
   Duration get remaining => _until?.difference(now()) ?? Duration.zero;
 
+  void _activatePurchase() {
+    _permanent = true;
+    _until = null;
+    _renewalDue = false;
+    _refresh();
+  }
+
+  Future<bool> purchase() async {
+    if (store == null || permanent || _disposed) return false;
+    final verified = await store!.purchaseVerified();
+    if (!verified || _disposed || permanent) return false;
+    _activatePurchase();
+    return true;
+  }
+
   Future<void> restore() async {
+    if (store != null) {
+      try {
+        if (await store!.restoreVerified()) {
+          if (!_disposed) _activatePurchase();
+          return;
+        }
+      } catch (_) {
+        // Store unavailable. Still honor the independent ad reward.
+      }
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final end = prefs.getInt(key);

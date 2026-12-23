@@ -63,7 +63,11 @@ void main() {
       await tap('reward_no');
       expect(ads, 0);
       await resume();
-      await tap('reward_yes');
+      await tester.tap(find.byKey(const ValueKey('reward_yes')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Teşekkür'), findsOneWidget);
+      await tap('premium_done');
       expect(ads, 1);
       expect(find.textContaining('Stage 2 · 1/3'), findsOneWidget);
       if (hex) {

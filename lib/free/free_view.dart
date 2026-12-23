@@ -532,8 +532,9 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
   }
 
   double _yaw = .52, _pitch = .36, _zoom = 1, _startZoom = 1;
-  @visibleForTesting
   double get cameraYaw => _yaw;
+  Listenable get cameraChanges => _revision;
+  Offset cellCenter(Cell cell) => _view().centerOf(cell);
   Offset _pan = Offset.zero;
   FreeProjection? _projection;
   void _invalidateView() {

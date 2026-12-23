@@ -21,7 +21,8 @@ Future<void> main() async {
 }
 
 class Nanogram3DApp extends StatefulWidget {
-  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd});
+  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd, this.store});
+  final PremiumStore? store;
   final bool showAds;
   final Future<RewardResult> Function()? watchAd;
   @override
@@ -33,7 +34,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   final _controller = GameSettingsController(
     const GameSettings(menuMusicVolume: 0),
   );
-  final _pass = PremiumPass();
+  late final _pass = PremiumPass(store: widget.store);
   @override
   void initState() {
     super.initState();

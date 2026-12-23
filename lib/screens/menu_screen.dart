@@ -10,6 +10,7 @@ import '../services/game_feedback.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/neon_menu_button.dart';
 import 'legal_screen.dart';
+import 'tutorial_screen.dart';
 import 'settings_screen.dart';
 
 class MenuScreen extends StatelessWidget {
@@ -368,6 +369,20 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                       neonColor: _cyan,
                       onTap: () =>
                           Navigator.pop(context, (fresh: false, hard: _hard)),
+                    ),
+                    const SizedBox(height: 12),
+                    NeonMenuButton(
+                      key: const ValueKey('mode_tutorial'),
+                      label: context.tr('NASIL OYNANIR?', 'HOW TO PLAY'),
+                      icon: Icons.school_rounded,
+                      highlighted: false,
+                      neonColor: _cyan,
+                      onTap: () {
+                        GameFeedback.button(context);
+                        Navigator.of(context).push<void>(MaterialPageRoute(
+                          builder: (_) => TutorialScreen(hex: widget.hex, hard: _hard),
+                        ));
+                      },
                     ),
                   ],
                 ),
