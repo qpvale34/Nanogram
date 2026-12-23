@@ -1,12 +1,10 @@
-# Nanodoku — Google Play Billing Kurulum ve Test Rehberi
+# Nanodoku Premium Shop
 
-- **Uygulama Kimliği:** `com.nanodoku.app`
-- **Ürün Tipi:** Tüm ürünler tek seferlik, tüketilemeyen (**non-consumable / one-time product**) olarak tanımlanır; her ürün için tek satın alma seçeneği sunulur.
-- **Not:** Bu belge kurulum ve test kontrol listesidir; henüz Play Console'da canlıya alınmış veya dağıtılmış bir sürüm olduğu iddia edilmez.
+Uygulama kimliği `com.nanodoku.app`. Her ücretli ürün tek seferlik, kalıcı bir satın alma sunar. Bu liste Play Console’a otomatik aktarılmaz.
 
-## 1. Ücretli Play Ürünleri (`nano_<kind>_<index>`)
+## 1. Ürünler
 
-Aşağıdaki tablo [lib/nanodoku/shop_catalog.dart](file:///C:/Users/Admin/reklam_getirisi_uygulamasi/lib/nanodoku/shop_catalog.dart) dosyasındaki `lira > 0` olan tüm ücretli ürünleri ve geçici TRY fiyatlarını içerir (0 TRY olan ücretsiz ürünler hariç tutulmuştur):
+[Mağaza kataloğundaki](../lib/nanodoku/shop_catalog.dart) test fiyatları aşağıdadır. Ücretsiz ürünler için Play kaydı gerekmez.
 
 | Ürün ID | Türkçe Ad | Kategori | Geçici Fiyat (TRY) |
 | :--- | :--- | :--- | :---: |

@@ -17,9 +17,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures { resValues = true }
+
     defaultConfig {
         applicationId = "com.nanodoku.app"
-        resValue("string", "play_license_key", System.getenv("NANODOKU_PLAY_PUBLIC_KEY")?.trim().orEmpty())
+        resValue("string", "play_license_key", System.getenv("NANODOKU_PLAY_PUBLIC_KEY")?.trim()?.takeIf { it.isNotEmpty() } ?: "disabled")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

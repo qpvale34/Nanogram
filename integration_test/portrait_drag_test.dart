@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/nanodoku_checkout_test.dart' as checkout;
 import '../test/drag_test.dart' as drag;
 import '../test/nanodoku_campaign_test.dart' as campaign;
 import '../test/nanodoku_screen_test.dart' as nanodoku;
@@ -34,4 +35,5 @@ void main() {
   nanodoku.main();
   campaign.main();
   lesson.main();
+  checkout.main();
 }

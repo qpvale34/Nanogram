@@ -481,9 +481,10 @@ class _PremiumPageState extends State<PremiumPage> {
                     ? null
                     : () async {
                         await store.refresh(loadPrices: true);
-                        if (context.mounted)
+                        if (context.mounted) {
                           ScaffoldMessenger.of(context)
                               .showSnackBar(SnackBar(content: Text(status())));
+                        }
                       },
                 icon: const Icon(Icons.restore_rounded),
               ),

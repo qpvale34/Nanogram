@@ -155,7 +155,6 @@ class _CatCollectionState extends State<CatCollection>
     final charm = journal.charm;
     final wings = journal.wings;
     final earrings = journal.earrings;
-    final isPremium = PremiumAccess(journal.save).active;
     final previewIndex = selected ?? Island.of(journal.save.unlocked).index;
     final previewName = islands[previewIndex].cat;
     void listen() => GameAudio.play('nano_voice_$previewIndex');
