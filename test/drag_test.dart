@@ -3,6 +3,7 @@ import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
+import 'package:reklam_getirisi_uygulamasi/free/free_screen.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_model.dart';
 import 'package:reklam_getirisi_uygulamasi/free/free_view.dart';
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
@@ -397,4 +398,95 @@ void main() {
     await tester.pump();
     expect(freeState.cameraYaw, greaterThan(freeAfterRight));
   });
+
+  testWidgets(
+    'Nanogram bench_tools reset_view resets cameraYaw and cameraPitch without losing data',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final puzzle = kBuiltInPuzzles.first;
+      await tester.runAsync(() => GlbLoader.fromAsset(puzzle.glbAssetPath));
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: PuzzleScreen(puzzle: puzzle))),
+      );
+      await tester.pumpAndSettle();
+
+      final board = find.byType(VoxelCanvas3D);
+      final state = tester.state<VoxelCanvas3DState>(board);
+      await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+      await tester.pump();
+      await tester.tapAt(
+        tester.getTopLeft(board) + state.getPlatformCellScreenCenter(2, 0)!,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<VoxelCanvas3D>(board).placed[2][0],
+        isNotNull,
+      );
+
+      await tester.dragFrom(tester.getTopLeft(board) + state.getPlatformCellScreenCenter(2, 0)!, const Offset(-100, 0));
+      await tester.pump();
+      expect(state.cameraYaw, greaterThan(.6));
+
+      await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Bakış açısını sıfırla'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('reset_view')));
+      await tester.pump();
+
+      expect(state.cameraYaw, 0);
+      expect(state.cameraPitch, .22);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(state.cameraYaw, 0);
+      expect(state.cameraPitch, .22);
+      expect(
+        tester.widget<VoxelCanvas3D>(board).placed[2][0],
+        isNotNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'Hex bench_tools reset_view resets cameraYaw and cameraPitch without losing data',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() => FreeMesh.load(blueprints.first));
+      await tester.pumpWidget(
+        const MaterialApp(home: FreeScreen(player: 'TestPlayer')),
+      );
+      await tester.pumpAndSettle();
+
+      final board = find.byType(FreeView);
+      final state = tester.state<FreeViewState>(board);
+      await tester.drag(board, const Offset(-80, 0));
+      await tester.pump();
+      expect(state.cameraYaw, greaterThan(.6));
+
+      await tester.tap(find.byKey(const ValueKey('rotation_toggle')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const ValueKey('bench_tools')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Bakış açısını sıfırla'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('reset_view')));
+      await tester.pump();
+
+      expect(state.cameraYaw, 0);
+      expect(state.cameraPitch, .22);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(state.cameraYaw, 0);
+      expect(state.cameraPitch, .22);
+      expect(
+        tester.widget<FreeView>(board).model.id,
+        blueprints.first.id,
+      );
+    },
+  );
 }

@@ -533,6 +533,7 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
 
   double _yaw = .52, _pitch = .36, _zoom = 1, _startZoom = 1;
   double get cameraYaw => _yaw;
+  double get cameraPitch => _pitch;
   Listenable get cameraChanges => _revision;
   Offset cellCenter(Cell cell) => _view().centerOf(cell);
   Offset _pan = Offset.zero;
@@ -560,8 +561,14 @@ class FreeViewState extends State<FreeView> with TickerProviderStateMixin {
     pan: _pan,
   );
   void orient([ViewSide? side]) {
-    _yaw = side?.yaw ?? 0.52;
-    _pitch = side?.pitch ?? 0.36;
+    _setView(side?.yaw ?? 0.52, side?.pitch ?? 0.36);
+  }
+
+  void resetCamera() => _setView(Glb3DViewer.frontYaw, Glb3DViewer.frontPitch);
+
+  void _setView(double yaw, double pitch) {
+    _yaw = yaw;
+    _pitch = pitch;
     _pan = Offset.zero;
     _zoom = 1;
     _cameraMoved();

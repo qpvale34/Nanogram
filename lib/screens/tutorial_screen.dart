@@ -45,14 +45,24 @@ class _TutorialScreenState extends State<TutorialScreen> {
           (OreType.gold, BlockShape.cube),
           (OreType.sapphire, BlockShape.cube),
         ];
+  // A straight run of identical pieces on the front of each model.
+  late final List<Cell> _row = widget.hex
+      ? const [(-1, 3, 3), (0, 3, 3), (1, 3, 3)]
+      : const [(1, 3, 0), (2, 3, 0), (3, 3, 0)];
+  int _swiped = 0;
+  bool _swipeEnabled = false;
+  bool get _swipeLesson => _step == 5;
+  bool get _canSwipe => _swipeLesson && _swipeEnabled && _selected == 0;
+  Tool _tool(int i) => widget.hex && _swipeLesson && i == 0
+      ? _house.cells[_row.first]!.tool : _tools[i];
   int _step = 0;
   int? _selected;
   bool _miss = false;
   double? _startYaw;
-  bool get _done => _step == 5;
+  bool get _done => _step == 6;
   bool get _placing => _step >= 2 && !_done;
   int get _count => (_step - 2).clamp(0, 3);
-  int get _needed => widget.hex ? _count : 0;
+  int get _needed => widget.hex && !_swipeLesson ? _count : 0;
   Cell get _target => _targets[_count];
   double? get _yaw =>
       widget.hex ? _hex.currentState?.cameraYaw : _nano.currentState?.cameraYaw;
@@ -67,17 +77,47 @@ class _TutorialScreenState extends State<TutorialScreen> {
     setState(() {
       _step++;
       _miss = false;
-      if (widget.hex) _selected = null;
+      if (widget.hex || _swipeLesson) _selected = null;
     });
-    if (_step == 2 || (widget.hex && _step == 4)) _center();
+    if (_step == 2 || _swipeLesson || (widget.hex && _step == 4)) _center();
     if (_done) {
       _hex.currentState?.orient();
       GameAudio.play('win_chimes');
     }
   }
 
+  void _stroke(Iterable<Cell> cells) {
+    if (!_canSwipe) return;
+    var next = _swiped;
+    for (final cell in cells) {
+      if (cell == _row[next]) next++;
+      if (next == _row.length) break;
+    }
+    if (next == _swiped) {
+      if (!_miss) setState(() => _miss = true);
+      return;
+    }
+    setState(() {
+      _miss = false;
+      _swiped = next;
+    });
+    if (next == _row.length) {
+      _next();
+    } else {
+      GameFeedback.stroke(context);
+    }
+  }
+
   void _place(Cell cell) {
     if (!_placing) return;
+    if (_swipeLesson) {
+      if (_canSwipe && _swiped == _row.length - 1 && cell == _row.last) {
+        _stroke([cell]);
+      } else {
+        setState(() => _miss = true);
+      }
+      return;
+    }
     if (_selected != _needed || cell != _target) {
       GameFeedback.block(context);
       setState(() => _miss = true);
@@ -125,6 +165,22 @@ class _TutorialScreenState extends State<TutorialScreen> {
               'In Easy mode, a mistake leaves your good blocks in place. Try again!',
             );
     }
+    if (_swipeLesson) {
+      if (!_swipeEnabled) {
+        return tr('Resmin yanındaki kaydırma simgesine dokun. Kaydır-Doldur açılsın!', 'Tap the swipe icon beside the picture to turn on Swipe to fill.');
+      }
+      if (_selected != 0) {
+        return widget.hex
+            ? tr('Duvar için beyaz inci küpünü seç.', 'Pick the white pearl cube for the wall.')
+            : tr('Kırmızı yakutu seç. Bu kez tek kaydırışta üç blok koyacağız!', 'Pick the red ruby. Let’s place three blocks in one swipe!');
+      }
+      if (_swiped == _row.length - 1) {
+        return tr('Bir tane kaldı. Kaydırmaya devam et ya da son yuvaya dokun.', 'One left! Keep swiping or tap the last spot.');
+      }
+      return _miss
+          ? tr('Sarı oktan başla. Parmağını kaldırmadan mavi halkaya kaydır.', 'Start at the gold arrow. Slide to the blue ring without lifting your finger.')
+          : tr('Sarı oktan mavi halkaya kadar parmağını kaydır.', 'Slide your finger from the gold arrow to the blue ring.');
+    }
     if (_selected != _needed) {
       if (_miss) {
         return tr(
@@ -156,12 +212,6 @@ class _TutorialScreenState extends State<TutorialScreen> {
         'Tap inside the yellow circle. Mistakes are OK!',
       );
     }
-    if (!widget.hex && _step == 3) {
-      return tr(
-        'Şimdi sarı çemberden sağa kaydır. İstersen tek tek de dokun.',
-        'Swipe right from the yellow circle. You can also tap one at a time.',
-      );
-    }
     return tr(
       'Sarı çemberin içindeki boş yere dokun.',
       'Tap the empty spot inside the yellow circle.',
@@ -169,13 +219,14 @@ class _TutorialScreenState extends State<TutorialScreen> {
   }
 
   Widget _board() {
-    final missing = _targets.skip(_count).toSet();
+    final missing = {..._targets.skip(_count), ..._row.skip(_swiped)};
     if (widget.hex) {
       return FreeView(
         key: _hex,
         model: _house,
         placed: _house.cells.keys.toSet()..removeAll(missing),
-        tool: _selected == null ? null : _tools[_selected!],
+        tool: _selected == null ? null : _tool(_selected!),
+        onStroke: _canSwipe ? _stroke : null,
         onCell: _place,
       );
     }
@@ -195,12 +246,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
       completed: _done,
       explosion: null,
       onPlatformCellTap: (row, col) => _place((col, row, 0)),
-      onStroke: _step >= 3 && !_done && _selected == 0
-          ? (cells) {
-              for (final (row, col) in cells) {
-                if (_placing && (col, row, 0) == _target) _place(_target);
-              }
-            }
+      onStroke: _canSwipe
+          ? (cells) => _stroke(cells.map((cell) => (cell.$2, cell.$1, 0)))
           : null,
     );
   }
@@ -215,34 +262,33 @@ class _TutorialScreenState extends State<TutorialScreen> {
         child: ListenableBuilder(
           listenable: camera,
           builder: (context, _) {
-            final p = widget.hex
-                ? _hex.currentState!.cellCenter(_target)
-                : _nano.currentState!.getPlatformCellScreenCenter(
-                    _target.$2,
-                    _target.$1,
-                  )!;
-            return Stack(
-              children: [
+            Offset center(Cell cell) => widget.hex
+                ? _hex.currentState!.cellCenter(cell)
+                : _nano.currentState!.getPlatformCellScreenCenter(cell.$2,cell.$1)!;
+            final points = _swipeLesson
+                ? _row.skip(_swiped).map(center).toList()
+                : [center(_target)];
+            final size = points.length > 1
+                ? ((points[1] - points.first).distance * .82).clamp(18.0, 38.0)
+                : 38.0;
+            return Stack(children: [
+              for (var i = 0; i < points.length; i++)
                 Positioned(
-                  left: p.dx - 19,
-                  top: p.dy - 19,
+                  left: points[i].dx - size / 2,
+                  top: points[i].dy - size / 2,
                   child: Container(
-                    key: const ValueKey('lesson_target'),
-                    width: 38,
-                    height: 38,
+                    key: ValueKey(i == 0 ? 'lesson_target' : 'lesson_target_$i'),
+                    width: size, height: size,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: _gold, width: 3),
-                      color: const Color(0x33ffd374),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x66ffb428), blurRadius: 12),
-                      ],
+                      border: Border.all(color: i == 0 ? _gold : _cyan, width: 2),
+                      color: const Color(0x99112036),
                     ),
-                    child: const Icon(Icons.add, size: 17, color: Colors.white),
+                    child: Icon(i == points.length - 1 ? Icons.add : Icons.arrow_forward_rounded,
+                        size: size * .65, color: i == 0 ? _gold : _cyan),
                   ),
                 ),
-              ],
-            );
+            ]);
           },
         ),
       ),
@@ -282,7 +328,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
   Widget _piece(int i) {
     final selected = _selected == i;
     final hint = i == _needed && _selected != _needed;
-    final tool = _tools[i];
+    final tool = _tool(i);
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -348,10 +394,11 @@ class _TutorialScreenState extends State<TutorialScreen> {
       tr('İlk parçan', 'Your first piece'),
       widget.hex
           ? tr('Çatıyı tamamla', 'Fix the roof')
-          : tr('Kaydır ve doldur', 'Swipe to fill'),
+          : tr('Kalbin ortası', 'Heart center'),
       widget.hex
           ? tr('Yan pencere', 'Side window')
-          : tr('Son yakut', 'Last ruby'),
+          : tr('Sırayı tamamla', 'Finish the row'),
+      tr('Kaydır-Doldur', 'Swipe to fill'),
       tr('Başardın!', 'You did it!'),
     ];
     return Scaffold(
@@ -366,6 +413,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
               setState(() {
                 _selected = null;
                 _step = 0;
+                _swiped = 0;
+                _swipeEnabled = false;
                 _miss = false;
               });
               _nano.currentState?.resetCamera();
@@ -385,7 +434,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
                     child: Row(
                       children: [
-                        for (var i = 0; i < 5; i++)
+                        for (var i = 0; i < titles.length - 1; i++)
                           Expanded(
                             child: Container(
                               height: 5,
@@ -451,7 +500,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
                           },
                           child: _board(),
                         ),
-                        if (_placing) _marker(),
+                        if (_placing && (!_swipeLesson || _canSwipe)) _marker(),
                         if (_placing)
                           Positioned(
                             right: 4,
@@ -489,6 +538,23 @@ class _TutorialScreenState extends State<TutorialScreen> {
                               _preview(),
                               if (_placing) ...[
                                 const SizedBox(width: 6),
+                                if (_swipeLesson)
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: _swipeEnabled ? _cyan : _gold, width: 2),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: SwipeFillButton(
+                                      practiceValue: _swipeEnabled,
+                                      onPracticeChanged: (value) {
+                                        setState(() {
+                                          _swipeEnabled = value;
+                                          _miss = false;
+                                        });
+                                        if (value) _center();
+                                      },
+                                    ),
+                                  ),
                                 for (var i = 0; i < 3; i++) _piece(i),
                               ] else ...[
                                 const SizedBox(width: 18),
@@ -516,7 +582,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
                           ),
                   ),
                   Text(
-                    _placing
+                    _swipeLesson
+                        ? tr('Aynı simgeye tekrar dokunarak kapatabilirsin.', 'Tap the same icon again to turn it off.')
+                        : _placing
                         ? tr(
                             'İki parmakla yaklaş. Hedefi kaybedersen ⛶ simgesine dokun.',
                             'Pinch to zoom. Tap ⛶ to find the target.',

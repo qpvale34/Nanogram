@@ -937,6 +937,11 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     onRestart: () => _restart(_puzzleIndex),
                     onOpened: _pauseMenu,
                     onCanceled: _resumeMenu,
+                    onResetView: () {
+                      GameFeedback.button(context);
+                      _canvasKey.currentState?.resetCamera();
+                      _resumeMenu();
+                    },
                     onQuickSolve: _quickSolve,
                   ),
               ],

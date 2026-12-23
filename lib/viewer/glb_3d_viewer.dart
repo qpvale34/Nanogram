@@ -835,6 +835,10 @@ class _GoldenHeartState extends State<GoldenHeart> {
 }
 
 class Glb3DViewer extends StatefulWidget {
+  // Match the first, stationary frame of the held reference in both games.
+  static const double frontYaw = 0;
+  static const double frontPitch = .22;
+
   const Glb3DViewer({
     super.key,
     required String this.assetPath,
@@ -880,8 +884,8 @@ class Glb3DViewerState extends State<Glb3DViewer>
   String? _error;
 
   Timer? _rotationDelay;
-  late double _yaw = widget.frontPreview ? 0 : 0.65;
-  late double _pitch = widget.frontPreview ? .22 : 0.42;
+  late double _yaw = widget.frontPreview ? Glb3DViewer.frontYaw : 0.65;
+  late double _pitch = widget.frontPreview ? Glb3DViewer.frontPitch : 0.42;
   @visibleForTesting
   (double, double) get orientation => (_yaw, _pitch);
   late double _zoom = widget.initialZoom;
@@ -980,8 +984,8 @@ class Glb3DViewerState extends State<Glb3DViewer>
 
   void resetCamera() {
     setState(() {
-      _yaw = widget.frontPreview ? 0 : 0.65;
-      _pitch = widget.frontPreview ? .22 : 0.42;
+      _yaw = widget.frontPreview ? Glb3DViewer.frontYaw : 0.65;
+      _pitch = widget.frontPreview ? Glb3DViewer.frontPitch : 0.42;
       _zoom = widget.initialZoom;
       _pan = Offset.zero;
     });

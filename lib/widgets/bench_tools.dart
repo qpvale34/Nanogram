@@ -4,13 +4,14 @@ import '../l10n/language.dart';
 import '../settings/game_settings.dart';
 import 'neon_menu_button.dart';
 
-enum _BenchAction { library, restart, quickSolve }
+enum _BenchAction { library, resetView, restart, quickSolve }
 
 class BenchTools extends StatelessWidget {
   const BenchTools({
     super.key,
     required this.onLibrary,
     required this.onRestart,
+    required this.onResetView,
     required this.onQuickSolve,
     this.onOpened,
     this.onCanceled,
@@ -18,6 +19,7 @@ class BenchTools extends StatelessWidget {
 
   final VoidCallback onLibrary;
   final VoidCallback onRestart;
+  final VoidCallback onResetView;
   final VoidCallback onQuickSolve;
   final VoidCallback? onOpened;
   final VoidCallback? onCanceled;
@@ -37,6 +39,8 @@ class BenchTools extends StatelessWidget {
     switch (action) {
       case _BenchAction.library:
         onLibrary();
+      case _BenchAction.resetView:
+        onResetView();
       case _BenchAction.restart:
         onRestart();
       case _BenchAction.quickSolve:
@@ -99,6 +103,15 @@ class _BenchToolsDialog extends StatelessWidget {
                   highlighted: true,
                   neonColor: _cyanAccent,
                   onTap: () => Navigator.of(context).pop(_BenchAction.library),
+                ),
+                const SizedBox(height: 10),
+                NeonMenuButton(
+                  key: const ValueKey('reset_view'),
+                  label: context.tr('Bakış açısını sıfırla', 'Reset view'),
+                  icon: Icons.center_focus_strong_rounded,
+                  highlighted: false,
+                  neonColor: _cyanAccent,
+                  onTap: () => Navigator.of(context).pop(_BenchAction.resetView),
                 ),
                 const SizedBox(height: 10),
                 NeonMenuButton(

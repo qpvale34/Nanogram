@@ -210,6 +210,7 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
 
   double _yaw = _heroYaw;
   double get cameraYaw => _yaw;
+  double get cameraPitch => _pitch;
   Listenable get cameraChanges => _orbit;
   double _pitch = _heroPitch;
   double _zoom = _heroZoom;
@@ -330,8 +331,9 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
   }
 
   void resetCamera() {
-    _yaw = _heroYaw;
-    _pitch = _heroPitch;
+    if (_rotating) _toggleRotation();
+    _yaw = Glb3DViewer.frontYaw;
+    _pitch = Glb3DViewer.frontPitch;
     _zoom = _heroZoom;
     _pan = Offset.zero;
     _moveCamera();

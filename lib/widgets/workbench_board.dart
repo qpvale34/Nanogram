@@ -10,11 +10,15 @@ import 'bench_tools.dart';
 import 'stage_controls.dart';
 
 class SwipeFillButton extends StatelessWidget {
-  const SwipeFillButton({super.key});
+  const SwipeFillButton({super.key, this.practiceValue, this.onPracticeChanged})
+    : assert((practiceValue == null) == (onPracticeChanged == null));
+
+  final bool? practiceValue;
+  final ValueChanged<bool>? onPracticeChanged;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = GameSettingsScope.of(context).swipeFill;
+    final enabled = practiceValue ?? GameSettingsScope.of(context).swipeFill;
     final label = context.tr('Kaydır-doldur', 'Swipe to fill');
     final state = enabled
         ? context.tr('Açık', 'On')
@@ -34,7 +38,11 @@ class SwipeFillButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: () {
               GameFeedback.button(context);
-              GameSettingsScope.controllerOf(context).setSwipeFill(!enabled);
+              if (onPracticeChanged != null) {
+                onPracticeChanged!(!enabled);
+              } else {
+                GameSettingsScope.controllerOf(context).setSwipeFill(!enabled);
+              }
             },
             child: SizedBox(
               width: 48,
@@ -164,6 +172,7 @@ class ElectronicsWorkbench extends StatefulWidget {
     this.onCanceled,
     required this.onLibrary,
     required this.onRestart,
+    required this.onResetView,
     required this.onQuickSolve,
   });
 
@@ -176,6 +185,7 @@ class ElectronicsWorkbench extends StatefulWidget {
   final VoidCallback? onOpened, onCanceled;
   final VoidCallback onLibrary;
   final VoidCallback onRestart;
+  final VoidCallback onResetView;
   final VoidCallback onQuickSolve;
 
   @override
@@ -254,6 +264,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
                     onCanceled: widget.onCanceled,
                     onLibrary: widget.onLibrary,
                     onRestart: widget.onRestart,
+                    onResetView: widget.onResetView,
                     onQuickSolve: widget.onQuickSolve,
                   ),
                 ],

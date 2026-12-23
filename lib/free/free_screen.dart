@@ -807,6 +807,12 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           onCanceled: _resumeMenu,
           onLibrary: () => _pauseFor(_library),
           onRestart: () => _pauseFor(() => _erase(model, restart: true)),
+          onResetView: () {
+            GameFeedback.button(context);
+            setState(() => _rotating = false);
+            _camera.currentState?.resetCamera();
+            _resumeMenu();
+          },
           onQuickSolve: _quickSolve,
         ),
       ],
