@@ -46,7 +46,11 @@ GitHub profil APK’sında bir ürüne dokunup **Test alımı** seçin. Para çe
 3. Lisans test hesabı ekleyin. Play’den yükleyerek onay, ret, bekleyen kart, iptal, iade ve yeniden yükleme sonrası geri yüklemeyi sınayın. Bekleyen işlem hak vermemelidir.
 4. Play hakları cihazdaki oyuncular arasında ortaktır. Bu sürümde imza cihazda doğrulanır. Üretim öncesi satın alma belirtecini güvenli sunucuda doğrulayın ve iadeleri takip edin.
 
-## 4. Resmi Dokümantasyon
+## 4. GitHub Actions ile imzalı paket
+
+GitHub Actions gizli değerleri olarak ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS ve ANDROID_KEY_PASSWORD tanımlayın. Android derlemesini başlatırken play_version_code alanına mevcut Play sürümünden büyük bir sayı girin. İş akışı nanodoku-play-bundle çıktısını üretir. Mağazaya yükleme yapmaz. Alan boşsa yalnızca APK ve testler çalışır.
+
+## 5. Resmi Dokümantasyon
 
 - [Google Play Billing Test Rehberi](https://developer.android.com/google/play/billing/test)
 - [Google Play Billing Güvenlik ve İmza Doğrulama](https://developer.android.com/google/play/billing/security)

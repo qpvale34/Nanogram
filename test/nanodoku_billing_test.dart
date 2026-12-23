@@ -10,7 +10,7 @@ void main() {
   test('Play bridge blocks pending, rejects changed prices, syncs and revokes only verified ownership', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final store = ShopBilling.instance;
+    final store = ShopBilling.forChannelTest();
     const channel = MethodChannel('com.nanodoku.app/shop');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,15 @@ import 'shop_catalog.dart';
 /// Only a successful, signature-checked inventory replaces cached Play rights.
 /// Play rights belong to the store account. Test rights are local to a profile.
 class ShopBilling extends ChangeNotifier {
-  ShopBilling._() {
+  final bool supported;
+  @visibleForTesting
+  ShopBilling.forChannelTest() : supported = true;
+
+  ShopBilling._() : supported = !kIsWeb && Platform.isAndroid {
+    if (!supported) {
+      status = 'not_configured';
+      return;
+    }
     _channel.setMethodCallHandler((call) async {
       if (call.method != 'updated') return;
       final result = call.arguments as String;
@@ -32,6 +41,7 @@ class ShopBilling extends ChangeNotifier {
   static const _limit = Duration(seconds: 20);
 
   Future<void> refresh({bool loadPrices = false}) async {
+    if (!supported) return;
     if (busy) {
       _again = true;
       return;
@@ -56,11 +66,16 @@ class ShopBilling extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(PremiumAccess.playKey, owned);
       if (loadPrices) {
-        prices =
-            await _channel
-                .invokeMapMethod<String, String>('prices', args)
-                .timeout(_limit) ??
-            {};
+        final result = <String, String>{};
+        final ids = shopIds.toList();
+        for (var i = 0; i < ids.length; i += 20) {
+          final batch = ids.skip(i).take(20).toList();
+          final details = await _channel
+              .invokeMapMethod<String, String>('prices', {'ids': batch})
+              .timeout(_limit);
+          if (details != null) result.addAll(details);
+        }
+        prices = result;
       }
       status = pending.isEmpty ? 'ready' : 'pending';
     } on MissingPluginException {
@@ -80,6 +95,9 @@ class ShopBilling extends ChangeNotifier {
   Future<void> purchase(ShopItem item, String price) async {
     if (busy ||
         !shopIds.contains(item.id) ||
+        status == 'checkout' ||
+        pending.contains(bundle.id) ||
+        (item == bundle && pending.isNotEmpty) ||
         pending.contains(item.id) ||
         prices[item.id] != price) {
       return;

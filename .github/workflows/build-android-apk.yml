@@ -2,6 +2,12 @@ name: Build Android Release APK
 
 on:
   workflow_dispatch:
+    inputs:
+      play_version_code:
+        description: "Optional signed Play AAB version code. Leave blank for APK tests."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -148,6 +154,36 @@ jobs:
             build/app/outputs/flutter-apk/Nanodoku-arm64.apk
             build/symbols.zip
           retention-days: 14
+
+      - name: Build signed Play bundle on request
+        if: inputs.play_version_code != ''
+        env:
+          VERSION_CODE: ${{ inputs.play_version_code }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( VERSION_CODE <= 2100000000 )) || exit 1
+          : "${NANODOKU_PLAY_PUBLIC_KEY:?Missing Play license key}"
+          : "${ANDROID_KEYSTORE_BASE64:?}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/nanodoku-upload.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          flutter build appbundle --release --build-number="$VERSION_CODE"
+          jarsigner -verify build/app/outputs/bundle/release/app-release.aab | grep -F 'jar verified.'
+
+      - name: Archive Play bundle without publishing
+        if: inputs.play_version_code != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: nanodoku-play-bundle
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 5
 
   android-emulator:
     runs-on: ubuntu-latest

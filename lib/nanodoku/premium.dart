@@ -57,7 +57,9 @@ class _PremiumPageState extends State<PremiumPage> {
   };
 
   String price(ShopItem item) {
-    if (store.pending.contains(item.id)) {
+    if (!item.owned(save) &&
+        (store.pending.contains(item.id) ||
+            store.pending.contains(bundle.id))) {
       return context.tr('Bekliyor', 'Pending');
     }
     if (item.owned(save)) {
@@ -85,6 +87,10 @@ class _PremiumPageState extends State<PremiumPage> {
     'pending' ||
     'checkout' => context.tr('Ödeme onayı bekleniyor', 'Waiting for payment'),
     'cancelled' => context.tr('Ödeme iptal edildi', 'Payment cancelled'),
+    'unavailable' => context.tr(
+      'Fiyat değişmiş olabilir. Geri yükle ile yenile.',
+      'Price may have changed. Restore to refresh.',
+    ),
     'verification' => context.tr(
       'Alım doğrulanamadı. Tekrar yükle.',
       'Verification failed. Restore purchases.',
@@ -255,7 +261,14 @@ class _PremiumPageState extends State<PremiumPage> {
       ),
       child: InkWell(
         key: ValueKey(item.id),
-        onTap: store.pending.contains(item.id) ? null : () => select(item),
+        onTap:
+            !owned &&
+                (store.pending.contains(item.id) ||
+                    store.pending.contains(bundle.id) ||
+                    store.busy ||
+                    store.status == "checkout")
+            ? null
+            : () => select(item),
         child: Padding(
           padding: const EdgeInsets.all(9),
           child: Column(
