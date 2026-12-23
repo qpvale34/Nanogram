@@ -62,6 +62,8 @@ class PremiumAccess {
   String get _themeKey => '${_prefix}theme';
   String get _hideTimerKey => '${_prefix}hide_timer';
   String get _showTrailKey => '${_prefix}show_trail';
+  String get _maskKey => '${_prefix}mask';
+  String get _skinKey => '${_prefix}skin';
 
   bool get active {
     if (kReleaseMode) return false;
@@ -84,6 +86,20 @@ class PremiumAccess {
   bool get hideTimer => active && (save.prefs.getBool(_hideTimerKey) ?? false);
 
   bool get showTrail => active && (save.prefs.getBool(_showTrailKey) ?? false);
+
+  int get mask {
+    if (!active) return 0;
+    final raw = save.prefs.getInt(_maskKey) ?? 0;
+    if (raw < 0 || raw > 4) return 0;
+    return raw;
+  }
+
+  int get skin {
+    final raw = save.prefs.getInt(_skinKey) ?? 0;
+    if (raw < 0 || raw > 4) return 0;
+    if (raw >= 2 && !active) return 0;
+    return raw;
+  }
 
   bool activate(String code) {
     if (!kReleaseMode) {
@@ -115,9 +131,23 @@ class PremiumAccess {
     save.prefs.setBool(_showTrailKey, value);
   }
 
+  void setMask(int id) {
+    if (id < 0 || id > 4) return;
+    if (id > 0 && !active) return;
+    save.prefs.setInt(_maskKey, id);
+  }
+
+  void setSkin(int id) {
+    if (id < 0 || id > 4) return;
+    if (id >= 2 && !active) return;
+    save.prefs.setInt(_skinKey, id);
+  }
+
   void resetToOriginal() {
     save.prefs.setInt(_themeKey, 0);
     save.prefs.setBool(_hideTimerKey, false);
     save.prefs.setBool(_showTrailKey, false);
+    save.prefs.setInt(_maskKey, 0);
+    save.prefs.setInt(_skinKey, 0);
   }
 }

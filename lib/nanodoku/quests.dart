@@ -82,6 +82,8 @@ class CatJournal {
     4 => yarn >= 18,
     _ => false,
   };
+  int get mask => PremiumAccess(save).mask;
+
   int get wings {
     final pick = save.prefs.getInt('nanodoku_journal:wings:${save.key}') ?? 0;
     return canEquipWings(pick) ? pick : 0;

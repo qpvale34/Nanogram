@@ -7,6 +7,7 @@ import 'motion.dart';
 import 'cat.dart';
 import 'premium.dart';
 import 'quests.dart';
+import 'wardrobe.dart';
 
 const _mint = Color(0xff72f6e1);
 const _gold = Color(0xffffd58a);
@@ -206,6 +207,7 @@ class _CatCollectionState extends State<CatCollection>
                           index: previewIndex,
                           charm: charm,
                           wings: wings,
+                          mask: journal.mask,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -345,6 +347,7 @@ class _CatCollectionState extends State<CatCollection>
                           index: i,
                           charm: open ? charm : 0,
                           wings: open ? wings : 0,
+                          mask: open ? journal.mask : 0,
                         ),
                       ),
                       action: open
@@ -443,6 +446,13 @@ class _CatCollectionState extends State<CatCollection>
                           : null,
                     );
                   }),
+                  const SizedBox(height: 12),
+                  Wardrobe(
+                    access: PremiumAccess(journal.save),
+                    accent: _mint,
+                    onChanged: () => setState(() {}),
+                    onLocked: _openPremium,
+                  ),
                 ],
               ),
             ),

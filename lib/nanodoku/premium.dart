@@ -6,6 +6,7 @@ import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
 import 'cat.dart';
 import 'premium_access.dart';
 import 'quests.dart';
+import 'wardrobe.dart';
 
 export 'premium_access.dart';
 
@@ -234,6 +235,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                 size: 94,
                                 wings: id,
                                 charm: journal.charm,
+                                mask: _access.mask,
                               ),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -325,6 +327,12 @@ class _PremiumPageState extends State<PremiumPage> {
               onChanged: active
                   ? (v) => setState(() => _access.setShowTrail(v))
                   : null,
+            ),
+            const SizedBox(height: 12),
+            Wardrobe(
+              access: _access,
+              accent: accent,
+              onChanged: () => setState(() {}),
             ),
             Align(
               alignment: Alignment.centerRight,

@@ -74,16 +74,32 @@ class League {
     return 1 + totals.values.where((value) => value > totals[player]!).length;
   }
 
+  bool _validName(String id) =>
+      id.isNotEmpty &&
+      id.length <= 16 &&
+      !id.contains(':') &&
+      !const {'oyuncu 1', 'player 1'}.contains(id.toLowerCase());
+
+  bool _taken(String id, {String? except}) {
+    final lower = id.toLowerCase();
+    for (final p in _profiles) {
+      if (p == except) continue;
+      if (p.toLowerCase() == lower) return true;
+      if (Campaign.forPlayer(save.prefs, p).displayName.toLowerCase() ==
+          lower) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool add(String name, {bool nameGuest = false}) {
     final id = name.trim();
     final ids = _profiles;
-    if (id.isEmpty ||
-        id.length > 16 ||
-        id.contains(':') ||
-        const {'oyuncu 1', 'player 1'}.contains(id.toLowerCase()) ||
+    if (!_validName(id) ||
         save.prefs.getString(Campaign.ownerKey)?.toLowerCase() ==
             id.toLowerCase() ||
-        ids.any((p) => p.toLowerCase() == id.toLowerCase())) {
+        _taken(id)) {
       return false;
     }
     if (nameGuest && save.displayName.isEmpty) {
@@ -92,6 +108,13 @@ class League {
     }
     save.prefs.setStringList(_roster, [...ids, id]);
     save.prefs.setString('last_player', id);
+    return true;
+  }
+
+  bool rename(String name) {
+    final id = name.trim();
+    if (!_validName(id) || _taken(id, except: save.player)) return false;
+    save.prefs.setString(Campaign.aliasKey(save.player), id);
     return true;
   }
 

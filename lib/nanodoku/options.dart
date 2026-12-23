@@ -2,141 +2,310 @@ import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 import '../settings/game_settings.dart';
+import 'campaign.dart';
+import 'league.dart';
+import 'parlor.dart';
+import 'premium.dart';
 import 'screen.dart';
 import 'sharing.dart';
+import 'standings.dart';
 
-Future<void> showNanoOptions(BuildContext context) async {
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: const Color(0xFF0F172A),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (ctx) => const _NanoOptionsSheet(),
+String _nameKey(Campaign save) => 'nanodoku_league:showName:${save.key}';
+bool showPlayerName(Campaign save) =>
+    save.prefs.getBool(_nameKey(save)) ?? true;
+String playerPrefix(Campaign save) =>
+    showPlayerName(save) && save.displayName.isNotEmpty
+    ? '${save.displayName} · '
+    : '';
+
+Future<void> showNanoOptions(
+  BuildContext context,
+  Campaign save, {
+  bool playing = false,
+}) async {
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => _Options(save, playing)),
   );
 }
 
-class _NanoOptionsSheet extends StatelessWidget {
-  const _NanoOptionsSheet();
+class _Options extends StatefulWidget {
+  const _Options(this.save, this.playing);
+  final Campaign save;
+  final bool playing;
+  @override
+  State<_Options> createState() => _OptionsState();
+}
 
-  static const _mint = Color(0xFF34D399);
+class _OptionsState extends State<_Options> {
+  late Campaign save = widget.save;
+  Future<void> _visit(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    if (mounted) setState(() => save = Campaign(save.prefs));
+  }
+
+  Future<void> _edit() async {
+    final named = save.displayName.isNotEmpty;
+    final changed = await requestPlayer(
+      context,
+      League(save),
+      first: !named,
+      rename: named,
+    );
+    if (mounted && changed) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = GameSettingsScope.of(context);
     final c = GameSettingsScope.controllerOf(context);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
+    final league = League(save);
+    final rank = league.rank(save.player);
+    final premium = PremiumAccess(save);
+    final tr = context.tr;
+    return Theme(
+      data: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: berry,
+          primary: berry,
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: cream,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: cream,
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: cocoa,
+          centerTitle: true,
+        ),
+        listTileTheme: const ListTileThemeData(
+          iconColor: berry,
+          textColor: cocoa,
+          titleTextStyle: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+            color: cocoa,
+          ),
+        ),
+      ),
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            tr('Ayarlar', 'Settings'),
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _section(tr('Oyuncu profili', 'Player profile'), [
+                      PlayerCard(
+                        save,
+                        key: const ValueKey('nano_edit_player'),
+                        onTap: _edit,
+                        edit: true,
+                      ),
+                      if (!widget.playing)
+                        _link(
+                          'nano_switch_player',
+                          Icons.groups_rounded,
+                          tr('Oyuncular ve sıralama', 'Players & ranking'),
+                          () => _visit(Standings(league)),
+                          detail: '#$rank',
+                        ),
+                      _toggle(
+                        Icons.badge_rounded,
+                        tr('Oyunda adımı göster', 'Show my name in game'),
+                        showPlayerName(save),
+                        (v) {
+                          save.prefs.setBool(_nameKey(save), v);
+                          setState(() {});
+                        },
+                        key: const ValueKey('nano_show_name'),
+                      ),
+                    ]),
+                    _section(tr('Oyun', 'Game'), [
+                      _link(
+                        'nano_tutorial',
+                        Icons.school_rounded,
+                        tr('Nasıl oynanır?', 'How to play'),
+                        () => _visit(const NanoTutorial()),
+                      ),
+                      _link(
+                        'nano_options_style',
+                        Icons.diamond_rounded,
+                        tr('Premium ve görünüm', 'Premium & style'),
+                        () => _visit(PremiumPage(save)),
+                        detail: premium.active ? tr('Aktif', 'Active') : null,
+                      ),
+                      _toggle(
+                        Icons.vibration_rounded,
+                        tr('Titreşim', 'Vibration'),
+                        s.hapticsEnabled && s.menuHapticsEnabled,
+                        (v) {
+                          c.setMenuHapticsEnabled(v);
+                          c.setHapticsEnabled(v);
+                        },
+                      ),
+                      _toggle(
+                        Icons.animation_rounded,
+                        tr('Hareketi azalt', 'Reduce motion'),
+                        s.reducedMotion,
+                        c.setReducedMotion,
+                      ),
+                      _toggle(
+                        Icons.language_rounded,
+                        tr('İngilizce', 'English'),
+                        s.english,
+                        c.setEnglish,
+                      ),
+                    ]),
+                    _section(tr('Ses', 'Audio'), [
+                      _slider(
+                        tr('Efektler', 'Effects'),
+                        s.effectsVolume,
+                        c.setEffectsVolume,
+                      ),
+                      _slider(
+                        tr('Menü müziği', 'Menu music'),
+                        s.menuMusicVolume,
+                        c.setMenuMusicVolume,
+                      ),
+                      _slider(
+                        tr('Oyun müziği', 'Game music'),
+                        s.musicVolume,
+                        c.setMusicVolume,
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    Material(
+                      color: const Color(0xffffe4cf),
+                      borderRadius: BorderRadius.circular(20),
+                      child: _link(
+                        'nano_share_game',
+                        Icons.share_rounded,
+                        tr('Uygulamayı paylaş', 'Share app'),
+                        () => shareGame(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            Text(
-              context.tr('Ayarlar', 'Settings'),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              key: const ValueKey('nano_tutorial'),
-              leading: const Icon(Icons.school_rounded, color: _mint),
-              title: Text(context.tr('Nasıl oynanır?', 'How to play')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const NanoTutorial()),
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              key: const ValueKey('nano_share_game'),
-              leading: const Icon(Icons.share_rounded, color: _mint),
-              title: Text(context.tr('Oyunu paylaş', 'Share game')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => shareGame(context),
-            ),
-            const Divider(color: Colors.white12),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: _mint,
-              title: Text(
-                context.tr('İngilizce', 'English'),
-                style: const TextStyle(color: Colors.white),
-              ),
-              value: s.english,
-              onChanged: c.setEnglish,
-            ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: _mint,
-              title: Text(
-                context.tr('Titreşim', 'Haptics'),
-                style: const TextStyle(color: Colors.white),
-              ),
-              value: s.hapticsEnabled && s.menuHapticsEnabled,
-              onChanged: (v) {
-                c.setMenuHapticsEnabled(v);
-                c.setHapticsEnabled(v);
-              },
-            ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: _mint,
-              title: Text(
-                context.tr('Hareketi Azalt', 'Reduce Motion'),
-                style: const TextStyle(color: Colors.white),
-              ),
-              value: s.reducedMotion,
-              onChanged: c.setReducedMotion,
-            ),
-            _slider(
-              context.tr('Efektler', 'Effects'),
-              s.effectsVolume,
-              c.setEffectsVolume,
-            ),
-            _slider(context.tr('Müzik', 'Music'), s.musicVolume, (v) {
-              c.setMenuMusicVolume(v);
-              c.setMusicVolume(v);
-            }),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _slider(String label, double value, ValueChanged<double> onChanged) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Text(label, style: const TextStyle(color: Colors.white70)),
-        ),
-        Expanded(
-          child: Slider(
-            value: value.clamp(0.0, 1.0),
-            activeColor: _mint,
-            inactiveColor: Colors.white24,
-            onChanged: onChanged,
+  Widget _section(String title, List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: Color(0xff935b55),
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
           ),
         ),
+      ),
+      Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (final (i, item) in children.indexed) ...[
+              if (i > 0)
+                const Divider(
+                  height: 1,
+                  indent: 14,
+                  endIndent: 14,
+                  color: Color(0xfff4eae4),
+                ),
+              item,
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _link(
+    String key,
+    IconData icon,
+    String label,
+    VoidCallback action, {
+    String? detail,
+  }) => ListTile(
+    key: ValueKey(key),
+    leading: Icon(icon),
+    title: Text(label),
+    onTap: action,
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (detail != null)
+          Text(
+            detail,
+            style: const TextStyle(color: berry, fontWeight: FontWeight.bold),
+          ),
+        const Icon(Icons.chevron_right_rounded),
       ],
-    );
-  }
+    ),
+  );
+  Widget _toggle(
+    IconData icon,
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged, {
+    Key? key,
+  }) => SwitchListTile(
+    key: key,
+    secondary: Icon(icon, color: berry),
+    title: Text(label),
+    value: value,
+    onChanged: onChanged,
+  );
+  Widget _slider(String label, double value, ValueChanged<double> onChanged) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: cocoa,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Slider(
+                semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                value: value,
+                onChanged: onChanged,
+              ),
+            ),
+            Text(
+              '${(value * 100).round()}%',
+              style: const TextStyle(color: berry, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      );
 }

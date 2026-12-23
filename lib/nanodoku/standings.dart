@@ -12,19 +12,29 @@ import 'quests.dart';
 const _gold = Color(0xffffd787);
 const _mint = Color(0xff78e9d7);
 
+const _cream = Color(0xfffff8f2);
+const _cocoa = Color(0xff623e42);
+const _coral = Color(0xffc24258);
+
 Future<bool> requestPlayer(
   BuildContext context,
   League league, {
   bool first = false,
+  bool rename = false,
 }) async {
-  String name = '';
+  String name = rename ? league.save.displayName : '';
+
   String? error;
+  final journal = CatJournal(league.save);
   final created = await showDialog<bool>(
     context: context,
     builder: (dialog) => StatefulBuilder(
       builder: (context, refresh) {
         void submit() {
-          if (!league.add(name, nameGuest: first)) {
+          final ok = rename
+              ? league.rename(name)
+              : league.add(name, nameGuest: first);
+          if (!ok) {
             refresh(
               () => error = context.tr(
                 'Benzersiz bir ad gir.',
@@ -37,43 +47,114 @@ Future<bool> requestPlayer(
         }
 
         return AlertDialog(
-          title: Text(
-            first
-                ? context.tr('Adın ne?', 'What’s your name?')
-                : context.tr('Yeni oyuncu', 'New player'),
+          backgroundColor: _cream,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tabby(
+                size: 64,
+                index:
+                    journal.favorite ?? Island.of(league.save.unlocked).index,
+                charm: journal.charm,
+                wings: journal.wings,
+                mask: journal.mask,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                rename
+                    ? context.tr('Adını değiştir', 'Rename player')
+                    : first
+                    ? context.tr('Adın ne?', 'What’s your name?')
+                    : context.tr('Yeni oyuncu', 'New player'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: _cocoa,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
           scrollable: true,
-          content: TextField(
+          content: TextFormField(
+            initialValue: name,
             autofocus: true,
-            key: ValueKey(first ? 'nano_name' : 'league_name'),
+            key: ValueKey(
+              rename
+                  ? 'nano_rename_name'
+                  : first
+                  ? 'nano_name'
+                  : 'league_name',
+            ),
             maxLength: 16,
+            style: const TextStyle(color: _cocoa, fontWeight: FontWeight.w600),
+            cursorColor: _coral,
             onChanged: (v) => name = v,
-            onSubmitted: (_) => submit(),
+            onFieldSubmitted: (_) => submit(),
             decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
               hintText: context.tr('Oyuncu adı', 'Player name'),
+              hintStyle: TextStyle(color: _cocoa.withValues(alpha: 0.45)),
               helperText: context.tr(
                 'Bu ad skor kartında görünür.',
                 'Shown on your scorecard.',
               ),
+              helperStyle: TextStyle(color: _cocoa.withValues(alpha: 0.7)),
               helperMaxLines: 2,
               errorText: error,
+              counterStyle: TextStyle(color: _cocoa.withValues(alpha: 0.6)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _cocoa.withValues(alpha: 0.2)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _cocoa.withValues(alpha: 0.2)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: _coral, width: 2),
+              ),
             ),
           ),
           actions: [
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: _cocoa),
               onPressed: () => Navigator.pop(dialog),
               child: Text(context.tr('Vazgeç', 'Cancel')),
             ),
             FilledButton(
-              key: ValueKey(first ? 'nano_confirm_name' : 'league_start'),
+              key: ValueKey(
+                rename
+                    ? 'nano_rename_save'
+                    : first
+                    ? 'nano_confirm_name'
+                    : 'league_start',
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: _coral,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
               onPressed: submit,
-              child: Text(context.tr('Başla', 'Start')),
+              child: Text(
+                rename
+                    ? context.tr('Kaydet', 'Save')
+                    : context.tr('Başla', 'Start'),
+              ),
             ),
           ],
         );
       },
     ),
   );
+
   return created == true;
 }
 
@@ -222,6 +303,7 @@ class _StandingsState extends State<Standings> {
                                       Island.of(level).index,
                                   charm: journal.charm,
                                   wings: journal.wings,
+                                  mask: journal.mask,
                                 ),
                               ],
                             ),

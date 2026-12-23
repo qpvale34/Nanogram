@@ -102,4 +102,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(PremiumAccess(save).themeIndex, 1);
   });
+
+  test('mask and skin enforce locked/free, persistence, invalid IDs, profile isolation, deactivation, and reset', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final saveA = Campaign.forPlayer(prefs, 'alice');
+    final saveB = Campaign.forPlayer(prefs, 'bob');
+
+    final accessA = PremiumAccess(saveA);
+    final accessB = PremiumAccess(saveB);
+
+    expect(accessA.mask, 0);
+    expect(accessA.skin, 0);
+
+    // Locked writes are ignored; free skin 1 works without Premium.
+    accessA.setMask(1);
+    expect(accessA.mask, 0);
+    accessA.setSkin(2);
+    expect(accessA.skin, 0);
+    accessA.setSkin(1);
+    expect(accessA.skin, 1);
+
+    // Invalid IDs are ignored.
+    accessA.setSkin(-1);
+    accessA.setSkin(5);
+    expect(accessA.skin, 1);
+
+    // Profile isolation.
+    expect(accessB.skin, 0);
+    expect(accessB.mask, 0);
+
+    // Activate Premium on alice only.
+    expect(accessA.activate('123456'), isTrue);
+    accessA.setMask(3);
+    accessA.setSkin(4);
+    expect(accessA.mask, 3);
+    expect(accessA.skin, 4);
+
+    // Invalid IDs while active are ignored.
+    accessA.setMask(-1);
+    accessA.setMask(5);
+    accessA.setSkin(-1);
+    accessA.setSkin(5);
+    expect(accessA.mask, 3);
+    expect(accessA.skin, 4);
+
+    // Persistence across instances.
+    expect(PremiumAccess(Campaign.forPlayer(prefs, 'alice')).mask, 3);
+    expect(PremiumAccess(Campaign.forPlayer(prefs, 'alice')).skin, 4);
+    expect(accessB.mask, 0);
+    expect(accessB.skin, 0);
+
+    // Deactivation hides locked mask/skin (defaults to 0), re-activation restores.
+    accessA.deactivate();
+    expect(accessA.mask, 0);
+    expect(accessA.skin, 0);
+    expect(accessA.activate('123456'), isTrue);
+    expect(accessA.mask, 3);
+    expect(accessA.skin, 4);
+
+    // Reset clears both to 0.
+    accessA.resetToOriginal();
+    expect(accessA.mask, 0);
+    expect(accessA.skin, 0);
+  });
 }

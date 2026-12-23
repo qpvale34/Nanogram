@@ -98,6 +98,12 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     _audio();
   }
 
+  Future<void> _settingsPage() async {
+    final save = _save!;
+    await showNanoOptions(context, save);
+    if (mounted) _refreshPlayer(save);
+  }
+
   Future<void> _standings(League league) async {
     GameFeedback.button(context, cue: 'nano_tap');
     await Navigator.push(
@@ -105,9 +111,13 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
       MaterialPageRoute<void>(builder: (_) => Standings(league)),
     );
     if (!mounted) return;
-    final updated = Campaign(league.save.prefs);
+    _refreshPlayer(league.save);
+  }
+
+  void _refreshPlayer(Campaign save) {
+    final updated = Campaign(save.prefs);
     setState(() {
-      if (updated.player != league.save.player) {
+      if (updated.player != save.player) {
         _save = updated;
         _index = Island.of(updated.unlocked).index;
       }
@@ -159,6 +169,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
         save,
         enter: () => _enter(),
         create: () => _enter(create: true),
+        settings: _settingsPage,
         players: () => _standings(League(save)),
         collection: () => _visit(CatCollection(CatJournal(save))),
         premium: () => _visit(PremiumPage(save)),
@@ -170,7 +181,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final totals = league.scores;
     final pts = totals[save.player]!;
     final rank = 1 + totals.values.where((score) => score > pts).length;
-    final player = save.label(context);
+    final player = showPlayerName(save)
+        ? save.label(context)
+        : context.tr('Oyuncu', 'Player');
     final islandStars = List.generate(
       island.count,
       (i) => save.stars(island.first + i),
@@ -257,7 +270,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                 ),
                                 IconButton(
                                   key: const ValueKey('nano_settings'),
-                                  onPressed: () => showNanoOptions(context),
+                                  onPressed: _settingsPage,
                                   tooltip: context.tr('Ayarlar', 'Settings'),
                                   icon: const Icon(Icons.tune_rounded),
                                 ),
@@ -419,6 +432,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                               key: ValueKey(_pets),
                                               seed: _pets,
                                               child: IslandPortrait(
+                                                mask: locked ? 0 : journal.mask,
                                                 wings: locked
                                                     ? 0
                                                     : journal.wings,

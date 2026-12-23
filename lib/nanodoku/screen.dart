@@ -105,7 +105,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
 
   Future<void> _options() async {
     _watch.stop();
-    await showNanoOptions(context);
+    await showNanoOptions(context, _save, playing: true);
+    if (mounted) setState(() {});
     if (mounted && !_done) _watch.start();
   }
 
@@ -386,6 +387,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                     index: _companion,
                     charm: _journal.charm,
                     wings: _journal.wings,
+                    mask: _premium.mask,
                     happy: _won,
                   ),
                 )
@@ -444,6 +446,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
 
   Widget _grid(double width) => VoxelTable(
     key: ValueKey('nano_board_$_level'),
+    skin: _premium.skin,
     count: _board.size,
     width: width,
     regions: _board.regions,
@@ -697,6 +700,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                       index: _companion,
                                       charm: _journal.charm,
                                       wings: _journal.wings,
+                                      mask: _premium.mask,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
@@ -715,8 +719,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                         widget.daily != null
                                             ? _island.cat
                                             : context.tr(
-                                                'Bölüm $_level',
-                                                'Level $_level',
+                                                '${playerPrefix(_save)}Bölüm $_level',
+                                                '${playerPrefix(_save)}Level $_level',
                                               ),
                                         style: const TextStyle(
                                           color: _gold,

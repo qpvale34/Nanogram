@@ -136,6 +136,10 @@ void main() {
     await tapKey('nano_premium_activate');
     await tapKey('nano_theme_2');
     await capture('premium');
+    await tapKey('nano_mask_2');
+    await capture('masks');
+    await tapKey('nano_skin_2');
+    await capture('skins');
     await back();
     await tapKey('nano_collection');
     await tapKey('nano_pick_0');
@@ -149,6 +153,18 @@ void main() {
     await capture('collection');
     await back();
     await capture('customized');
+    await tapKey('nano_settings');
+    await capture('profile');
+    await tapKey('nano_edit_player');
+    await tester.enterText(
+      find.byKey(const ValueKey('nano_rename_name')),
+      'Ada',
+    );
+    await tapKey('nano_rename_save');
+    expect(find.text('Ada'), findsOneWidget);
+    await tapKey('nano_show_name');
+    await back();
+    expect(find.text('Ada'), findsOneWidget);
     await tapKey('nano_records');
     await capture('records');
     await back();
@@ -157,6 +173,7 @@ void main() {
     final cell = find.byKey(const ValueKey('nano_cell_24'));
     final y = tester.getCenter(cell).dy;
     expect(find.byType(VoxelTable), findsOneWidget);
+    expect(tester.widget<VoxelTable>(find.byType(VoxelTable)).skin, 2);
     await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nano_cat_0')), findsOneWidget);

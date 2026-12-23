@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'campaign.dart';
+import 'masquerade.dart';
 
 const charms = [
   (Icons.block_rounded, Color(0xff98aec4)),
@@ -122,10 +123,11 @@ class Tabby extends StatelessWidget {
     this.index = 0,
     this.charm = 0,
     this.wings = 0,
+    this.mask = 0,
   });
   final double size;
   final bool happy;
-  final int index, charm, wings;
+  final int index, charm, wings, mask;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -153,6 +155,12 @@ class Tabby extends StatelessWidget {
             ),
           ),
         ),
+        if (mask > 0)
+          Transform.scale(
+            scale: wings > 0 ? .66 : 1,
+            alignment: const Alignment(0, .25),
+            child: CustomPaint(painter: MaskPainter(mask)),
+          ),
         if (charm > 0)
           Align(
             alignment: wings > 0
@@ -182,10 +190,11 @@ class IslandPortrait extends StatelessWidget {
     required this.height,
     required this.charm,
     this.wings = 0,
+    this.mask = 0,
   });
   final Island island;
   final double height;
-  final int charm, wings;
+  final int charm, wings, mask;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -221,6 +230,7 @@ class IslandPortrait extends StatelessWidget {
                   size: box.maxHeight * .78,
                   charm: charm,
                   wings: wings,
+                  mask: mask,
                 ),
               ),
             ],

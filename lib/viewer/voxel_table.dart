@@ -13,6 +13,7 @@ class VoxelTable extends StatefulWidget {
     required this.tile,
     required this.onSwipe,
     required this.accent,
+    this.skin = 0,
   });
   final double width;
   final int count;
@@ -22,6 +23,7 @@ class VoxelTable extends StatefulWidget {
   final bool tilted;
   final ValueChanged<List<int>>? onSwipe;
   final Widget Function(int index, double side) tile;
+  final int skin;
 
   @override
   State<VoxelTable> createState() => _VoxelTableState();
@@ -130,6 +132,7 @@ class _VoxelTableState extends State<VoxelTable> {
                         widget.accent,
                         snapshot.data,
                         _atlas?.image,
+                        widget.skin,
                       ),
                     ),
                   ),
@@ -163,6 +166,7 @@ class _TablePainter extends CustomPainter {
     this.accent,
     this.mesh,
     this.atlas,
+    this.skin,
   );
   final _CameraBasis cam;
   final List<Offset> centers;
@@ -171,6 +175,7 @@ class _TablePainter extends CustomPainter {
   final Color accent;
   final GlbMeshData? mesh;
   final ui.Image? atlas;
+  final int skin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -288,31 +293,216 @@ class _TablePainter extends CustomPainter {
       rect,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0x73ffffff),
-            Color(0x08ffffff),
-            Color(0x00000000),
-            Color(0x38031c36),
-          ],
-          stops: [0, .22, .63, 1],
-        ).createShader(rect),
-    );
+    _paintSkinOverlay(canvas, rect, side, tint);
     canvas.restore();
+    _paintSkinRim(canvas, face, rect, side, tint);
+  }
+
+  void _paintSkinOverlay(Canvas canvas, Rect rect, double side, Color tint) {
+    switch (skin) {
+      case 1:
+        // Polished ice: frosted facets and cold highlights.
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0x88FFFFFF),
+                Color(0x28B8ECFF),
+                Color(0x00000000),
+                Color(0x280B3B5C),
+              ],
+              stops: [0, .28, .64, 1],
+            ).createShader(rect),
+        );
+        final facet = Path()
+          ..moveTo(rect.left, rect.top + rect.height * .35)
+          ..lineTo(rect.left + rect.width * .42, rect.top)
+          ..lineTo(rect.left + rect.width * .68, rect.top)
+          ..lineTo(rect.left, rect.top + rect.height * .62)
+          ..close();
+        canvas.drawPath(facet, Paint()..color = const Color(0x2EFFFFFF));
+        final facet2 = Path()
+          ..moveTo(rect.right, rect.bottom - rect.height * .38)
+          ..lineTo(rect.right - rect.width * .44, rect.bottom)
+          ..lineTo(rect.right - rect.width * .20, rect.bottom)
+          ..lineTo(rect.right, rect.bottom - rect.height * .18)
+          ..close();
+        canvas.drawPath(facet2, Paint()..color = const Color(0x22C8F2FF));
+      case 2:
+        // Royal metal: brushed sheen and metallic contrast.
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0x66FFFFFF),
+                Color(0x14000000),
+                Color(0x28FFE7A3),
+                Color(0x401A1205),
+              ],
+              stops: [0, .35, .62, 1],
+            ).createShader(rect),
+        );
+        final brush = Paint()
+          ..strokeWidth = math.max(1.0, side * .012)
+          ..color = const Color(0x22FFFFFF);
+        for (final f in const [.22, .48, .76]) {
+          final y = rect.top + rect.height * f;
+          canvas.drawLine(
+            Offset(rect.left + rect.width * .06, y),
+            Offset(rect.right - rect.width * .06, y),
+            brush,
+          );
+        }
+      case 3:
+        // Glossy candy: soft gleam and corner dots.
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x55FFFFFF), Color(0x00FFFFFF), Color(0x22FFFFFF)],
+              stops: [0, .52, 1],
+            ).createShader(rect),
+        );
+        final gleamRect = Rect.fromLTWH(
+          rect.left + rect.width * .1,
+          rect.top + rect.height * .08,
+          rect.width * .56,
+          rect.height * .24,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(gleamRect, Radius.circular(side * .08)),
+          Paint()..color = const Color(0x44FFFFFF),
+        );
+        final dotPaint = Paint()..color = const Color(0x38FFFFFF);
+        final r = side * .032;
+        canvas.drawCircle(
+          Offset(rect.right - rect.width * .18, rect.top + rect.height * .22),
+          r,
+          dotPaint,
+        );
+        canvas.drawCircle(
+          Offset(rect.left + rect.width * .2, rect.bottom - rect.height * .2),
+          r * .85,
+          dotPaint,
+        );
+        canvas.drawCircle(
+          Offset(
+            rect.right - rect.width * .22,
+            rect.bottom - rect.height * .24,
+          ),
+          r * .7,
+          dotPaint,
+        );
+      case 4:
+        // Midnight stars: subtle cosmic glaze and sparkles.
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0x38081028), Color(0x181B2C5E), Color(0x3A050918)],
+              stops: [0, .5, 1],
+            ).createShader(rect),
+        );
+        _drawSparkle(
+          canvas,
+          Offset(rect.left + rect.width * .2, rect.top + rect.height * .22),
+          side * .055,
+        );
+        _drawSparkle(
+          canvas,
+          Offset(rect.right - rect.width * .2, rect.bottom - rect.height * .22),
+          side * .045,
+        );
+        final starDot = Paint()..color = const Color(0xAAFFFFFF);
+        canvas.drawCircle(
+          Offset(rect.right - rect.width * .22, rect.top + rect.height * .24),
+          side * .016,
+          starDot,
+        );
+        canvas.drawCircle(
+          Offset(rect.left + rect.width * .24, rect.bottom - rect.height * .2),
+          side * .014,
+          starDot,
+        );
+      default:
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0x73ffffff),
+                Color(0x08ffffff),
+                Color(0x00000000),
+                Color(0x38031c36),
+              ],
+              stops: [0, .22, .63, 1],
+            ).createShader(rect),
+        );
+    }
+  }
+
+  void _drawSparkle(Canvas canvas, Offset center, double radius) {
+    final p = Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..strokeWidth = math.max(1.0, radius * .24)
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - radius, center.dy),
+      Offset(center.dx + radius, center.dy),
+      p,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy - radius),
+      Offset(center.dx, center.dy + radius),
+      p,
+    );
+  }
+
+  void _paintSkinRim(
+    Canvas canvas,
+    RRect face,
+    Rect rect,
+    double side,
+    Color tint,
+  ) {
+    final colors = switch (skin) {
+      1 => [Colors.white, const Color(0xFFA6E8FF), tint, Colors.white70],
+      2 => const [
+        Color(0xFFFFE58F),
+        Color(0xFFD4AF37),
+        Color(0xFF9C7A1E),
+        Color(0xFFFFF2B2),
+      ],
+      3 => [Colors.white, Colors.white54, tint, Colors.white70],
+      4 => [
+        const Color(0xFFE6EEFF),
+        const Color(0x889BB8FF),
+        tint,
+        const Color(0xAAFFFFFF),
+      ],
+      _ => [Colors.white, Colors.white24, tint, Colors.white60],
+    };
     canvas.drawRRect(
       face,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = side * .013
+        ..strokeWidth = side * (skin == 2 ? .018 : .013)
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white, Colors.white24, tint, Colors.white60],
+          colors: colors,
         ).createShader(rect),
     );
   }
@@ -324,6 +514,7 @@ class _TablePainter extends CustomPainter {
       old.regions != regions ||
       old.palette != palette ||
       old.accent != accent ||
+      old.skin != skin ||
       old.cam.focal != cam.focal ||
       old.cam.up.z != cam.up.z;
 }
