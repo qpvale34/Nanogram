@@ -610,7 +610,8 @@ class _VoxelBackdropPainter extends CustomPainter {
 
     // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
     final shadowCenter = camera.project(const _Vec3(0, -2.02, 0));
-    final double rx = (camera.focal * 3.15).clamp(48.0, size.width * 0.72);
+    // A skin thumbnail can be narrower than the full board shadow.
+    final rx = math.min(size.width * .72, math.max(48.0, camera.focal * 3.15));
     final double ry = rx * 0.26;
     canvas.drawOval(
       Rect.fromCenter(
