@@ -6,6 +6,8 @@ import '../services/game_audio.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import 'campaign.dart';
+import 'award.dart';
+import 'sharing.dart';
 import 'cat.dart';
 import 'collection.dart';
 import 'quests.dart';
@@ -103,12 +105,12 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     final updated = Campaign(league.save.prefs);
-    if (updated.player != league.save.player) {
-      setState(() {
+    setState(() {
+      if (updated.player != league.save.player) {
         _save = updated;
         _index = Island.of(updated.unlocked).index;
-      });
-    }
+      }
+    });
   }
 
   void _select(int next) {
@@ -192,6 +194,15 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                 ),
                               ),
                               IconButton(
+                                key: const ValueKey('nano_share_game'),
+                                tooltip: context.tr(
+                                  'Oyunu paylaş',
+                                  'Share game',
+                                ),
+                                icon: const Icon(Icons.share_rounded),
+                                onPressed: () => shareGame(context),
+                              ),
+                              IconButton(
                                 key: const ValueKey('nano_records'),
                                 icon: const Icon(Icons.leaderboard_rounded),
                                 tooltip: context.tr(
@@ -210,56 +221,87 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                           Material(
                             color: Colors.white.withValues(alpha: .07),
                             borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              key: const ValueKey('nano_league'),
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => _standings(league),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 11,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    key: const ValueKey('nano_league'),
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () => _standings(league),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        8,
+                                        0,
+                                        8,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.emoji_events_rounded,
+                                            color: Color(0xffffd58a),
+                                            size: 22,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '#$rank  $player',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  context.tr(
+                                                    'Sıralama',
+                                                    'Ranks',
+                                                  ),
+                                                  style: TextStyle(
+                                                    color: tint,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                context.tr(
+                                                  '$pts puan',
+                                                  '$pts pts',
+                                                ),
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xffffd58a),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.chevron_right_rounded,
+                                            color: tint,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.emoji_events_rounded,
-                                      color: Color(0xffffd58a),
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        '#$rank  $player',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      context.tr('$pts puan', '$pts pts'),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xffffd58a),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      context.tr('Sıralama', 'Ranks'),
-                                      style: TextStyle(
-                                        color: tint,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 18,
-                                      color: tint,
-                                    ),
-                                  ],
+                                ScoreActions(
+                                  league,
+                                  onClear: () {
+                                    setState(() {});
+                                  },
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                           IslandRouteBar(
@@ -455,6 +497,24 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                             ),
                           ),
                           const SizedBox(height: 10),
+                          if (current > islands.last.last)
+                            TextButton.icon(
+                              key: const ValueKey('nano_trophy'),
+                              onPressed: () =>
+                                  AwardPage.open(context, save, trophy: true),
+                              icon: Image.asset(
+                                'assets/nanodoku/paw_cup.png',
+                                width: 32,
+                                height: 32,
+                              ),
+                              label: Text(
+                                context.tr('Altın Pati kupam', 'My Golden Paw'),
+                                style: const TextStyle(
+                                  color: Color(0xffffd77c),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
                           OutlinedButton.icon(
                             key: const ValueKey('nano_daily'),
                             onPressed: () => _open(daily: true),

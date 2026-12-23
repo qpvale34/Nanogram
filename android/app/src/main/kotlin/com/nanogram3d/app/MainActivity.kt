@@ -48,6 +48,17 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nanodoku.app/share")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "installedApk") {
+                    // A base APK from a split installation is not installable on its own.
+                    val info = applicationInfo
+                    result.success(if (info.splitSourceDirs.isNullOrEmpty()) info.sourceDir else null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

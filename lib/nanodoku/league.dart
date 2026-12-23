@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'campaign.dart';
 
 /// Offline, shared-device scores. Each player's best stars remain authoritative.
@@ -9,7 +11,25 @@ class League {
 
   String get _days => 'nanodoku_league:days:${save.key}';
   List<String> get _wins => save.prefs.getStringList(_days) ?? [];
-  int get points => save.totalStars * 100 + _wins.length * dailyBonus;
+  // Keep lifetime stars for the map. A reset starts a separate scoring round.
+  String get _roundKey => 'nanodoku_league:round:${save.key}';
+  Map<String, int>? get _round {
+    final raw = save.prefs.getString(_roundKey);
+    if (raw == null) return null;
+    return (jsonDecode(raw) as Map<String, dynamic>).cast<String, int>();
+  }
+
+  void clearScore() {
+    save.prefs.setString(_roundKey, jsonEncode({'days': _wins.length}));
+  }
+
+  int get points {
+    final round = _round;
+    if (round == null) return save.totalStars * 100 + _wins.length * dailyBonus;
+    final days = round.remove('days') ?? 0;
+    return round.values.fold<int>(0, (a, b) => a + b) * 100 +
+        (_wins.length - days) * dailyBonus;
+  }
 
   int record({required int level, required int stars, int? daily}) {
     if (daily != null) {
@@ -19,9 +39,14 @@ class League {
       save.prefs.setInt('won:${save.dailyKey}', daily);
       return dailyBonus;
     }
-    final prior = save.stars(level);
+    final round = _round;
+    final prior = round == null ? save.stars(level) : round['$level'] ?? 0;
     if (stars <= prior) return 0;
     save.complete(level, stars);
+    if (round != null) {
+      round['$level'] = stars;
+      save.prefs.setString(_roundKey, jsonEncode(round));
+    }
     return (stars - prior) * 100;
   }
 

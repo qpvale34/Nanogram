@@ -5,18 +5,22 @@ import '../services/game_audio.dart';
 import 'campaign.dart';
 import 'cat.dart';
 import 'league.dart';
+import 'award.dart';
 import 'motion.dart';
 import 'quests.dart';
 
 const _gold = Color(0xffffd787);
 const _mint = Color(0xff78e9d7);
 
-String playerName(BuildContext context, String id) =>
-    id.isEmpty ? context.tr('Oyuncu 1', 'Player 1') : id;
-
-class Standings extends StatelessWidget {
+class Standings extends StatefulWidget {
   const Standings(this.league, {super.key});
   final League league;
+  @override
+  State<Standings> createState() => _StandingsState();
+}
+
+class _StandingsState extends State<Standings> {
+  League get league => widget.league;
   Future<void> _create(BuildContext context) async {
     String name = '';
     String? error;
@@ -138,6 +142,12 @@ class Standings extends StatelessWidget {
                                 '${totals[above.last]! - pts} points to the next rank',
                               ),
                         textAlign: TextAlign.center,
+                      ),
+                      ScoreActions(
+                        league,
+                        onClear: () {
+                          setState(() {});
+                        },
                       ),
                     ],
                   ),

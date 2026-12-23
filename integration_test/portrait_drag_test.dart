@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -21,6 +23,12 @@ void main() {
     await HapticFeedback.selectionClick();
     await HapticFeedback.lightImpact();
     await HapticFeedback.heavyImpact();
+  });
+  testWidgets('Nanodoku can share its installed single APK', (tester) async {
+    const channel = MethodChannel('com.nanodoku.app/share');
+    final path = await channel.invokeMethod<String>('installedApk');
+    expect(path, endsWith('.apk'));
+    expect(File(path!).lengthSync(), greaterThan(0));
   });
   drag.main();
   nanodoku.main();

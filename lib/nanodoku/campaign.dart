@@ -3,6 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/language.dart';
 
+String playerName(BuildContext context, String id) =>
+    id.isEmpty ? context.tr('Oyuncu 1', 'Player 1') : id;
+
 class Island {
   const Island(this.first, this.last, this.cat, this.tr, this.en, this.tint);
   final int first, last;

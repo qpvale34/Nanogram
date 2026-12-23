@@ -14,6 +14,7 @@ import 'quests.dart';
 import '../services/game_audio.dart';
 import 'motion.dart';
 import 'league.dart';
+import 'award.dart';
 
 part 'tutorial.dart';
 
@@ -233,6 +234,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         GameFeedback.rejectPlacement(context, cue: 'nano_miss');
       }
     });
+    if (_cleared && _level == islands.last.last) {
+      AwardPage.open(context, _save, trophy: true, finale: true);
+    }
   }
 
   void _reset(int level) {

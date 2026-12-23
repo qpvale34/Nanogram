@@ -96,4 +96,97 @@ void main() {
       expect(league.rank(''), 4);
     },
   );
+
+  test('clearScore resets active points across re-open while preserving campaign and other players', () async {
+    SharedPreferences.setMockInitialValues({
+      'nanodoku_v1:Alice': ['6'],
+      'last_player': 'Alice',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    var league = League(Campaign(prefs));
+
+    expect(league.record(level: 1, stars: 3), 200);
+    expect(league.record(level: 6, stars: 2), 200);
+    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 150);
+    final unlockedBefore = league.save.unlocked;
+    final totalStarsBefore = league.save.totalStars;
+
+    expect(league.add('Bob'), isTrue);
+    league = League(Campaign(prefs));
+    expect(league.record(level: 1, stars: 2), 200);
+
+    league.select('Alice');
+    league = League(Campaign(prefs));
+    expect(league.points, greaterThan(0));
+
+    league.clearScore();
+    expect(league.points, 0);
+    expect(league.save.stars(1), 3);
+    expect(league.save.stars(6), 2);
+    expect(league.save.unlocked, unlockedBefore);
+    expect(league.save.totalStars, totalStarsBefore);
+    expect(league.scores['Bob'], 200);
+
+    // Persists across re-open.
+    league = League(Campaign(prefs));
+    expect(league.points, 0);
+    expect(league.save.stars(1), 3);
+    expect(league.save.stars(6), 2);
+    expect(league.save.unlocked, unlockedBefore);
+    expect(league.scores['Bob'], 200);
+  });
+
+  test('clearScore blocks re-crediting prior daily, credits next daily, and starts replay points fresh', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final league = League(Campaign(prefs));
+
+    expect(league.record(level: 1, stars: 3), 300);
+    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 150);
+    expect(league.points, 450);
+
+    league.clearScore();
+    expect(league.points, 0);
+    expect(league.save.stars(1), 3);
+
+    // Previously won daily cannot be credited again.
+    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 0);
+    expect(league.points, 0);
+
+    // Distinct next daily gives 150.
+    expect(league.record(level: 20261224, stars: 2, daily: 20261224), 150);
+    expect(league.points, 150);
+
+    // Replay starts fresh for points even though lifetime stars is 3.
+    expect(league.record(level: 1, stars: 2), 200);
+    expect(league.points, 350);
+    expect(league.record(level: 1, stars: 2), 0);
+    expect(league.record(level: 1, stars: 3), 100);
+    expect(league.points, 450);
+    expect(league.record(level: 1, stars: 3), 0);
+    expect(league.points, 450);
+  });
+
+  test(
+    'repeated clearScore calls are idempotent and reset fresh points',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var league = League(Campaign(prefs));
+
+      expect(league.record(level: 1, stars: 2), 200);
+      league.clearScore();
+      league.clearScore();
+      expect(league.points, 0);
+
+      expect(league.record(level: 2, stars: 1), 100);
+      expect(league.points, 100);
+
+      league.clearScore();
+      expect(league.points, 0);
+
+      league = League(Campaign(prefs));
+      expect(league.points, 0);
+    },
+  );
 }

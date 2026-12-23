@@ -6,6 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
+import 'package:reklam_getirisi_uygulamasi/nanodoku/award.dart';
+import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart'
+    show scoreCardPng;
 import 'package:reklam_getirisi_uygulamasi/models/nonogram_puzzle.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
@@ -90,6 +93,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tapKey('nano_share_game');
+    expect(find.byKey(const ValueKey('nano_send_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_send_apk')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tapKey('nano_pet');
     await tapKey('island_route_1');
     expect(find.byKey(const ValueKey('nano_level_7')), findsOneWidget);
@@ -146,5 +154,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nano_mark_24')), findsOneWidget);
     await capture('overhead');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    SharedPreferences.setMockInitialValues({
+      'last_player': 'Mavi',
+      'nanodoku_v1:Mavi': <String>['49'],
+      for (int i = 1; i <= 48; i++)
+        'nanodoku_stars:nanodoku_v1:Mavi:$i': i % 4 == 0 ? 2 : 3,
+    });
+    await tester.pumpWidget(
+      RepaintBoundary(key: key, child: const Nanogram3DApp.nanodoku()),
+    );
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/nanodoku/paw_cup.png'),
+        tester.element(find.byKey(const ValueKey('nano_trophy'))),
+      );
+    });
+    for (final entry in ['nano_share_score', 'nano_trophy']) {
+      await tapKey(entry);
+      await capture(entry);
+      final frame = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .ancestor(
+              of: find.byType(AwardCard),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+      await tester.runAsync(() async {
+        final bytes = await scoreCardPng(frame);
+        expect(bytes.getUint32(0), 0x89504e47);
+        expect(bytes.getUint32(16), greaterThan(900));
+      });
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    await tapKey('nano_clear_score');
+    await tapKey('nano_cancel_clear');
+    expect(find.textContaining('13200'), findsOneWidget);
+    await tapKey('nano_clear_score');
+    await tapKey('nano_confirm_clear');
+    expect(find.textContaining('13200'), findsNothing);
+    expect(find.byKey(const ValueKey('nano_trophy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_level_48')), findsOneWidget);
   });
 }

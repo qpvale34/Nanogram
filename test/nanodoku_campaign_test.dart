@@ -101,7 +101,14 @@ void main() {
       await tester.ensureVisible(last);
       await tester.longPress(last);
       await tester.pumpAndSettle();
+      if (level == 48) {
+        expect(find.byKey(const ValueKey('nano_send_card')), findsOneWidget);
+      }
       await tap('nano_next');
+      if (level == 48) {
+        await tap('nano_trophy');
+        await tap('nano_next');
+      }
       if (level < 48) {
         expect(find.byKey(ValueKey('nano_level_${level + 1}')), findsOneWidget);
       }
