@@ -117,6 +117,7 @@ class NanoLobby extends StatelessWidget {
                               elevation: 4,
                               shadowColor: berry,
                               textStyle: const TextStyle(
+                                fontFamily: 'Roboto',
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
                               ),

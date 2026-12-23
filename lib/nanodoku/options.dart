@@ -84,6 +84,7 @@ class _OptionsState extends State<_Options> {
           iconColor: berry,
           textColor: cocoa,
           titleTextStyle: TextStyle(
+            fontFamily: 'Roboto',
             fontWeight: FontWeight.w600,
             fontSize: 15,
             color: cocoa,

@@ -310,7 +310,7 @@ class _TablePainter extends CustomPainter {
               end: Alignment.bottomRight,
               colors: [
                 Color(0x88FFFFFF),
-                Color(0x28B8ECFF),
+                Color(0x55B8ECFF),
                 Color(0x00000000),
                 Color(0x280B3B5C),
               ],
@@ -323,15 +323,28 @@ class _TablePainter extends CustomPainter {
           ..lineTo(rect.left + rect.width * .68, rect.top)
           ..lineTo(rect.left, rect.top + rect.height * .62)
           ..close();
-        canvas.drawPath(facet, Paint()..color = const Color(0x2EFFFFFF));
+        canvas.drawPath(facet, Paint()..color = const Color(0x65FFFFFF));
         final facet2 = Path()
           ..moveTo(rect.right, rect.bottom - rect.height * .38)
           ..lineTo(rect.right - rect.width * .44, rect.bottom)
           ..lineTo(rect.right - rect.width * .20, rect.bottom)
           ..lineTo(rect.right, rect.bottom - rect.height * .18)
           ..close();
-        canvas.drawPath(facet2, Paint()..color = const Color(0x22C8F2FF));
+        canvas.drawPath(facet2, Paint()..color = const Color(0x66C8F2FF));
       case 2:
+        // Gold corner studs leave the center clear for notes and cats.
+        final stud = Paint()..color = const Color(0xffffe39a);
+        for (final x in [-.39, .39]) {
+          for (final y in [-.39, .39]) {
+            final center = Offset(x * rect.width, y * rect.height);
+            canvas.drawCircle(
+              center,
+              side * .046,
+              Paint()..color = const Color(0xffad6b28),
+            );
+            canvas.drawCircle(center, side * .031, stud);
+          }
+        }
         // Royal metal: brushed sheen and metallic contrast.
         canvas.drawRect(
           rect,
@@ -371,6 +384,16 @@ class _TablePainter extends CustomPainter {
               stops: [0, .52, 1],
             ).createShader(rect),
         );
+        final stripe = Paint()
+          ..strokeWidth = side * .095
+          ..color = const Color(0x4dffffff);
+        for (final f in [-.64, -.21, .21, .64]) {
+          canvas.drawLine(
+            Offset(rect.left + rect.width * f, rect.bottom),
+            Offset(rect.right + rect.width * f, rect.top),
+            stripe,
+          );
+        }
         final gleamRect = Rect.fromLTWH(
           rect.left + rect.width * .1,
           rect.top + rect.height * .08,
@@ -409,7 +432,7 @@ class _TablePainter extends CustomPainter {
             ..shader = const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0x38081028), Color(0x181B2C5E), Color(0x3A050918)],
+              colors: [Color(0x95081028), Color(0x351B2C5E), Color(0x95050918)],
               stops: [0, .5, 1],
             ).createShader(rect),
         );
@@ -498,7 +521,13 @@ class _TablePainter extends CustomPainter {
       face,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = side * (skin == 2 ? .018 : .013)
+        ..strokeWidth =
+            side *
+            (skin == 2
+                ? .047
+                : skin == 1
+                ? .032
+                : .013)
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
