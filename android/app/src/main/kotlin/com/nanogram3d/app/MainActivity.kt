@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "com.nanogram3d.app/game_audio"
     }
 
+    private var shop: PlayShop? = null
     private var soundPool: SoundPool? = null
     private val soundIds = mutableMapOf<String, Int>()
     private val loadedSoundIds = mutableSetOf<Int>()
@@ -47,6 +48,7 @@ class MainActivity : FlutterActivity() {
         startAmbienceDecode("nano_menu", R.raw.nano_menu)
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
+        shop = PlayShop(this, MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nanodoku.app/shop"))
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nanodoku.app/share")
             .setMethodCallHandler { call, result ->
@@ -454,6 +456,7 @@ class MainActivity : FlutterActivity() {
         soundPool = null
         soundIds.clear()
         loadedSoundIds.clear()
+        shop?.close()
         super.onDestroy()
     }
 }

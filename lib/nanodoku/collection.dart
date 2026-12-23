@@ -173,7 +173,10 @@ class _CatCollectionState extends State<CatCollection>
       context.tr('Elmas', 'Diamond'),
       context.tr('Papyon', 'Bow tie'),
     ];
-    final next = CatJournal.costs.indexWhere((v) => v > journal.yarn);
+    final next = List.generate(
+      charms.length,
+      (i) => i,
+    ).indexWhere((i) => !journal.canEquip(i));
     return Scaffold(
       backgroundColor: const Color(0xff071524),
       appBar: AppBar(
@@ -255,26 +258,23 @@ class _CatCollectionState extends State<CatCollection>
                                   padding: EdgeInsets.zero,
                                 ),
                               ),
-                              if (!isPremium) ...[
-                                const SizedBox(height: 8),
-                                FilledButton.tonalIcon(
-                                  onPressed: _openPremium,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: _gold.withValues(
-                                      alpha: .18,
-                                    ),
-                                    foregroundColor: _gold,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.workspace_premium_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    context.tr('Premium’a geç', 'Go Premium'),
-                                  ),
+
+                              const SizedBox(height: 8),
+                              FilledButton.tonalIcon(
+                                onPressed: _openPremium,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _gold.withValues(alpha: .18),
+                                  foregroundColor: _gold,
+                                  visualDensity: VisualDensity.compact,
                                 ),
-                              ],
+                                icon: const Icon(
+                                  Icons.workspace_premium_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  context.tr('Premium Shop', 'Premium Shop'),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -380,7 +380,7 @@ class _CatCollectionState extends State<CatCollection>
                       ),
                       action: open
                           ? () => setState(() => journal.choose(i))
-                          : null,
+                          : _openPremium,
                     );
                   }),
                   TextButton.icon(
@@ -431,7 +431,7 @@ class _CatCollectionState extends State<CatCollection>
                   }),
                   _title(
                     context.tr('Kolye ve papyon', 'Pendants & bow tie'),
-                    '${CatJournal.costs.where((cost) => cost <= journal.yarn).length - 1} / ${charms.length - 1}',
+                    '${List.generate(charms.length, (i) => i).where(journal.canEquip).length - 1} / ${charms.length - 1}',
                   ),
                   _grid(charms.length, (i) {
                     final open = journal.canEquip(i);
@@ -451,7 +451,7 @@ class _CatCollectionState extends State<CatCollection>
                       ),
                       action: open
                           ? () => setState(() => journal.equip(i))
-                          : null,
+                          : _openPremium,
                     );
                   }),
                   _title(
@@ -496,9 +496,7 @@ class _CatCollectionState extends State<CatCollection>
                       ),
                       action: open
                           ? () => setState(() => journal.equipWings(i))
-                          : paid
-                          ? _openPremium
-                          : null,
+                          : _openPremium,
                     );
                   }),
                   const SizedBox(height: 12),

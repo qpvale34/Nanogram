@@ -51,7 +51,7 @@ class Wardrobe extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: List.generate(5, (i) {
-            final open = i == 0 || access.active;
+            final open = access.ownsMask(i);
             final selected = access.mask == i;
             return _WardrobeCard(
               key: ValueKey('nano_mask_$i'),
@@ -80,7 +80,7 @@ class Wardrobe extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: List.generate(5, (i) {
-            final open = i <= 1 || access.active;
+            final open = access.ownsSkin(i);
             final selected = access.skin == i;
             return _WardrobeCard(
               key: ValueKey('nano_skin_$i'),

@@ -19,6 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.nanodoku.app"
+        resValue("string", "play_license_key", System.getenv("NANODOKU_PLAY_PUBLIC_KEY")?.trim().orEmpty())
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -89,4 +90,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("com.android.billingclient:billing:8.3.0")
 }

@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      NANODOKU_PLAY_PUBLIC_KEY: ${{ vars.NANODOKU_PLAY_PUBLIC_KEY }}
       # Matches flutter.ndkVersion in the pinned Flutter SDK.
       NDK_VERSION: '28.2.13676358'
 

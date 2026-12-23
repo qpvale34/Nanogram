@@ -64,15 +64,38 @@ class PremiumAccess {
   String get _maskKey => '${_prefix}mask';
   String get _skinKey => '${_prefix}skin';
 
-  bool get active {
-    if (kReleaseMode) return false;
-    return save.prefs.getBool(_activeKey) ?? false;
+  static const playKey = 'nanodoku_shop:play';
+  String get _testKey => '${_prefix}simulated';
+  bool has(String id) =>
+      (save.prefs.getStringList(playKey) ?? const []).contains(id) ||
+      (!kReleaseMode &&
+          (save.prefs.getStringList(_testKey) ?? const []).contains(id));
+
+  bool get active =>
+      has('nano_bundle_0') ||
+      (!kReleaseMode && (save.prefs.getBool(_activeKey) ?? false));
+  bool ownsMask(int i) => i == 0 || active || has('nano_mask_$i');
+  bool ownsSkin(int i) => i <= 1 || active || has('nano_skin_$i');
+  bool ownsTheme(int i) => i == 0 || active || has('nano_theme_$i');
+  bool get ownsTimer => active || has('nano_timer_1');
+
+  Future<bool> simulate(String id) async {
+    if (kReleaseMode || active || has(id)) return false;
+    return save.prefs.setStringList(_testKey, [
+      ...?save.prefs.getStringList(_testKey),
+      id,
+    ]);
+  }
+
+  void resetTests() {
+    if (kReleaseMode) return;
+    deactivate();
+    save.prefs.remove(_testKey);
   }
 
   int get themeIndex {
-    if (!active) return 0;
     final raw = save.prefs.getInt(_themeKey) ?? 0;
-    if (raw < 0 || raw >= premiumThemes.length) return 0;
+    if (raw < 0 || raw >= premiumThemes.length || !ownsTheme(raw)) return 0;
     return raw;
   }
 
@@ -82,19 +105,19 @@ class PremiumAccess {
 
   Color get background => _theme.background;
 
-  bool get hideTimer => active && (save.prefs.getBool(_hideTimerKey) ?? false);
+  bool get hideTimer =>
+      ownsTimer && (save.prefs.getBool(_hideTimerKey) ?? false);
 
   int get mask {
-    if (!active) return 0;
     final raw = save.prefs.getInt(_maskKey) ?? 0;
-    if (raw < 0 || raw > 4) return 0;
+    if (raw < 0 || raw > 4 || !ownsMask(raw)) return 0;
     return raw;
   }
 
   int get skin {
     final raw = save.prefs.getInt(_skinKey) ?? 0;
     if (raw < 0 || raw > 4) return 0;
-    if (raw >= 2 && !active) return 0;
+    if (!ownsSkin(raw)) return 0;
     return raw;
   }
 
@@ -113,25 +136,25 @@ class PremiumAccess {
   }
 
   void setTheme(int index) {
-    if (!active) return;
+    if (!ownsTheme(index)) return;
     final clamped = index.clamp(0, premiumThemes.length - 1);
     save.prefs.setInt(_themeKey, clamped);
   }
 
   void setHideTimer(bool value) {
-    if (!active) return;
+    if (!ownsTimer) return;
     save.prefs.setBool(_hideTimerKey, value);
   }
 
   void setMask(int id) {
     if (id < 0 || id > 4) return;
-    if (id > 0 && !active) return;
+    if (!ownsMask(id)) return;
     save.prefs.setInt(_maskKey, id);
   }
 
   void setSkin(int id) {
     if (id < 0 || id > 4) return;
-    if (id >= 2 && !active) return;
+    if (!ownsSkin(id)) return;
     save.prefs.setInt(_skinKey, id);
   }
 

@@ -111,6 +111,7 @@ void main() {
 
     await tapKey('nano_settings');
     await capture('settings');
+    expect(find.byKey(const ValueKey('nano_options_style')), findsNothing);
     await tapKey('nano_share_game');
     expect(find.byKey(const ValueKey('nano_send_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('nano_send_apk')), findsOneWidget);
@@ -140,6 +141,14 @@ void main() {
     await tapKey('league_player_');
     await tapKey('nano_home');
     await tapKey('nano_premium');
+    await capture('shop');
+    await tapKey('nano_mask_1');
+    await capture('checkout');
+    await tapKey('shop_test_buy');
+    await tapKey('nano_mask_1');
+    expect(find.byKey(const ValueKey('shop_test_buy')), findsNothing);
+    await tapKey('shop_reset_tests');
+    await tester.ensureVisible(find.byKey(const ValueKey('nano_premium_code')));
     await tester.enterText(
       find.byKey(const ValueKey('nano_premium_code')),
       '123456',

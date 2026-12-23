@@ -9,6 +9,7 @@ import 'campaign.dart';
 import 'award.dart';
 import 'lobby.dart';
 import 'premium.dart';
+import 'shop_billing.dart';
 import 'cat.dart';
 import 'collection.dart';
 import 'quests.dart';
@@ -38,6 +39,8 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ShopBilling.instance.addListener(_shopUpdated);
+    ShopBilling.instance.refresh();
     SharedPreferences.getInstance().then((prefs) {
       if (!mounted) return;
       setState(() {
@@ -54,6 +57,10 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     _audio();
   }
 
+  void _shopUpdated() {
+    if (mounted && !ShopBilling.instance.busy) setState(() {});
+  }
+
   void _audio() => GameAudio.configure(
     effects: _settings.effectsVolume,
     ambience: _playing ? _settings.musicVolume : _settings.menuMusicVolume,
@@ -67,11 +74,15 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _paused = state != AppLifecycleState.resumed;
     _audio();
-    if (!_paused && mounted) setState(() {});
+    if (!_paused && mounted) {
+      ShopBilling.instance.refresh();
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    ShopBilling.instance.removeListener(_shopUpdated);
     WidgetsBinding.instance.removeObserver(this);
     _paused = true;
     _audio();
@@ -261,7 +272,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                 ),
                                 IconButton(
                                   key: const ValueKey('nano_premium'),
-                                  tooltip: 'Premium',
+                                  tooltip: 'Premium Shop',
                                   onPressed: () => _visit(PremiumPage(save)),
                                   icon: const Icon(
                                     Icons.diamond_rounded,

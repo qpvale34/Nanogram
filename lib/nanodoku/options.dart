@@ -5,7 +5,7 @@ import '../settings/game_settings.dart';
 import 'campaign.dart';
 import 'league.dart';
 import 'parlor.dart';
-import 'premium.dart';
+
 import 'screen.dart';
 import 'sharing.dart';
 import 'standings.dart';
@@ -64,7 +64,7 @@ class _OptionsState extends State<_Options> {
     final c = GameSettingsScope.controllerOf(context);
     final league = League(save);
     final rank = league.rank(save.player);
-    final premium = PremiumAccess(save);
+
     final tr = context.tr;
     return Theme(
       data: ThemeData(
@@ -140,13 +140,7 @@ class _OptionsState extends State<_Options> {
                         tr('Nasıl oynanır?', 'How to play'),
                         () => _visit(const NanoTutorial()),
                       ),
-                      _link(
-                        'nano_options_style',
-                        Icons.diamond_rounded,
-                        tr('Premium ve görünüm', 'Premium & style'),
-                        () => _visit(PremiumPage(save)),
-                        detail: premium.active ? tr('Aktif', 'Active') : null,
-                      ),
+
                       _toggle(
                         Icons.vibration_rounded,
                         tr('Titreşim', 'Vibration'),

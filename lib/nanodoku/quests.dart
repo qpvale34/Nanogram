@@ -45,10 +45,15 @@ class CatJournal {
     return gained;
   }
 
+  bool _bought(String kind, int index) {
+    final access = PremiumAccess(save);
+    return access.active || access.has('nano_${kind}_$index');
+  }
+
   bool owns(int index) =>
       index >= 0 &&
       index < islands.length &&
-      save.unlocked >= islands[index].first;
+      (save.unlocked >= islands[index].first || _bought('cat', index));
   int? get favorite {
     final pick = save.prefs.getInt('nanodoku_journal:cat:${save.key}');
     return pick != null && owns(pick) ? pick : null;
@@ -63,7 +68,9 @@ class CatJournal {
   }
 
   bool canEquip(int index) =>
-      index >= 0 && index < costs.length && yarn >= costs[index];
+      index >= 0 &&
+      index < costs.length &&
+      (yarn >= costs[index] || _bought('charm', index));
   int get charm {
     final pick = save.prefs.getInt('nanodoku_journal:charm:${save.key}') ?? 0;
     return canEquip(pick) ? pick : 0;
@@ -77,9 +84,9 @@ class CatJournal {
 
   bool canEquipWings(int index) => switch (index) {
     0 || 1 => true,
-    2 || 5 => PremiumAccess(save).active,
-    3 => yarn >= 9,
-    4 => yarn >= 18,
+    2 || 5 => _bought('wing', index),
+    3 => yarn >= 9 || _bought('wing', 3),
+    4 => yarn >= 18 || _bought('wing', 4),
     _ => false,
   };
   int get mask => PremiumAccess(save).mask;

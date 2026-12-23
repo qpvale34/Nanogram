@@ -216,12 +216,7 @@ class NanoLobby extends StatelessWidget {
                               size: 30,
                             ),
                             title: Text(
-                              access.active
-                                  ? context.tr(
-                                      'Premium aktif',
-                                      'Premium active',
-                                    )
-                                  : 'Premium',
+                              context.tr('Premium Shop', 'Premium Shop'),
                               style: const TextStyle(
                                 color: cocoa,
                                 fontWeight: FontWeight.w900,
@@ -229,8 +224,8 @@ class NanoLobby extends StatelessWidget {
                             ),
                             subtitle: Text(
                               context.tr(
-                                'Balo maskeleri ve blok kaplamaları',
-                                'Masquerade masks and block skins',
+                                'Kediler, takılar ve kaplamalar',
+                                'Cats, accessories & skins',
                               ),
                               style: const TextStyle(
                                 color: cocoa,
