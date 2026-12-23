@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/language.dart';
-import 'campaign.dart';
 import 'league.dart';
 
 const _apkChannel = MethodChannel('com.nanodoku.app/share');
@@ -109,7 +108,7 @@ Future<void> shareGame(BuildContext context) async {
 }
 
 Future<bool> confirmClearScore(BuildContext context, League league) async {
-  final name = playerName(context, league.save.player);
+  final name = league.save.label(context);
   final points = league.points;
   final confirmed = await showDialog<bool>(
     context: context,

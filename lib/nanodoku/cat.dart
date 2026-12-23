@@ -46,6 +46,73 @@ class Pendant extends StatelessWidget {
   }
 }
 
+class WingPainter extends CustomPainter {
+  const WingPainter(this.style);
+  final int style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final colors = switch (style) {
+      2 => const [Color(0xfffff6bd), Color(0xffffba3d), Color(0xffe46628)],
+      3 => const [Color(0xfff1ccff), Color(0xffb17ef8), Color(0xff6841c5)],
+      4 => const [Color(0xffcaffdd), Color(0xff33d9bd), Color(0xff1467ac)],
+      5 => const [Color(0xffffe5fa), Color(0xffff81ba), Color(0xffa33473)],
+      _ => const [Colors.white, Color(0xffa2e8ff), Color(0xff559bea)],
+    };
+    canvas.save();
+    canvas.scale(size.width / 100, size.height / 100);
+    for (final side in [-1.0, 1.0]) {
+      canvas.save();
+      canvas.translate(50, 50);
+      canvas.scale(side, 1);
+      for (var i = 2; i >= 0; i--) {
+        canvas.save();
+        canvas.translate(24, 8);
+        final factor = i == 0
+            ? 1.0
+            : i == 1
+            ? .60
+            : .49;
+        canvas.scale(factor, factor);
+        canvas.rotate(i * (style >= 3 ? .71 : .54));
+        final plume = Path()
+          ..moveTo(-8, 3)
+          ..cubicTo(0, -16, 16, -18, 24, -36)
+          ..cubicTo(27, -10, 16, 5, -8, 9)
+          ..close();
+        final shader = LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: colors,
+        ).createShader(plume.getBounds());
+        canvas.drawPath(plume, Paint()..shader = shader);
+        canvas.drawPath(
+          plume,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = colors.first,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, 4)
+            ..quadraticBezierTo(15, -7, 20, -22),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..color = colors.first,
+        );
+        canvas.restore();
+      }
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(WingPainter old) => old.style != style;
+}
+
 /// One cached 3×2 atlas for the island, collection and every board cell.
 class Tabby extends StatelessWidget {
   const Tabby({
@@ -54,10 +121,11 @@ class Tabby extends StatelessWidget {
     this.happy = false,
     this.index = 0,
     this.charm = 0,
+    this.wings = 0,
   });
   final double size;
   final bool happy;
-  final int index, charm;
+  final int index, charm, wings;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -65,24 +133,31 @@ class Tabby extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        ClipRect(
-          child: OverflowBox(
-            minWidth: size * 3,
-            maxWidth: size * 3,
-            minHeight: size * 2,
-            maxHeight: size * 2,
-            alignment: Alignment(index % 3 - 1.0, index < 3 ? -1 : 1),
-            child: Image.asset(
-              'assets/nanodoku/kittens.png',
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
+        if (wings > 0) CustomPaint(painter: WingPainter(wings)),
+        Transform.scale(
+          scale: wings > 0 ? .66 : 1,
+          alignment: const Alignment(0, .25),
+          child: ClipRect(
+            child: OverflowBox(
+              minWidth: size * 3,
+              maxWidth: size * 3,
+              minHeight: size * 2,
+              maxHeight: size * 2,
+              alignment: Alignment(index % 3 - 1.0, index < 3 ? -1 : 1),
+              child: Image.asset(
+                'assets/nanodoku/kittens.png',
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium,
+                excludeFromSemantics: true,
+              ),
             ),
           ),
         ),
         if (charm > 0)
           Align(
-            alignment: Alignment.bottomCenter,
+            alignment: wings > 0
+                ? const Alignment(0, .69)
+                : Alignment.bottomCenter,
             child: Pendant(charm, size * .245),
           ),
         if (happy)
@@ -106,10 +181,11 @@ class IslandPortrait extends StatelessWidget {
     required this.island,
     required this.height,
     required this.charm,
+    this.wings = 0,
   });
   final Island island;
   final double height;
-  final int charm;
+  final int charm, wings;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -144,6 +220,7 @@ class IslandPortrait extends StatelessWidget {
                   index: island.index,
                   size: box.maxHeight * .78,
                   charm: charm,
+                  wings: wings,
                 ),
               ),
             ],

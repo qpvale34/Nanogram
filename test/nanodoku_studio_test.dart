@@ -85,7 +85,7 @@ void main() {
       });
     }
 
-    await capture('islands');
+    await capture('lobby');
     Future<void> tapKey(String id) async {
       final target = find.byKey(ValueKey(id));
       await tester.ensureVisible(target);
@@ -93,11 +93,28 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('nano_settings');
+    await capture('settings');
     await tapKey('nano_share_game');
     expect(find.byKey(const ValueKey('nano_send_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('nano_send_apk')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tapKey('nano_tutorial');
+    await capture('lesson');
+    await back();
+    await back();
+    await tapKey('nano_enter');
+    await capture('new-player');
+    await tester.enterText(find.byKey(const ValueKey('nano_name')), 'Deniz');
+    await tapKey('nano_confirm_name');
+    expect(find.textContaining('Deniz'), findsOneWidget);
+    await capture('islands');
     await tapKey('nano_pet');
     await tapKey('island_route_1');
     expect(find.byKey(const ValueKey('nano_level_7')), findsOneWidget);
@@ -110,24 +127,33 @@ void main() {
     await tapKey('nano_league');
     await capture('standings');
     await tapKey('league_player_');
-    await tester.tap(find.byKey(const ValueKey('nano_collection')));
+    await tapKey('nano_home');
+    await tapKey('nano_premium');
+    await tester.enterText(
+      find.byKey(const ValueKey('nano_premium_code')),
+      '123456',
+    );
+    await tapKey('nano_premium_activate');
+    await tapKey('nano_theme_2');
+    await capture('premium');
+    await back();
+    await tapKey('nano_collection');
+    await tapKey('nano_pick_0');
+    await tapKey('nano_wing_2');
+    await capture('wings');
+    await tester.drag(
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, 1550),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nano_pick_0')));
     await capture('collection');
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nano_tutorial')));
-    await tester.pumpAndSettle();
-    await capture('lesson');
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nano_records')));
-    await tester.pumpAndSettle();
+    await back();
+    await capture('customized');
+    await tapKey('nano_records');
     await capture('records');
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('nano_play')));
-    await tester.pumpAndSettle();
+    await back();
+    await tapKey('nano_enter');
+    await tapKey('nano_play');
     final cell = find.byKey(const ValueKey('nano_cell_24'));
     final y = tester.getCenter(cell).dy;
     expect(find.byType(VoxelTable), findsOneWidget);
@@ -166,6 +192,7 @@ void main() {
       RepaintBoundary(key: key, child: const Nanogram3DApp.nanodoku()),
     );
     await tester.pumpAndSettle();
+    await tapKey('nano_enter');
     await tester.runAsync(() async {
       await precacheImage(
         const AssetImage('assets/nanodoku/paw_cup.png'),

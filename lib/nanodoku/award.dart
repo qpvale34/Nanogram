@@ -265,6 +265,7 @@ class AwardCard extends StatelessWidget {
                           index: journal.favorite ?? Island.of(level).index,
                           size: 160,
                           charm: journal.charm,
+                          wings: journal.wings,
                         ),
                 ),
               ),
@@ -273,7 +274,7 @@ class AwardCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                playerName(context, save.player),
+                save.label(context),
                 maxLines: 1,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,

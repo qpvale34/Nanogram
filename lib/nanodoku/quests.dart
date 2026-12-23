@@ -1,4 +1,5 @@
 import 'campaign.dart';
+import 'premium.dart';
 
 /// One local calendar day per player. Save rewards and their claim bits together.
 class CatJournal {
@@ -71,6 +72,24 @@ class CatJournal {
   void equip(int index) {
     if (canEquip(index)) {
       save.prefs.setInt('nanodoku_journal:charm:${save.key}', index);
+    }
+  }
+
+  bool canEquipWings(int index) => switch (index) {
+    0 || 1 => true,
+    2 || 5 => PremiumAccess(save).active,
+    3 => yarn >= 9,
+    4 => yarn >= 18,
+    _ => false,
+  };
+  int get wings {
+    final pick = save.prefs.getInt('nanodoku_journal:wings:${save.key}') ?? 0;
+    return canEquipWings(pick) ? pick : 0;
+  }
+
+  void equipWings(int index) {
+    if (canEquipWings(index)) {
+      save.prefs.setInt('nanodoku_journal:wings:${save.key}', index);
     }
   }
 }

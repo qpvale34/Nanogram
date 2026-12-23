@@ -5,6 +5,26 @@ import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/league.dart';
 
 void main() {
+  test(
+    'naming a returning guest retains progress and protects the name',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'nanodoku_v1:': <String>['7'],
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final league = League(Campaign(prefs));
+      expect(league.add('  ', nameGuest: true), isFalse);
+      expect(league.add(' Deniz ', nameGuest: true), isTrue);
+      expect(Campaign(prefs).displayName, 'Deniz');
+      expect(Campaign(prefs).current, 7);
+      expect(league.add('deniz'), isFalse);
+      expect(league.add('Mavi'), isTrue);
+      expect(Campaign(prefs).current, 1);
+      League(Campaign(prefs)).select('');
+      expect(Campaign(prefs).displayName, 'Deniz');
+      expect(Campaign(prefs).current, 7);
+    },
+  );
   test('legacy completed levels count toward points', () async {
     SharedPreferences.setMockInitialValues({
       'nanodoku_v1:': ['4'],

@@ -12,6 +12,71 @@ import 'quests.dart';
 const _gold = Color(0xffffd787);
 const _mint = Color(0xff78e9d7);
 
+Future<bool> requestPlayer(
+  BuildContext context,
+  League league, {
+  bool first = false,
+}) async {
+  String name = '';
+  String? error;
+  final created = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (context, refresh) {
+        void submit() {
+          if (!league.add(name, nameGuest: first)) {
+            refresh(
+              () => error = context.tr(
+                'Benzersiz bir ad gir.',
+                'Choose a unique name.',
+              ),
+            );
+            return;
+          }
+          Navigator.pop(dialog, true);
+        }
+
+        return AlertDialog(
+          title: Text(
+            first
+                ? context.tr('Adın ne?', 'What’s your name?')
+                : context.tr('Yeni oyuncu', 'New player'),
+          ),
+          scrollable: true,
+          content: TextField(
+            autofocus: true,
+            key: ValueKey(first ? 'nano_name' : 'league_name'),
+            maxLength: 16,
+            onChanged: (v) => name = v,
+            onSubmitted: (_) => submit(),
+            decoration: InputDecoration(
+              hintText: context.tr('Oyuncu adı', 'Player name'),
+              helperText: context.tr(
+                'Bu ad skor kartında görünür.',
+                'Shown on your scorecard.',
+              ),
+              helperMaxLines: 2,
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(context.tr('Vazgeç', 'Cancel')),
+            ),
+            FilledButton(
+              key: ValueKey(first ? 'nano_confirm_name' : 'league_start'),
+              onPressed: submit,
+              child: Text(context.tr('Başla', 'Start')),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  return created == true;
+}
+
 class Standings extends StatefulWidget {
   const Standings(this.league, {super.key});
   final League league;
@@ -22,53 +87,7 @@ class Standings extends StatefulWidget {
 class _StandingsState extends State<Standings> {
   League get league => widget.league;
   Future<void> _create(BuildContext context) async {
-    String name = '';
-    String? error;
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, refresh) {
-          void submit() {
-            if (!league.add(name)) {
-              refresh(
-                () => error = context.tr(
-                  'Benzersiz bir ad gir.',
-                  'Choose a unique name.',
-                ),
-              );
-              return;
-            }
-            Navigator.pop(dialog, true);
-          }
-
-          return AlertDialog(
-            title: Text(context.tr('Yeni oyuncu', 'New player')),
-            content: TextField(
-              autofocus: true,
-              key: const ValueKey('league_name'),
-              maxLength: 16,
-              onChanged: (v) => name = v,
-              onSubmitted: (_) => submit(),
-              decoration: InputDecoration(
-                hintText: context.tr('Oyuncu adı', 'Player name'),
-                errorText: error,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: Text(context.tr('Vazgeç', 'Cancel')),
-              ),
-              FilledButton(
-                key: const ValueKey('league_start'),
-                onPressed: submit,
-                child: Text(context.tr('Başla', 'Start')),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    final created = await requestPlayer(context, league);
     if (created == true && context.mounted) {
       GameAudio.play('nano_prize');
       Navigator.pop(context);
@@ -116,7 +135,7 @@ class _StandingsState extends State<Standings> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '#${above.length + 1}  ·  ${playerName(context, active)}',
+                        '#${above.length + 1}  ·  ${league.save.label(context)}',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -202,11 +221,12 @@ class _StandingsState extends State<Standings> {
                                       journal.favorite ??
                                       Island.of(level).index,
                                   charm: journal.charm,
+                                  wings: journal.wings,
                                 ),
                               ],
                             ),
                             title: Text(
-                              playerName(context, id),
+                              save.label(context),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

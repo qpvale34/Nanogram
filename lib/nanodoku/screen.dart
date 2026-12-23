@@ -14,6 +14,8 @@ import 'quests.dart';
 import '../services/game_audio.dart';
 import 'motion.dart';
 import 'league.dart';
+import 'premium.dart';
+import 'options.dart';
 import 'award.dart';
 
 part 'tutorial.dart';
@@ -101,18 +103,16 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   String _time(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, "0")}';
 
-  Future<void> _teach() async {
+  Future<void> _options() async {
     _watch.stop();
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => const NanoTutorial()),
-    );
+    await showNanoOptions(context);
     if (mounted && !_done) _watch.start();
   }
 
   late SharedPreferences _prefs;
   late String _key;
   late Campaign _save;
+  late PremiumAccess _premium;
   late CatJournal _journal;
   int _earned = 0, _gained = 0;
   bool _personalBest = false;
@@ -145,6 +145,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     _save = Campaign(_prefs);
+    _premium = PremiumAccess(_save);
     _journal = CatJournal(_save);
     _key = widget.daily == null ? _save.key : _save.dailyKey;
     final data = _prefs.getStringList(_key) ?? [];
@@ -384,6 +385,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                     size: side * .95,
                     index: _companion,
                     charm: _journal.charm,
+                    wings: _journal.wings,
                     happy: _won,
                   ),
                 )
@@ -463,7 +465,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             });
           },
     tilted: _tilted,
-    accent: _island.tint,
+    accent: _premium.themeIndex == 0 ? _island.tint : _premium.accent,
     tile: (index, side) => _tile(context, index, side),
   );
 
@@ -618,8 +620,11 @@ class _NanodokuScreenState extends State<NanodokuScreen>
 
   @override
   Widget build(BuildContext context) {
+    final backdrop = _ready && _premium.themeIndex != 0
+        ? _premium.background
+        : _night;
     return Scaffold(
-      backgroundColor: _night,
+      backgroundColor: backdrop,
       appBar: AppBar(
         title: FittedBox(
           fit: BoxFit.scaleDown,
@@ -637,10 +642,10 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         actions: [
           if (_ready)
             IconButton(
-              key: const ValueKey('game_tutorial'),
-              onPressed: _teach,
-              icon: const Icon(Icons.school_outlined),
-              tooltip: context.tr('Nasıl oynanır?', 'How to play'),
+              key: const ValueKey('game_settings'),
+              onPressed: _options,
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: context.tr('Ayarlar', 'Settings'),
             ),
           if (_ready)
             IconButton(
@@ -655,8 +660,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             ),
         ],
         centerTitle: true,
-        backgroundColor: _night,
-        foregroundColor: _aqua,
+        backgroundColor: backdrop,
+        foregroundColor: _ready ? _premium.accent : _aqua,
       ),
       body: !_ready
           ? const Center(child: CircularProgressIndicator())
@@ -691,6 +696,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                       size: 36,
                                       index: _companion,
                                       charm: _journal.charm,
+                                      wings: _journal.wings,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
@@ -735,50 +741,81 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                               const SizedBox(height: 6),
                               _rules(),
                               const SizedBox(height: 10),
-                              _grid(width),
-                              const SizedBox(height: 8),
-                              StreamBuilder<int>(
-                                stream: _ticks,
-                                builder: (context, _) {
-                                  final best = widget.daily == null
-                                      ? NanoRecords(_save).best(_level)
-                                      : null;
-                                  final elapsed = _won
-                                      ? math.max(1, (_ms / 1000).ceil())
-                                      : _ms ~/ 1000;
-                                  return Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.timer_outlined,
-                                        size: 16,
-                                        color: _aqua,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        _time(elapsed),
-                                        style: const TextStyle(
-                                          color: _aqua,
-                                          fontWeight: FontWeight.bold,
+                              if (_premium.showTrail &&
+                                  _focus != null &&
+                                  !quietMotion(context))
+                                Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    _grid(width),
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: TweenAnimationBuilder<double>(
+                                          key: ValueKey('trail_$_focus'),
+                                          tween: Tween(begin: 0, end: 1),
+                                          duration: const Duration(
+                                            milliseconds: 1050,
+                                          ),
+                                          builder: (_, t, _) => CustomPaint(
+                                            painter: _StarTrail(
+                                              t,
+                                              _premium.accent,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      if (best != null) ...[
-                                        const SizedBox(width: 16),
+                                    ),
+                                  ],
+                                )
+                              else
+                                _grid(width),
+                              const SizedBox(height: 8),
+                              if (!_premium.hideTimer || _done)
+                                StreamBuilder<int>(
+                                  stream: _ticks,
+                                  builder: (context, _) {
+                                    final best = widget.daily == null
+                                        ? NanoRecords(_save).best(_level)
+                                        : null;
+                                    final elapsed = _won
+                                        ? math.max(1, (_ms / 1000).ceil())
+                                        : _ms ~/ 1000;
+                                    return Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
                                         const Icon(
-                                          Icons.emoji_events_outlined,
+                                          Icons.timer_outlined,
                                           size: 16,
-                                          color: _gold,
+                                          color: _aqua,
                                         ),
                                         const SizedBox(width: 5),
                                         Text(
-                                          _time(best),
-                                          style: const TextStyle(color: _gold),
+                                          _time(elapsed),
+                                          style: const TextStyle(
+                                            color: _aqua,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
+                                        if (best != null) ...[
+                                          const SizedBox(width: 16),
+                                          const Icon(
+                                            Icons.emoji_events_outlined,
+                                            size: 16,
+                                            color: _gold,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            _time(best),
+                                            style: const TextStyle(
+                                              color: _gold,
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
-                                  );
-                                },
-                              ),
+                                    );
+                                  },
+                                ),
                               if (_won)
                                 Wrap(
                                   alignment: WrapAlignment.center,
@@ -865,4 +902,36 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             ),
     );
   }
+}
+
+class _StarTrail extends CustomPainter {
+  const _StarTrail(this.t, this.color);
+  final double t;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    for (int i = 0; i < 18; i++) {
+      final u = (t * 1.4 - i * .019).clamp(0.0, 1.0);
+      final opacity = math.sin(math.pi * u).clamp(0.0, 1.0);
+      final paint = Paint()
+        ..color = (i.isEven ? color : _gold).withValues(alpha: opacity)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      final r = (i.isEven ? 5.0 : 3.0) * opacity;
+      final dy = size.height * (1 - u);
+      final dx = 6 + 12 * math.sin(u * math.pi) + i % 3 * 4;
+      final pos = Offset(i.isEven ? dx : size.width - dx, dy);
+      canvas.drawLine(pos - Offset(r, 0), pos + Offset(r, 0), paint);
+      canvas.drawLine(
+        pos - Offset(0, r * 1.4),
+        pos + Offset(0, r * 1.4),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StarTrail oldDelegate) =>
+      t != oldDelegate.t || color != oldDelegate.color;
 }

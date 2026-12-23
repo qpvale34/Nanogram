@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/board.dart';
 
+import 'support/nano_enter.dart';
+
 void main() {
   testWidgets('daily and normal marks stay separate and persist', (
     tester,
@@ -13,6 +15,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Nanogram3DApp.nanodoku());
     await tester.pumpAndSettle();
+    await enterNanodokuMap(tester);
 
     final playFinder = find.byKey(const ValueKey('nano_play'));
     await tester.ensureVisible(playFinder);
@@ -49,6 +52,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Nanogram3DApp.nanodoku());
     await tester.pumpAndSettle();
+    await enterNanodokuMap(tester);
 
     final playFinder = find.byKey(const ValueKey('nano_play'));
     await tester.ensureVisible(playFinder);
@@ -89,6 +93,7 @@ void main() {
       });
       await tester.pumpWidget(Nanogram3DApp.nanodoku(key: ValueKey(level)));
       await tester.pumpAndSettle();
+      await enterNanodokuMap(tester);
       Future<void> tap(String key) async {
         final target = find.byKey(ValueKey(key));
         await tester.ensureVisible(target);

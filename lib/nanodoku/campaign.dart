@@ -41,6 +41,12 @@ class Campaign {
     : this.forPlayer(prefs, prefs.getString('last_player') ?? '');
   Campaign.forPlayer(this.prefs, this.player) : key = 'nanodoku_v1:$player';
   final String player;
+
+  // Keep the original empty storage ID stable for existing saves.
+  static const ownerKey = 'nanodoku_league:owner';
+  String get displayName =>
+      player.isEmpty ? (prefs.getString(ownerKey) ?? '') : player;
+  String label(BuildContext context) => playerName(context, displayName);
   final SharedPreferences prefs;
   final String key;
   String get dailyKey => 'nanodoku_daily:$key';

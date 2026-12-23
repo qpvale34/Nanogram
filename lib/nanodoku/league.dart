@@ -74,15 +74,21 @@ class League {
     return 1 + totals.values.where((value) => value > totals[player]!).length;
   }
 
-  bool add(String name) {
+  bool add(String name, {bool nameGuest = false}) {
     final id = name.trim();
     final ids = _profiles;
     if (id.isEmpty ||
         id.length > 16 ||
         id.contains(':') ||
         const {'oyuncu 1', 'player 1'}.contains(id.toLowerCase()) ||
+        save.prefs.getString(Campaign.ownerKey)?.toLowerCase() ==
+            id.toLowerCase() ||
         ids.any((p) => p.toLowerCase() == id.toLowerCase())) {
       return false;
+    }
+    if (nameGuest && save.displayName.isEmpty) {
+      save.prefs.setString(Campaign.ownerKey, id);
+      return true;
     }
     save.prefs.setStringList(_roster, [...ids, id]);
     save.prefs.setString('last_player', id);

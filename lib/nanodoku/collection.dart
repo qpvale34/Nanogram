@@ -5,6 +5,7 @@ import '../services/game_audio.dart';
 import 'campaign.dart';
 import 'motion.dart';
 import 'cat.dart';
+import 'premium.dart';
 import 'quests.dart';
 
 const _mint = Color(0xff72f6e1);
@@ -35,6 +36,13 @@ class _CatCollectionState extends State<CatCollection>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _openPremium() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => PremiumPage(widget.journal.save)));
+    if (mounted) setState(() {});
   }
 
   Widget _title(String text, String count) => Padding(
@@ -145,6 +153,12 @@ class _CatCollectionState extends State<CatCollection>
     final tasks = journal.tasks(DateTime.now());
     final selected = journal.favorite;
     final charm = journal.charm;
+    final wings = journal.wings;
+    final isPremium = PremiumAccess(journal.save).active;
+    final previewIndex = selected ?? Island.of(journal.save.unlocked).index;
+    final previewName = selected == null
+        ? context.tr('Her adada kendi kedisi', 'Each island’s cat')
+        : islands[selected].cat;
     final labels = [
       context.tr('Bir bulmaca çöz', 'Solve a puzzle'),
       context.tr('Hatasız bitir', 'Finish without mistakes'),
@@ -174,6 +188,71 @@ class _CatCollectionState extends State<CatCollection>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 8, bottom: 14),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xff14344d), Color(0xff192344)],
+                      ),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(
+                      children: [
+                        Tabby(
+                          size: 84,
+                          happy: true,
+                          index: previewIndex,
+                          charm: charm,
+                          wings: wings,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                previewName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                context.tr('Canlı önizleme', 'Live preview'),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              if (!isPremium) ...[
+                                const SizedBox(height: 8),
+                                FilledButton.tonalIcon(
+                                  onPressed: paid ? _openPremium : null,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _gold.withValues(
+                                      alpha: .18,
+                                    ),
+                                    foregroundColor: _gold,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.workspace_premium_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    context.tr('Premium’a geç', 'Go Premium'),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     decoration: BoxDecoration(
@@ -265,6 +344,7 @@ class _CatCollectionState extends State<CatCollection>
                           size: 68,
                           index: i,
                           charm: open ? charm : 0,
+                          wings: open ? wings : 0,
                         ),
                       ),
                       action: open
@@ -313,6 +393,53 @@ class _CatCollectionState extends State<CatCollection>
                       ),
                       action: open
                           ? () => setState(() => journal.equip(i))
+                          : null,
+                    );
+                  }),
+                  _title(
+                    context.tr('Kanatlar', 'Wings'),
+                    '${[1, 2, 3, 4, 5].where(journal.canEquipWings).length} / 5',
+                  ),
+                  _grid(6, (i) {
+                    final open = journal.canEquipWings(i);
+                    final paid = i == 2 || i == 5;
+                    final wingNames = [
+                      context.tr('Kanatsız', 'None'),
+                      context.tr('Melek', 'Angel'),
+                      context.tr('Altın', 'Golden'),
+                      context.tr('Ametist', 'Amethyst'),
+                      context.tr('Buzul', 'Glacier'),
+                      context.tr('Sakura', 'Sakura'),
+                    ];
+                    return _tile(
+                      id: 'nano_wing_$i',
+                      selected: i == wings,
+                      tint: i == 2 ? _gold : _mint,
+                      label: open
+                          ? wingNames[i]
+                          : paid
+                          ? 'Premium'
+                          : context.tr(
+                              '${i == 3 ? 9 : 18} yumak',
+                              '${i == 3 ? 9 : 18} yarn',
+                            ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: i == 0
+                            ? const Icon(
+                                Icons.block_rounded,
+                                size: 32,
+                                color: Colors.white54,
+                              )
+                            : SizedBox.square(
+                                dimension: 48,
+                                child: CustomPaint(painter: WingPainter(i)),
+                              ),
+                      ),
+                      action: open
+                          ? () => setState(() => journal.equipWings(i))
+                          : paid
+                          ? _openPremium
                           : null,
                     );
                   }),

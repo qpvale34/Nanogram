@@ -7,7 +7,8 @@ import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import 'campaign.dart';
 import 'award.dart';
-import 'sharing.dart';
+import 'lobby.dart';
+import 'premium.dart';
 import 'cat.dart';
 import 'collection.dart';
 import 'quests.dart';
@@ -29,7 +30,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
   Campaign? _save;
   int _index = 0;
   int _pets = 0;
-  bool _playing = false;
+  bool _playing = false, _inside = false;
   bool _paused = false;
   late GameSettings _settings;
 
@@ -113,6 +114,34 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _enter({bool create = false}) async {
+    final save = _save!;
+    GameFeedback.button(context, cue: 'nano_tap');
+    if (create || save.displayName.isEmpty) {
+      final accepted = await requestPlayer(
+        context,
+        League(save),
+        first: save.displayName.isEmpty,
+      );
+      if (!mounted || !accepted) return;
+    }
+    setState(() {
+      _save = Campaign(save.prefs);
+      _index = Island.of(_save!.unlocked).index;
+      _inside = true;
+    });
+  }
+
+  Future<void> _visit(Widget page) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _home() => setState(() => _inside = false);
+
   void _select(int next) {
     if (next < 0 || next >= islands.length) return;
     GameFeedback.button(context, cue: 'nano_tap');
@@ -125,13 +154,23 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     if (save == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (!_inside) {
+      return NanoLobby(
+        save,
+        enter: () => _enter(),
+        create: () => _enter(create: true),
+        players: () => _standings(League(save)),
+        collection: () => _visit(CatCollection(CatJournal(save))),
+        premium: () => _visit(PremiumPage(save)),
+      );
+    }
     final island = islands[_index];
     final current = save.unlocked;
     final league = League(save);
     final totals = league.scores;
     final pts = totals[save.player]!;
     final rank = 1 + totals.values.where((score) => score > pts).length;
-    final player = playerName(context, save.player);
+    final player = save.label(context);
     final islandStars = List.generate(
       island.count,
       (i) => save.stars(island.first + i),
@@ -146,557 +185,573 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final done = journal.completed(today);
     final dailyDone = save.dailyWon(date);
     final streak = NanoRecords(save).streak(date);
-    final tint = island.tint;
-    const navy = Color(0xff071524);
-    return Scaffold(
-      backgroundColor: navy,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(0, -.45),
-            radius: .96,
-            colors: [Color.lerp(navy, tint, .24)!, navy],
+    final premium = PremiumAccess(save);
+    final tint = premium.themeIndex == 0 ? island.tint : premium.accent;
+    final navy = premium.background;
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _home();
+      },
+      child: Scaffold(
+        backgroundColor: navy,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -.45),
+              radius: .96,
+              colors: [Color.lerp(navy, tint, .24)!, navy],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final hero = (box.maxHeight * .25).clamp(134.0, 266.0);
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: box.maxHeight,
-                    minWidth: box.maxWidth,
-                  ),
-                  child: Center(
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.pets_rounded, color: tint),
-                              const SizedBox(width: 10),
-                              const Expanded(
-                                child: FittedBox(
-                                  alignment: Alignment.centerLeft,
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    'NANODOKU',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 2,
-                                      fontSize: 19,
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final hero = (box.maxHeight * .25).clamp(134.0, 266.0);
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: box.maxHeight,
+                      minWidth: box.maxWidth,
+                    ),
+                    child: Center(
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                IconButton(
+                                  key: const ValueKey('nano_home'),
+                                  tooltip: context.tr('Ana menü', 'Main menu'),
+                                  icon: Icon(
+                                    Icons.arrow_back_rounded,
+                                    color: tint,
+                                  ),
+                                  onPressed: _home,
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: FittedBox(
+                                    alignment: Alignment.centerLeft,
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'NANODOKU',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 2,
+                                        fontSize: 19,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('nano_share_game'),
-                                tooltip: context.tr(
-                                  'Oyunu paylaş',
-                                  'Share game',
+                                IconButton(
+                                  key: const ValueKey('nano_premium'),
+                                  tooltip: 'Premium',
+                                  onPressed: () => _visit(PremiumPage(save)),
+                                  icon: const Icon(
+                                    Icons.diamond_rounded,
+                                    color: Color(0xffffd58a),
+                                  ),
                                 ),
-                                icon: const Icon(Icons.share_rounded),
-                                onPressed: () => shareGame(context),
-                              ),
-                              IconButton(
-                                key: const ValueKey('nano_records'),
-                                icon: const Icon(Icons.leaderboard_rounded),
-                                tooltip: context.tr(
-                                  'İstatistikler',
-                                  'Statistics',
+                                IconButton(
+                                  key: const ValueKey('nano_settings'),
+                                  onPressed: () => showNanoOptions(context),
+                                  tooltip: context.tr('Ayarlar', 'Settings'),
+                                  icon: const Icon(Icons.tune_rounded),
                                 ),
-                                onPressed: () => showNanoRecords(context, save),
-                              ),
-                              IconButton(
-                                onPressed: () => showNanoOptions(context),
-                                tooltip: context.tr('Ayarlar', 'Settings'),
-                                icon: const Icon(Icons.tune_rounded),
-                              ),
-                            ],
-                          ),
-                          Material(
-                            color: Colors.white.withValues(alpha: .07),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: InkWell(
-                                    key: const ValueKey('nano_league'),
-                                    borderRadius: BorderRadius.circular(16),
-                                    onTap: () => _standings(league),
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        12,
-                                        8,
-                                        0,
-                                        8,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.emoji_events_rounded,
-                                            color: Color(0xffffd58a),
-                                            size: 22,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '#$rank  $player',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
+                              ],
+                            ),
+                            Material(
+                              color: Colors.white.withValues(alpha: .07),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: InkWell(
+                                      key: const ValueKey('nano_league'),
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () => _standings(league),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          8,
+                                          0,
+                                          8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.emoji_events_rounded,
+                                              color: Color(0xffffd58a),
+                                              size: 22,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '#$rank  $player',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    context.tr(
+                                                      'Sıralama',
+                                                      'Ranks',
+                                                    ),
+                                                    style: TextStyle(
+                                                      color: tint,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Flexible(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  context.tr(
+                                                    '$pts puan',
+                                                    '$pts pts',
+                                                  ),
                                                   style: const TextStyle(
                                                     fontWeight: FontWeight.bold,
+                                                    color: Color(0xffffd58a),
                                                   ),
-                                                ),
-                                                Text(
-                                                  context.tr(
-                                                    'Sıralama',
-                                                    'Ranks',
-                                                  ),
-                                                  style: TextStyle(
-                                                    color: tint,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Flexible(
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                context.tr(
-                                                  '$pts puan',
-                                                  '$pts pts',
-                                                ),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Color(0xffffd58a),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                          Icon(
-                                            Icons.chevron_right_rounded,
-                                            color: tint,
-                                            size: 18,
-                                          ),
-                                        ],
+                                            Icon(
+                                              Icons.chevron_right_rounded,
+                                              color: tint,
+                                              size: 18,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                ScoreActions(
-                                  league,
-                                  onClear: () {
-                                    setState(() {});
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          IslandRouteBar(
-                            current: current,
-                            selected: _index,
-                            onSelect: _select,
-                          ),
-                          Text(
-                            context.tr(
-                              'ADA ${_index + 1} / 6    ·    BÖLÜM ${island.first}–${island.last}',
-                              'ISLAND ${_index + 1} / 6    ·    LEVELS ${island.first}–${island.last}',
-                            ),
-                            style: TextStyle(
-                              color: tint,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.3,
-                            ),
-                          ),
-                          Text(
-                            island.name(context),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 27,
-                            ),
-                          ),
-                          GestureDetector(
-                            onHorizontalDragEnd: (d) {
-                              if ((d.primaryVelocity ?? 0).abs() > 80) {
-                                _select(
-                                  _index + (d.primaryVelocity! < 0 ? 1 : -1),
-                                );
-                              }
-                            },
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip: context.tr(
-                                    'Önceki ada',
-                                    'Previous island',
+                                  ScoreActions(
+                                    league,
+                                    onClear: () {
+                                      setState(() {});
+                                    },
                                   ),
-                                  onPressed: _index == 0
-                                      ? null
-                                      : () => _select(_index - 1),
-                                  icon: const Icon(
-                                    Icons.chevron_left_rounded,
-                                    size: 30,
+                                ],
+                              ),
+                            ),
+                            IslandRouteBar(
+                              current: current,
+                              selected: _index,
+                              onSelect: _select,
+                            ),
+                            Text(
+                              context.tr(
+                                'ADA ${_index + 1} / 6    ·    BÖLÜM ${island.first}–${island.last}',
+                                'ISLAND ${_index + 1} / 6    ·    LEVELS ${island.first}–${island.last}',
+                              ),
+                              style: TextStyle(
+                                color: tint,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.3,
+                              ),
+                            ),
+                            Text(
+                              island.name(context),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 27,
+                              ),
+                            ),
+                            GestureDetector(
+                              onHorizontalDragEnd: (d) {
+                                if ((d.primaryVelocity ?? 0).abs() > 80) {
+                                  _select(
+                                    _index + (d.primaryVelocity! < 0 ? 1 : -1),
+                                  );
+                                }
+                              },
+                              child: Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: context.tr(
+                                      'Önceki ada',
+                                      'Previous island',
+                                    ),
+                                    onPressed: _index == 0
+                                        ? null
+                                        : () => _select(_index - 1),
+                                    icon: const Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 30,
+                                    ),
                                   ),
-                                ),
-                                Expanded(
-                                  child: AnimatedSwitcher(
-                                    duration: quietMotion(context)
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 240),
-                                    child: Reaction(
-                                      Beat.arrival,
-                                      key: ValueKey(_index),
-                                      child: Semantics(
-                                        button: true,
-                                        label: context.tr('Sev', 'Pet'),
-                                        child: GestureDetector(
-                                          key: const ValueKey('nano_pet'),
-                                          onTap: () {
-                                            GameAudio.play('nano_cat');
-                                            setState(() => _pets++);
-                                          },
-                                          child: Reaction(
-                                            Beat.rescue,
-                                            key: ValueKey(_pets),
-                                            seed: _pets,
-                                            child: IslandPortrait(
-                                              island: island,
-                                              height: hero,
-                                              charm: locked ? 0 : journal.charm,
+                                  Expanded(
+                                    child: AnimatedSwitcher(
+                                      duration: quietMotion(context)
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 240),
+                                      child: Reaction(
+                                        Beat.arrival,
+                                        key: ValueKey(_index),
+                                        child: Semantics(
+                                          button: true,
+                                          label: context.tr('Sev', 'Pet'),
+                                          child: GestureDetector(
+                                            key: const ValueKey('nano_pet'),
+                                            onTap: () {
+                                              GameAudio.play('nano_cat');
+                                              setState(() => _pets++);
+                                            },
+                                            child: Reaction(
+                                              Beat.rescue,
+                                              key: ValueKey(_pets),
+                                              seed: _pets,
+                                              child: IslandPortrait(
+                                                wings: locked
+                                                    ? 0
+                                                    : journal.wings,
+                                                island: island,
+                                                height: hero,
+                                                charm: locked
+                                                    ? 0
+                                                    : journal.charm,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                IconButton(
-                                  tooltip: context.tr(
-                                    'Sonraki ada',
-                                    'Next island',
+                                  IconButton(
+                                    tooltip: context.tr(
+                                      'Sonraki ada',
+                                      'Next island',
+                                    ),
+                                    onPressed: _index == islands.length - 1
+                                        ? null
+                                        : () => _select(_index + 1),
+                                    icon: const Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 30,
+                                    ),
                                   ),
-                                  onPressed: _index == islands.length - 1
-                                      ? null
-                                      : () => _select(_index + 1),
-                                  icon: const Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 30,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    locked
+                                        ? context.tr(
+                                            'Önce ${island.first - 1}. bölümü bitir',
+                                            'Finish level ${island.first - 1} first',
+                                          )
+                                        : complete
+                                        ? context.tr(
+                                            '${island.cat} kurtuldu · $finished/${island.count}',
+                                            '${island.cat} rescued · $finished/${island.count}',
+                                          )
+                                        : context.tr(
+                                            '${island.cat} · $finished/${island.count} bölüm bitti',
+                                            '${island.cat} · $finished/${island.count} cleared',
+                                          ),
+                                    style: TextStyle(
+                                      color: tint,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: Color(0xffffcf75),
+                                  size: 19,
+                                ),
+                                Text(
+                                  '$islandStars/${island.count * 3}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
+                            const SizedBox(height: 7),
+                            TweenAnimationBuilder<double>(
+                              key: ValueKey('meter_$_index'),
+                              tween: Tween(
+                                begin: 0,
+                                end: finished / island.count,
+                              ),
+                              duration: quietMotion(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 600),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, value, _) => LinearProgressIndicator(
+                                value: value,
+                                minHeight: 6,
+                                borderRadius: BorderRadius.circular(6),
+                                color: tint,
+                                backgroundColor: Colors.white12,
+                              ),
+                            ),
+                            const SizedBox(height: 13),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                key: const ValueKey('nano_play'),
+                                onPressed: locked || complete && !endless
+                                    ? () => _select(Island.of(current).index)
+                                    : () => _open(),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: tint,
+                                  foregroundColor: navy,
+                                  minimumSize: const Size(0, 54),
+                                ),
+                                icon: Icon(
                                   locked
+                                      ? Icons.turn_left_rounded
+                                      : Icons.play_arrow_rounded,
+                                ),
+                                label: Text(
+                                  locked || complete && !endless
                                       ? context.tr(
-                                          'Önce ${island.first - 1}. bölümü bitir',
-                                          'Finish level ${island.first - 1} first',
+                                          'Aktif adaya dön',
+                                          'Back to active island',
                                         )
-                                      : complete
+                                      : endless
                                       ? context.tr(
-                                          '${island.cat} kurtuldu · $finished/${island.count}',
-                                          '${island.cat} rescued · $finished/${island.count}',
+                                          'Sonsuz • $current',
+                                          'Endless • $current',
                                         )
                                       : context.tr(
-                                          '${island.cat} · $finished/${island.count} bölüm bitti',
-                                          '${island.cat} · $finished/${island.count} cleared',
+                                          'Oyna  •  Bölüm $current',
+                                          'Play  •  Level $current',
                                         ),
-                                  style: TextStyle(
-                                    color: tint,
-                                    fontWeight: FontWeight.w700,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                               ),
-                              const Icon(
-                                Icons.star_rounded,
-                                color: Color(0xffffcf75),
-                                size: 19,
-                              ),
-                              Text(
-                                '$islandStars/${island.count * 3}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-                          TweenAnimationBuilder<double>(
-                            key: ValueKey('meter_$_index'),
-                            tween: Tween(
-                              begin: 0,
-                              end: finished / island.count,
                             ),
-                            duration: quietMotion(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 600),
-                            curve: Curves.easeOutCubic,
-                            builder: (_, value, _) => LinearProgressIndicator(
-                              value: value,
-                              minHeight: 6,
-                              borderRadius: BorderRadius.circular(6),
-                              color: tint,
-                              backgroundColor: Colors.white12,
-                            ),
-                          ),
-                          const SizedBox(height: 13),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              key: const ValueKey('nano_play'),
-                              onPressed: locked || complete && !endless
-                                  ? () => _select(Island.of(current).index)
-                                  : () => _open(),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: tint,
-                                foregroundColor: navy,
-                                minimumSize: const Size(0, 54),
-                              ),
-                              icon: Icon(
-                                locked
-                                    ? Icons.turn_left_rounded
-                                    : Icons.play_arrow_rounded,
-                              ),
-                              label: Text(
-                                locked || complete && !endless
-                                    ? context.tr(
-                                        'Aktif adaya dön',
-                                        'Back to active island',
-                                      )
-                                    : endless
-                                    ? context.tr(
-                                        'Sonsuz • $current',
-                                        'Endless • $current',
-                                      )
-                                    : context.tr(
-                                        'Oyna  •  Bölüm $current',
-                                        'Play  •  Level $current',
-                                      ),
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          if (current > islands.last.last)
-                            TextButton.icon(
-                              key: const ValueKey('nano_trophy'),
-                              onPressed: () =>
-                                  AwardPage.open(context, save, trophy: true),
-                              icon: Image.asset(
-                                'assets/nanodoku/paw_cup.png',
-                                width: 32,
-                                height: 32,
-                              ),
-                              label: Text(
-                                context.tr('Altın Pati kupam', 'My Golden Paw'),
-                                style: const TextStyle(
-                                  color: Color(0xffffd77c),
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('nano_daily'),
-                            onPressed: () => _open(daily: true),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 46),
-                              foregroundColor: const Color(0xffffd58a),
-                            ),
-                            icon: Icon(
-                              dailyDone
-                                  ? Icons.task_alt_rounded
-                                  : Icons.calendar_month_rounded,
-                            ),
-                            label: Text(
-                              streak > 0
-                                  ? context.tr(
-                                      'Günün bulmacası · $streak gün seri',
-                                      'Daily puzzle · $streak day streak',
-                                    )
-                                  : '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
-                            ),
-                          ),
-                          Wrap(
-                            alignment: WrapAlignment.spaceEvenly,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
+                            const SizedBox(height: 10),
+                            if (current > islands.last.last)
                               TextButton.icon(
-                                key: const ValueKey('nano_collection'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xffffd58a),
-                                ),
-                                onPressed: () async {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => CatCollection(journal),
-                                    ),
-                                  );
-                                  if (mounted) setState(() {});
-                                },
-                                icon: Icon(
-                                  done == 3
-                                      ? Icons.task_alt_rounded
-                                      : Icons.pets_rounded,
-                                  size: 19,
+                                key: const ValueKey('nano_trophy'),
+                                onPressed: () =>
+                                    AwardPage.open(context, save, trophy: true),
+                                icon: Image.asset(
+                                  'assets/nanodoku/paw_cup.png',
+                                  width: 32,
+                                  height: 32,
                                 ),
                                 label: Text(
                                   context.tr(
-                                    'Kedi evi · $done/3',
-                                    'Cat house · $done/3',
+                                    'Altın Pati kupam',
+                                    'My Golden Paw',
+                                  ),
+                                  style: const TextStyle(
+                                    color: Color(0xffffd77c),
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
-                              TextButton.icon(
-                                key: const ValueKey('nano_tutorial'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: tint,
-                                ),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const NanoTutorial(),
+                            OutlinedButton.icon(
+                              key: const ValueKey('nano_daily'),
+                              onPressed: () => _open(daily: true),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 46),
+                                foregroundColor: const Color(0xffffd58a),
+                              ),
+                              icon: Icon(
+                                dailyDone
+                                    ? Icons.task_alt_rounded
+                                    : Icons.calendar_month_rounded,
+                              ),
+                              label: Text(
+                                streak > 0
+                                    ? context.tr(
+                                        'Günün bulmacası · $streak gün seri',
+                                        'Daily puzzle · $streak day streak',
+                                      )
+                                    : '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
+                              ),
+                            ),
+                            Wrap(
+                              alignment: WrapAlignment.spaceEvenly,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                TextButton.icon(
+                                  key: const ValueKey('nano_collection'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xffffd58a),
+                                  ),
+                                  onPressed: () =>
+                                      _visit(CatCollection(journal)),
+                                  icon: Icon(
+                                    done == 3
+                                        ? Icons.task_alt_rounded
+                                        : Icons.pets_rounded,
+                                    size: 19,
+                                  ),
+                                  label: Text(
+                                    context.tr(
+                                      'Kedi evi · $done/3',
+                                      'Cat house · $done/3',
+                                    ),
                                   ),
                                 ),
-                                icon: const Icon(Icons.school_rounded),
-                                label: Text(
-                                  context.tr('Nasıl oynanır?', 'How to play'),
+                                TextButton.icon(
+                                  key: const ValueKey('nano_records'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: tint,
+                                  ),
+                                  onPressed: () =>
+                                      showNanoRecords(context, save),
+                                  icon: const Icon(
+                                    Icons.workspace_premium_rounded,
+                                    size: 19,
+                                  ),
+                                  label: Text(
+                                    context.tr(
+                                      'Kayıtlar ve rozetler',
+                                      'Records & badges',
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          LayoutBuilder(
-                            builder: (_, limits) {
-                              final cols = limits.maxWidth < 335 ? 5 : 6;
-                              final width =
-                                  (limits.maxWidth - (cols - 1) * 7) / cols;
-                              return Wrap(
-                                spacing: 7,
-                                runSpacing: 8,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  for (
-                                    int level = island.first;
-                                    level <= island.last;
-                                    level++
-                                  )
-                                    SizedBox(
-                                      width: width,
-                                      height: 56,
-                                      child: Material(
-                                        color: level == current
-                                            ? tint
-                                            : const Color(0xff162c40),
-                                        borderRadius: BorderRadius.circular(15),
-                                        child: InkWell(
-                                          key: ValueKey('nano_level_$level'),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            LayoutBuilder(
+                              builder: (_, limits) {
+                                final cols = limits.maxWidth < 335 ? 5 : 6;
+                                final width =
+                                    (limits.maxWidth - (cols - 1) * 7) / cols;
+                                return Wrap(
+                                  spacing: 7,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    for (
+                                      int level = island.first;
+                                      level <= island.last;
+                                      level++
+                                    )
+                                      SizedBox(
+                                        width: width,
+                                        height: 56,
+                                        child: Material(
+                                          color: level == current
+                                              ? tint
+                                              : const Color(0xff162c40),
                                           borderRadius: BorderRadius.circular(
                                             15,
                                           ),
-                                          onTap: level > current
-                                              ? null
-                                              : () => _open(
-                                                  replay: level < current
-                                                      ? level
-                                                      : null,
-                                                ),
-                                          child: Center(
-                                            child: level > current
-                                                ? Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    children: [
-                                                      Text(
-                                                        '$level',
-                                                        style: const TextStyle(
-                                                          color: Colors.white60,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                      const Icon(
-                                                        Icons
-                                                            .lock_outline_rounded,
-                                                        size: 12,
-                                                        color: Colors.white38,
-                                                      ),
-                                                    ],
-                                                  )
-                                                : Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Text(
-                                                        '$level',
-                                                        style: TextStyle(
-                                                          color:
-                                                              level == current
-                                                              ? navy
-                                                              : Colors.white,
-                                                          fontSize: 17,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                        ),
-                                                      ),
-                                                      if (level < current)
-                                                        StarRating(
-                                                          stars: save.stars(
-                                                            level,
-                                                          ),
-                                                          size: 11,
-                                                        ),
-                                                    ],
+                                          child: InkWell(
+                                            key: ValueKey('nano_level_$level'),
+                                            borderRadius: BorderRadius.circular(
+                                              15,
+                                            ),
+                                            onTap: level > current
+                                                ? null
+                                                : () => _open(
+                                                    replay: level < current
+                                                        ? level
+                                                        : null,
                                                   ),
+                                            child: Center(
+                                              child: level > current
+                                                  ? Column(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                      children: [
+                                                        Text(
+                                                          '$level',
+                                                          style:
+                                                              const TextStyle(
+                                                                color: Colors
+                                                                    .white60,
+                                                                fontSize: 14,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                        ),
+                                                        const Icon(
+                                                          Icons
+                                                              .lock_outline_rounded,
+                                                          size: 12,
+                                                          color: Colors.white38,
+                                                        ),
+                                                      ],
+                                                    )
+                                                  : Column(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Text(
+                                                          '$level',
+                                                          style: TextStyle(
+                                                            color:
+                                                                level == current
+                                                                ? navy
+                                                                : Colors.white,
+                                                            fontSize: 17,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                          ),
+                                                        ),
+                                                        if (level < current)
+                                                          StarRating(
+                                                            stars: save.stars(
+                                                              level,
+                                                            ),
+                                                            size: 11,
+                                                          ),
+                                                      ],
+                                                    ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 13),
-                          Text(
-                            context.tr(
-                              '3 yıldız için hatasız ve ipucusuz çöz.',
-                              'Solve without mistakes or hints for 3 stars.',
+                                  ],
+                                );
+                              },
                             ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
+                            const SizedBox(height: 13),
+                            Text(
+                              context.tr(
+                                '3 yıldız için hatasız ve ipucusuz çöz.',
+                                'Solve without mistakes or hints for 3 stars.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

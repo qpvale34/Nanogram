@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 import '../settings/game_settings.dart';
+import 'screen.dart';
+import 'sharing.dart';
 
-void showNanoOptions(BuildContext context) {
-  showModalBottomSheet<void>(
+Future<void> showNanoOptions(BuildContext context) async {
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: const Color(0xFF0F172A),
@@ -43,7 +45,7 @@ class _NanoOptionsSheet extends StatelessWidget {
               ),
             ),
             Text(
-              context.tr('Seçenekler', 'Options'),
+              context.tr('Ayarlar', 'Settings'),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -51,6 +53,26 @@ class _NanoOptionsSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              key: const ValueKey('nano_tutorial'),
+              leading: const Icon(Icons.school_rounded, color: _mint),
+              title: Text(context.tr('Nasıl oynanır?', 'How to play')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const NanoTutorial()),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              key: const ValueKey('nano_share_game'),
+              leading: const Icon(Icons.share_rounded, color: _mint),
+              title: Text(context.tr('Oyunu paylaş', 'Share game')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => shareGame(context),
+            ),
+            const Divider(color: Colors.white12),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               activeThumbColor: _mint,

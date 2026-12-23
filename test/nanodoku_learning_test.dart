@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/nano_enter.dart';
+
 void main() {
   testWidgets(
     'tutorial completes 7 steps, creates no campaign prefs, opens records modal',
@@ -10,6 +12,11 @@ void main() {
       SharedPreferences.setMockInitialValues({});
 
       await tester.pumpWidget(const Nanogram3DApp.nanodoku());
+      await tester.pumpAndSettle();
+
+      final settingsButton = find.byKey(const ValueKey('nano_settings'));
+      await tester.ensureVisible(settingsButton);
+      await tester.tap(settingsButton);
       await tester.pumpAndSettle();
 
       final tutorialButton = find.byKey(const ValueKey('nano_tutorial'));
@@ -35,6 +42,9 @@ void main() {
       await tester.tap(doneButton);
       await tester.pumpAndSettle();
 
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
       final prefs = await SharedPreferences.getInstance();
       expect(
         prefs.getKeys().where((k) => k.startsWith('nanodoku_v1:')),
@@ -55,6 +65,7 @@ void main() {
 
     await tester.pumpWidget(const Nanogram3DApp.nanodoku());
     await tester.pumpAndSettle();
+    await enterNanodokuMap(tester);
 
     final playButton = find.byKey(const ValueKey('nano_play'));
     await tester.ensureVisible(playButton);
