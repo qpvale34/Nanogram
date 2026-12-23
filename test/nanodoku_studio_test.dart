@@ -83,6 +83,25 @@ void main() {
     }
 
     await capture('islands');
+    Future<void> tapKey(String id) async {
+      final target = find.byKey(ValueKey(id));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('nano_pet');
+    await tapKey('island_route_1');
+    expect(find.byKey(const ValueKey('nano_level_7')), findsOneWidget);
+    await tapKey('island_route_0');
+    await tapKey('nano_league');
+    await tapKey('league_add');
+    await tester.enterText(find.byKey(const ValueKey('league_name')), 'Mavi');
+    await tapKey('league_start');
+    expect(find.textContaining('Mavi'), findsOneWidget);
+    await tapKey('nano_league');
+    await capture('standings');
+    await tapKey('league_player_');
     await tester.tap(find.byKey(const ValueKey('nano_collection')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nano_pick_0')));

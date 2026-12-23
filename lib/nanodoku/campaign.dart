@@ -34,8 +34,10 @@ const islands = [
 
 /// Keep the existing player's save and an independent, replaceable daily slot.
 class Campaign {
-  Campaign(this.prefs)
-    : key = 'nanodoku_v1:${prefs.getString('last_player') ?? ''}';
+  Campaign(SharedPreferences prefs)
+    : this.forPlayer(prefs, prefs.getString('last_player') ?? '');
+  Campaign.forPlayer(this.prefs, this.player) : key = 'nanodoku_v1:$player';
+  final String player;
   final SharedPreferences prefs;
   final String key;
   String get dailyKey => 'nanodoku_daily:$key';
@@ -48,6 +50,20 @@ class Campaign {
 
   int stars(int level) =>
       prefs.getInt('$_scores$level') ?? (level < current ? 1 : 0);
+  // Legacy saves grant one star for earlier stages without a score entry.
+  int get totalStars {
+    final prior = current - 1;
+    var total = prior;
+    for (final k in prefs.getKeys()) {
+      if (!k.startsWith(_scores)) continue;
+      final level = int.tryParse(k.substring(_scores.length));
+      if (level != null && level > 0) {
+        total += stars(level) - (level <= prior ? 1 : 0);
+      }
+    }
+    return total;
+  }
+
   int get unlocked => current + (stars(current) > 0 ? 1 : 0);
   void complete(int level, int score) {
     if (score > stars(level)) prefs.setInt('$_scores$level', score);

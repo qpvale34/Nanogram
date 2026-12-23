@@ -11,6 +11,9 @@ import 'board.dart';
 import 'cat.dart';
 import 'records.dart';
 import 'quests.dart';
+import '../services/game_audio.dart';
+import 'motion.dart';
+import 'league.dart';
 
 part 'tutorial.dart';
 
@@ -52,11 +55,18 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _change(action);
     if (before.length != _marks.length || !before.containsAll(_marks)) {
       _history.add(before);
+      if (!_markClock.isRunning || _markClock.elapsedMilliseconds > 75) {
+        _markClock
+          ..reset()
+          ..start();
+        GameAudio.play('nano_mark');
+      }
     }
   }
 
   void _undo() {
     if (_history.isEmpty) return;
+    GameAudio.play('nano_tap');
     _change(() {
       _marks
         ..clear()
@@ -103,7 +113,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   late String _key;
   late Campaign _save;
   late CatJournal _journal;
-  int _earned = 0;
+  int _earned = 0, _gained = 0;
+  bool _personalBest = false;
+  final _markClock = Stopwatch();
   int get _companion => _journal.favorite ?? _island.index;
   bool _tilted = true, _usedHint = false;
   bool get _single => widget.replay != null || widget.daily != null;
@@ -199,22 +211,26 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             flawless: _misses.isEmpty,
             unaided: !_usedHint,
           );
-          NanoRecords(_save).win(
-            level: _level,
-            seconds: math.max(1, (_ms / 1000).ceil()),
-            daily: widget.daily,
-          );
-          if (widget.daily != null) {
-            _prefs.setInt('won:${_save.dailyKey}', _level);
-          } else {
-            _save.complete(_level, _stars);
-          }
+          final seconds = math.max(1, (_ms / 1000).ceil());
+          final records = NanoRecords(_save);
+          final prior = widget.daily == null ? records.best(_level) : null;
+          _personalBest = prior != null && seconds < prior;
+          records.win(level: _level, seconds: seconds, daily: widget.daily);
+          _gained = League(_save)
+              .record(level: _level, stars: _stars, daily: widget.daily);
         }
-        GameFeedback.confirmPlacement(context);
+        GameFeedback.confirmPlacement(
+          context,
+          cue: _cleared
+              ? 'nano_island'
+              : _won
+              ? 'nano_win'
+              : 'nano_cat',
+        );
       } else {
         _misses.add(i);
         if (_done) _watch.stop();
-        GameFeedback.rejectPlacement(context);
+        GameFeedback.rejectPlacement(context, cue: 'nano_miss');
       }
     });
   }
@@ -231,12 +247,15 @@ class _NanodokuScreenState extends State<NanodokuScreen>
       ..start();
     _misses.clear();
     _earned = 0;
+    _gained = 0;
+    _personalBest = false;
     _usedHint = false;
     _focus = null;
     _hint = null;
   }
 
   void _advance() {
+    GameAudio.play('nano_tap');
     if (_won && (_single || _cleared)) {
       Navigator.maybePop(context);
       return;
@@ -320,7 +339,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         onDoubleTap: locked ? null : () => _guess(i),
         onLongPress: locked ? null : () => _guess(i),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 165),
+          duration: quietMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 165),
           margin: const EdgeInsets.all(1.6),
           decoration: BoxDecoration(
             color: faded || miss
@@ -350,31 +371,50 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             alignment: Alignment.center,
             children: [
               if (cat)
-                Tabby(
-                  key: ValueKey('nano_cat_$i'),
-                  size: side * .95,
-                  index: _companion,
-                  charm: _journal.charm,
-                  happy: _won,
+                Reaction(
+                  _won ? Beat.reward : Beat.rescue,
+                  key: ValueKey('rescue_${i}_$_won'),
+                  seed: i,
+                  child: Tabby(
+                    key: ValueKey('nano_cat_$i'),
+                    size: side * .95,
+                    index: _companion,
+                    charm: _journal.charm,
+                    happy: _won,
+                  ),
                 )
               else if (hint)
-                Icon(
-                  Icons.question_mark_rounded,
-                  size: side * .60,
-                  color: _night,
+                Reaction(
+                  Beat.hint,
+                  key: const ValueKey('hint'),
+                  child: Icon(
+                    Icons.question_mark_rounded,
+                    size: side * .60,
+                    color: _night,
+                  ),
                 )
               else if (miss)
-                Icon(
-                  Icons.cancel_rounded,
-                  size: side * .58,
-                  color: const Color(0xff970b3b),
+                Reaction(
+                  Beat.miss,
+                  key: const ValueKey('miss'),
+                  child: Icon(
+                    Icons.cancel_rounded,
+                    size: side * .58,
+                    color: const Color(0xff970b3b),
+                  ),
                 )
               else if (marked)
-                Icon(
-                  Icons.close_rounded,
-                  key: ValueKey('nano_mark_$i'),
-                  size: side * .54,
-                  color: _night.withValues(alpha: blocked || _won ? .32 : .72),
+                Reaction(
+                  Beat.stamp,
+                  key: const ValueKey('stamp'),
+                  child: Icon(
+                    Icons.close_rounded,
+                    key: ValueKey('nano_mark_$i'),
+                    size: side * .54,
+                    color: _night.withValues(
+                      alpha: blocked || _won ? .32 : .72,
+                    ),
+                  ),
                 ),
               if (_coords && !cat)
                 Positioned(
@@ -513,7 +553,17 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         icon: Icon(_won ? Icons.arrow_forward_rounded : Icons.replay_rounded),
         label: Text(
           _won
-              ? _single || _cleared
+              ? _cleared
+                    ? (_level == 48
+                          ? context.tr(
+                              'Sonsuz mod açıldı',
+                              'Endless mode unlocked',
+                            )
+                          : context.tr(
+                              'Ada ${_island.index + 2} açıldı',
+                              'Island ${_island.index + 2} unlocked',
+                            ))
+                    : _single
                     ? context.tr('Adalara dön', 'Back to islands')
                     : context.tr('Sonraki bölüm', 'Next level')
               : context.tr('Tekrar dene', 'Try again'),
@@ -546,6 +596,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             _hint = _hint == null ? _board.hint(_cats) : null;
             if (_hint != null) {
               _usedHint = true;
+              GameAudio.play('nano_hint');
               _store();
             }
           }),
@@ -575,7 +626,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                 ? context.tr('Günün bulmacası', 'Daily puzzle')
                 : _level > 48
                 ? context.tr('Sonsuz', 'Endless')
-                : _island.name(context),
+                : '${context.tr("Ada", "Island")} ${_island.index + 1} · ${_island.name(context)}',
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
           ),
         ),
@@ -730,12 +781,31 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   spacing: 10,
                                   children: [
-                                    StarRating(stars: _stars, size: 22),
+                                    Reaction(
+                                      Beat.reward,
+                                      child: StarRating(
+                                        stars: _stars,
+                                        size: 22,
+                                      ),
+                                    ),
+                                    if (_gained > 0)
+                                      Text(
+                                        context.tr(
+                                          '+$_gained puan',
+                                          '+$_gained pts',
+                                        ),
+                                        key: const ValueKey('nano_points_gain'),
+                                        style: const TextStyle(
+                                          color: _gold,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                     if (_earned > 0)
                                       Text(
                                         context.tr(
-                                          'Görevler · +$_earned yumak',
-                                          'Quests · +$_earned yarn',
+                                          '+$_earned yumak',
+                                          '+$_earned yarn',
                                         ),
                                         style: const TextStyle(
                                           color: _aqua,
@@ -752,6 +822,11 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                           ? context.tr(
                                               '${_island.cat} kurtuldu!',
                                               '${_island.cat} rescued!',
+                                            )
+                                          : _personalBest
+                                          ? context.tr(
+                                              'Yeni süre rekoru!',
+                                              'New personal best!',
                                             )
                                           : context.tr(
                                               'Tüm kedileri buldun!',

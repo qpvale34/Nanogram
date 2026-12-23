@@ -86,6 +86,7 @@ void main() {
     }
 
     expect(find.byKey(const ValueKey('nano_next')), findsOneWidget);
+    expect(find.textContaining('+300'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nano_next')));
     await tester.pumpAndSettle();

@@ -43,8 +43,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         // Prepare during Flutter startup. Playback still requires resume and
         // the user's volume from the first Dart configuration.
-        currentTrack = "menu"
-        startAmbienceDecode("menu", R.raw.menu_music)
+        currentTrack = "nano_menu"
+        startAmbienceDecode("nano_menu", R.raw.nano_menu)
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
 
@@ -89,6 +89,14 @@ class MainActivity : FlutterActivity() {
         soundPool = pool
 
         val cues = mapOf(
+            "nano_tap" to R.raw.nano_tap,
+            "nano_mark" to R.raw.nano_mark,
+            "nano_cat" to R.raw.nano_cat,
+            "nano_miss" to R.raw.nano_miss,
+            "nano_hint" to R.raw.nano_hint,
+            "nano_win" to R.raw.nano_win,
+            "nano_island" to R.raw.nano_island,
+            "nano_prize" to R.raw.nano_prize,
             "menu_click" to R.raw.menu_click,
             "ore_select" to R.raw.ore_select,
             "placement_suspense" to R.raw.placement_suspense,
@@ -382,6 +390,9 @@ class MainActivity : FlutterActivity() {
                 }
             } else {
                 val resId = when (trackName) {
+                    "nano_menu" -> R.raw.nano_menu
+                    "nano_garden" -> R.raw.nano_garden
+                    "nano_moon" -> R.raw.nano_moon
                     "menu" -> R.raw.menu_music
                     "game2" -> R.raw.ambience_stage2
                     "game3" -> R.raw.ambience_stage3

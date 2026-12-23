@@ -9,6 +9,10 @@ import 'campaign.dart';
 import 'cat.dart';
 import 'collection.dart';
 import 'quests.dart';
+import 'standings.dart';
+import 'league.dart';
+import 'motion.dart';
+import 'route_bar.dart';
 import 'options.dart';
 import 'screen.dart';
 import 'records.dart';
@@ -22,6 +26,7 @@ class IslandMap extends StatefulWidget {
 class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
   Campaign? _save;
   int _index = 0;
+  int _pets = 0;
   bool _playing = false;
   bool _paused = false;
   late GameSettings _settings;
@@ -51,8 +56,8 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     ambience: _playing ? _settings.musicVolume : _settings.menuMusicVolume,
     playing: !_paused,
     track: _playing
-        ? const ['game', 'game2', 'game3', 'game4', 'game5'][_index % 5]
-        : 'menu',
+        ? (_index.isEven ? 'nano_garden' : 'nano_moon')
+        : 'nano_menu',
   );
 
   @override
@@ -73,7 +78,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
   Future<void> _open({int? replay, bool daily = false}) async {
     if (_playing) return;
     _playing = true;
-    GameFeedback.button(context);
+    GameFeedback.button(context, cue: 'nano_tap');
     _audio();
     final date = daily ? Campaign.day(DateTime.now()) : null;
     await Navigator.push(
@@ -90,9 +95,25 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     _audio();
   }
 
+  Future<void> _standings(League league) async {
+    GameFeedback.button(context, cue: 'nano_tap');
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => Standings(league)),
+    );
+    if (!mounted) return;
+    final updated = Campaign(league.save.prefs);
+    if (updated.player != league.save.player) {
+      setState(() {
+        _save = updated;
+        _index = Island.of(updated.unlocked).index;
+      });
+    }
+  }
+
   void _select(int next) {
     if (next < 0 || next >= islands.length) return;
-    GameFeedback.button(context);
+    GameFeedback.button(context, cue: 'nano_tap');
     setState(() => _index = next);
   }
 
@@ -104,6 +125,15 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     }
     final island = islands[_index];
     final current = save.unlocked;
+    final league = League(save);
+    final totals = league.scores;
+    final pts = totals[save.player]!;
+    final rank = 1 + totals.values.where((score) => score > pts).length;
+    final player = playerName(context, save.player);
+    final islandStars = List.generate(
+      island.count,
+      (i) => save.stars(island.first + i),
+    ).fold<int>(0, (a, b) => a + b);
     final locked = current < island.first;
     final complete = current > island.last;
     final endless = complete && island == islands.last;
@@ -129,7 +159,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
-              final hero = (box.maxHeight * .30).clamp(134.0, 266.0);
+              final hero = (box.maxHeight * .25).clamp(134.0, 266.0);
               return SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
@@ -148,12 +178,16 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                               Icon(Icons.pets_rounded, color: tint),
                               const SizedBox(width: 10),
                               const Expanded(
-                                child: Text(
-                                  'NANODOKU',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 2,
-                                    fontSize: 19,
+                                child: FittedBox(
+                                  alignment: Alignment.centerLeft,
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'NANODOKU',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 2,
+                                      fontSize: 19,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -173,16 +207,76 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                               ),
                             ],
                           ),
+                          Material(
+                            color: Colors.white.withValues(alpha: .07),
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              key: const ValueKey('nano_league'),
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _standings(league),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 11,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.emoji_events_rounded,
+                                      color: Color(0xffffd58a),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '#$rank  $player',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      context.tr('$pts puan', '$pts pts'),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xffffd58a),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      context.tr('Sıralama', 'Ranks'),
+                                      style: TextStyle(
+                                        color: tint,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                      color: tint,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IslandRouteBar(
+                            current: current,
+                            selected: _index,
+                            onSelect: _select,
+                          ),
                           Text(
                             context.tr(
-                              'ADA ${_index + 1} / 6',
-                              'ISLAND ${_index + 1} / 6',
+                              'ADA ${_index + 1} / 6    ·    BÖLÜM ${island.first}–${island.last}',
+                              'ISLAND ${_index + 1} / 6    ·    LEVELS ${island.first}–${island.last}',
                             ),
                             style: TextStyle(
                               color: tint,
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 2,
+                              letterSpacing: 1.3,
                             ),
                           ),
                           Text(
@@ -217,14 +311,33 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                 ),
                                 Expanded(
                                   child: AnimatedSwitcher(
-                                    duration: _settings.reducedMotion
+                                    duration: quietMotion(context)
                                         ? Duration.zero
                                         : const Duration(milliseconds: 240),
-                                    child: IslandPortrait(
+                                    child: Reaction(
+                                      Beat.arrival,
                                       key: ValueKey(_index),
-                                      island: island,
-                                      height: hero,
-                                      charm: locked ? 0 : journal.charm,
+                                      child: Semantics(
+                                        button: true,
+                                        label: context.tr('Sev', 'Pet'),
+                                        child: GestureDetector(
+                                          key: const ValueKey('nano_pet'),
+                                          onTap: () {
+                                            GameAudio.play('nano_cat');
+                                            setState(() => _pets++);
+                                          },
+                                          child: Reaction(
+                                            Beat.rescue,
+                                            key: ValueKey(_pets),
+                                            seed: _pets,
+                                            child: IslandPortrait(
+                                              island: island,
+                                              height: hero,
+                                              charm: locked ? 0 : journal.charm,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -245,19 +358,63 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            locked
-                                ? context.tr(
-                                    'Önce ${island.first - 1}. bölümü bitir',
-                                    'Finish level ${island.first - 1} first',
-                                  )
-                                : '${island.cat}   ·   $finished / ${island.count} ${context.tr("bölüm", "levels")}',
-                            style: TextStyle(
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  locked
+                                      ? context.tr(
+                                          'Önce ${island.first - 1}. bölümü bitir',
+                                          'Finish level ${island.first - 1} first',
+                                        )
+                                      : complete
+                                      ? context.tr(
+                                          '${island.cat} kurtuldu · $finished/${island.count}',
+                                          '${island.cat} rescued · $finished/${island.count}',
+                                        )
+                                      : context.tr(
+                                          '${island.cat} · $finished/${island.count} bölüm bitti',
+                                          '${island.cat} · $finished/${island.count} cleared',
+                                        ),
+                                  style: TextStyle(
+                                    color: tint,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.star_rounded,
+                                color: Color(0xffffcf75),
+                                size: 19,
+                              ),
+                              Text(
+                                '$islandStars/${island.count * 3}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          TweenAnimationBuilder<double>(
+                            key: ValueKey('meter_$_index'),
+                            tween: Tween(
+                              begin: 0,
+                              end: finished / island.count,
+                            ),
+                            duration: quietMotion(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 600),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, value, _) => LinearProgressIndicator(
+                              value: value,
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(6),
                               color: tint,
-                              fontWeight: FontWeight.w700,
+                              backgroundColor: Colors.white12,
                             ),
                           ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 13),
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
@@ -406,10 +563,27 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                                 ),
                                           child: Center(
                                             child: level > current
-                                                ? const Icon(
-                                                    Icons.lock_outline_rounded,
-                                                    size: 18,
-                                                    color: Colors.white38,
+                                                ? Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      Text(
+                                                        '$level',
+                                                        style: const TextStyle(
+                                                          color: Colors.white60,
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                      const Icon(
+                                                        Icons
+                                                            .lock_outline_rounded,
+                                                        size: 12,
+                                                        color: Colors.white38,
+                                                      ),
+                                                    ],
                                                   )
                                                 : Column(
                                                     mainAxisSize:

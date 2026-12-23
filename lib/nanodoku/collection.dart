@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
+import '../services/game_audio.dart';
 import 'campaign.dart';
+import 'motion.dart';
 import 'cat.dart';
 import 'quests.dart';
 
@@ -73,7 +75,14 @@ class _CatCollectionState extends State<CatCollection>
         ),
         child: InkWell(
           key: ValueKey(id),
-          onTap: action,
+          onTap: action == null
+              ? null
+              : () {
+                  GameAudio.play(
+                    id.startsWith('nano_pick') ? 'nano_cat' : 'nano_prize',
+                  );
+                  action();
+                },
           borderRadius: BorderRadius.circular(18),
           child: Stack(
             children: [
@@ -81,7 +90,11 @@ class _CatCollectionState extends State<CatCollection>
                 padding: const EdgeInsets.fromLTRB(4, 8, 4, 9),
                 child: Column(
                   children: [
-                    Center(child: child),
+                    Center(
+                      child: selected
+                          ? Reaction(Beat.reward, child: child)
+                          : child,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       label,

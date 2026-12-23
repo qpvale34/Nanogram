@@ -22,26 +22,32 @@ class GameFeedback {
     GameAudio.play('placement_suspense');
   }
 
-  static void confirmPlacement(BuildContext context) {
-    GameAudio.play('snap');
+  static void confirmPlacement(BuildContext context, {String cue = 'snap'}) {
+    GameAudio.play(cue);
     if (GameSettingsScope.of(context).hapticsEnabled) {
       HapticFeedback.lightImpact();
     }
   }
 
-  static void rejectPlacement(BuildContext context) {
-    GameAudio.play('fail_explosion');
+  static void rejectPlacement(
+    BuildContext context, {
+    String cue = 'fail_explosion',
+  }) {
+    GameAudio.play(cue);
     if (GameSettingsScope.of(context).hapticsEnabled) {
       HapticFeedback.heavyImpact();
     }
   }
 
-  static Future<void> button(BuildContext context) async {
+  static Future<void> button(
+    BuildContext context, {
+    String cue = 'menu_click',
+  }) async {
     final settings = GameSettingsScope.of(context);
     if (settings.menuHapticsEnabled) {
       await HapticFeedback.selectionClick();
     }
-    await GameAudio.play('menu_click');
+    await GameAudio.play(cue);
   }
 
   static Future<void> block(BuildContext context) async {

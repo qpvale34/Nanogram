@@ -72,7 +72,10 @@ class _NanoTutorialState extends State<NanoTutorial> {
     setState(() {
       retry = i != target || place == marking;
       if (retry) return;
-      GameFeedback.confirmPlacement(context);
+      GameFeedback.confirmPlacement(
+        context,
+        cue: place ? 'nano_cat' : 'nano_mark',
+      );
       if (place) cats.add(i);
       for (int j = 0; j < board.regions.length; j++) {
         if (step == 1 &&
@@ -111,7 +114,11 @@ class _NanoTutorialState extends State<NanoTutorial> {
         ),
         alignment: Alignment.center,
         child: cat
-            ? Tabby(size: side * .81, happy: finished)
+            ? Reaction(
+                Beat.rescue,
+                seed: index,
+                child: Tabby(size: side * .81, happy: finished),
+              )
             : active
             ? Icon(Icons.touch_app_rounded, color: _night, size: side * .55)
             : crosses.contains(index)
