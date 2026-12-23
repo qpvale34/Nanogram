@@ -88,7 +88,12 @@ void main() {
     expect(find.byKey(const ValueKey('nano_next')), findsOneWidget);
     expect(find.textContaining('+300'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('nano_next')));
+    final next = find.byKey(const ValueKey('nano_next'));
+    expect(
+      tester.getRect(next).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(Scaffold)).bottom),
+    );
+    await tester.tap(next);
     await tester.pumpAndSettle();
 
     expect(find.text('0/5'), findsOneWidget);

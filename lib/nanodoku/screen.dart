@@ -718,7 +718,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                       box.maxWidth - 10,
                       math.max(
                         288.0,
-                        (box.maxHeight - 238) / (_tilted ? 1.06 : 1.12),
+                        (box.maxHeight - 268) / (_tilted ? 1.06 : 1.12),
                       ),
                     ),
                   );
@@ -784,8 +784,10 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              _rules(),
+                              if (!_done || box.maxHeight >= 650) ...[
+                                const SizedBox(height: 6),
+                                _rules(),
+                              ],
                               const SizedBox(height: 10),
                               Stack(
                                 alignment: Alignment.center,
