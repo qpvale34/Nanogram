@@ -379,9 +379,12 @@ class _ModeSelectScreenState extends State<_ModeSelectScreen> {
                       neonColor: _cyan,
                       onTap: () {
                         GameFeedback.button(context);
-                        Navigator.of(context).push<void>(MaterialPageRoute(
-                          builder: (_) => TutorialScreen(hex: widget.hex, hard: _hard),
-                        ));
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                TutorialScreen(hex: widget.hex, hard: _hard),
+                          ),
+                        );
                       },
                     ),
                   ],

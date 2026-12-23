@@ -35,9 +35,15 @@ class PremiumAccess {
     return pass.active;
   }
 
-  static Future<void> showSuccess(BuildContext context, {bool purchase = false, bool renewal = false}) async {
+  static Future<void> showSuccess(
+    BuildContext context, {
+    bool purchase = false,
+    bool renewal = false,
+  }) async {
     GameAudio.play('win_chimes');
-    final reduced = GameSettingsScope.of(context).reducedMotion || MediaQuery.disableAnimationsOf(context);
+    final reduced =
+        GameSettingsScope.of(context).reducedMotion ||
+        MediaQuery.disableAnimationsOf(context);
     await showDialog<void>(
       context: context,
       builder: (ctx) => Stack(
@@ -59,7 +65,11 @@ class PremiumAccess {
                 ),
                 SizedBox(height: 144, child: GoldenHeart(autoRotate: !reduced)),
                 Text(
-                  purchase ? ctx.tr('Satın alma başarılı!', 'Purchase successful!') : renewal ? ctx.tr('Premium yenilendi!', 'Premium renewed!') : ctx.tr('Ödülünü kazandın!', 'You earned a reward!'),
+                  purchase
+                      ? ctx.tr('Satın alma başarılı!', 'Purchase successful!')
+                      : renewal
+                      ? ctx.tr('Premium yenilendi!', 'Premium renewed!')
+                      : ctx.tr('Ödülünü kazandın!', 'You earned a reward!'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
@@ -69,15 +79,27 @@ class PremiumAccess {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  purchase ? ctx.tr('Kalıcı Premium açıldı. İki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.', 'Permanent Premium is active. Progress through all stages and play ad-free in both games.') : ctx.tr(
-                    'Videoyu tamamladın. 30 dakika boyunca iki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.',
-                    'Video complete. Enjoy 30 minutes of ad-free play and access to stage progression in both games.',
-                  ),
+                  purchase
+                      ? ctx.tr(
+                          'Kalıcı Premium açıldı. İki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.',
+                          'Permanent Premium is active. Progress through all stages and play ad-free in both games.',
+                        )
+                      : ctx.tr(
+                          'Videoyu tamamladın. 30 dakika boyunca iki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.',
+                          'Video complete. Enjoy 30 minutes of ad-free play and access to stage progression in both games.',
+                        ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
                 ),
                 const SizedBox(height: 10),
-                Text(ctx.tr('Teşekkürler!', 'Thank you!'), style: const TextStyle(color: _gold, fontSize: 19, fontWeight: FontWeight.w800)),
+                Text(
+                  ctx.tr('Teşekkürler!', 'Thank you!'),
+                  style: const TextStyle(
+                    color: _gold,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 NeonMenuButton(
                   key: const ValueKey('premium_done'),
@@ -278,31 +300,40 @@ class _ActivePremiumPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  pass.permanent ? context.tr('Kalıcı Premium ile iki oyun da reklamsız.', 'Permanent Premium removes ads in both games.') : context.tr(
-                    'Premium süren bitene kadar iki oyun da reklamsız.',
-                    'Both games are ad-free until your pass expires.',
-                  ),
+                  pass.permanent
+                      ? context.tr(
+                          'Kalıcı Premium ile iki oyun da reklamsız.',
+                          'Permanent Premium removes ads in both games.',
+                        )
+                      : context.tr(
+                          'Premium süren bitene kadar iki oyun da reklamsız.',
+                          'Both games are ad-free until your pass expires.',
+                        ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 20),
-                if (!pass.permanent) StreamBuilder<int>(
-                  stream: Stream.periodic(const Duration(seconds: 1), (i) => i),
-                  builder: (context, _) {
-                    final seconds = (pass.remaining.inMilliseconds / 1000)
-                        .ceil()
-                        .clamp(0, 1800);
-                    final time =
-                        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-                    return Text(
-                      context.tr('Kalan süre  $time', 'Time left  $time'),
-                      style: const TextStyle(
-                        color: _gold,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    );
-                  },
-                ),
+                if (!pass.permanent)
+                  StreamBuilder<int>(
+                    stream: Stream.periodic(
+                      const Duration(seconds: 1),
+                      (i) => i,
+                    ),
+                    builder: (context, _) {
+                      final seconds = (pass.remaining.inMilliseconds / 1000)
+                          .ceil()
+                          .clamp(0, 1800);
+                      final time =
+                          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+                      return Text(
+                        context.tr('Kalan süre  $time', 'Time left  $time'),
+                        style: const TextStyle(
+                          color: _gold,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    },
+                  ),
                 const SizedBox(height: 12),
                 const _BenefitsCard(),
                 const SizedBox(height: 24),
@@ -352,9 +383,19 @@ class _UnlockPageState extends State<_UnlockPage> {
         if (mounted) Navigator.pop(context, true);
         return;
       }
-      if (mounted) _error = context.tr('Satın alma tamamlanmadı.', 'Purchase not completed.');
+      if (mounted) {
+        _error = context.tr(
+          'Satın alma tamamlanmadı.',
+          'Purchase not completed.',
+        );
+      }
     } catch (_) {
-      if (mounted) _error = context.tr('Satın alma doğrulanamadı.', 'Could not verify purchase.');
+      if (mounted) {
+        _error = context.tr(
+          'Satın alma doğrulanamadı.',
+          'Could not verify purchase.',
+        );
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -450,10 +491,12 @@ class _UnlockPageState extends State<_UnlockPage> {
               context.tr('Google Play ile satın al', 'Buy on Google Play'),
             ),
             subtitle: Text(
-              widget.pass.store != null ? context.tr('Kalıcı Premium', 'Permanent Premium') : context.tr(
-                'Kalıcı Premium • Yakında',
-                'Permanent Premium • Coming soon',
-              ),
+              widget.pass.store != null
+                  ? context.tr('Kalıcı Premium', 'Permanent Premium')
+                  : context.tr(
+                      'Kalıcı Premium • Yakında',
+                      'Permanent Premium • Coming soon',
+                    ),
             ),
           ),
           const SizedBox(height: 8),

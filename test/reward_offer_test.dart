@@ -165,7 +165,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
     expect(find.text('Teşekkürler!'), findsOneWidget);
-    expect(pass.remaining, PremiumPass.duration - const Duration(milliseconds: 300));
+    expect(
+      pass.remaining,
+      PremiumPass.duration - const Duration(milliseconds: 300),
+    );
     final done = find.byKey(const ValueKey('premium_done'));
     await tester.ensureVisible(done);
     await tester.tap(done);

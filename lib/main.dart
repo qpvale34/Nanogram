@@ -21,7 +21,12 @@ Future<void> main() async {
 }
 
 class Nanogram3DApp extends StatefulWidget {
-  const Nanogram3DApp({super.key, this.showAds = false, this.watchAd, this.store});
+  const Nanogram3DApp({
+    super.key,
+    this.showAds = false,
+    this.watchAd,
+    this.store,
+  });
   final PremiumStore? store;
   final bool showAds;
   final Future<RewardResult> Function()? watchAd;

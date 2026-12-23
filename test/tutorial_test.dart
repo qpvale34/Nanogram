@@ -29,7 +29,8 @@ void main() {
     await tester.runAsync(() async {
       if (hexMode) {
         await FreeMesh.load(blueprints.first);
-        for (final entry in blueprints.first.cells.values.take(3)) {
+        for (final cell in [(0, 2, 3), (1, 6, 3), (3, 2, 0)]) {
+          final entry = blueprints.first.cells[cell]!;
           await FreeMesh.icon((entry.$1, entry.$2));
         }
       } else {

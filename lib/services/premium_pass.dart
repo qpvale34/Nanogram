@@ -14,7 +14,8 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
   static const duration = Duration(minutes: 30);
   static const key = 'reward_until_ms';
   final DateTime Function() now;
-  PremiumPass({DateTime Function()? clock, this.store}) : now = clock ?? DateTime.now {
+  PremiumPass({DateTime Function()? clock, this.store})
+    : now = clock ?? DateTime.now {
     WidgetsBinding.instance.addObserver(this);
   }
   Timer? _timer;
