@@ -405,9 +405,10 @@ class _CatCollectionState extends State<CatCollection>
                   ),
                   _title(
                     context.tr('Küpeler', 'Earrings'),
-                    '${CatJournal.earringCount} / ${CatJournal.earringCount}',
+                    '${List.generate(CatJournal.earringCount, (i) => i).where(journal.canEquipEarrings).length - 1} / ${CatJournal.earringCount - 1}',
                   ),
                   _grid(CatJournal.earringCount, (i) {
+                    final open = journal.canEquipEarrings(i);
                     final earringNames = [
                       context.tr('Yok', 'None'),
                       context.tr('İnci', 'Pearl'),
@@ -420,8 +421,10 @@ class _CatCollectionState extends State<CatCollection>
                       id: 'nano_earring_$i',
                       selected: i == earrings,
                       tint: _mint,
-                      label: earringNames[i],
-                      action: () => setState(() => journal.equipEarrings(i)),
+                      label: open ? earringNames[i] : 'Premium',
+                      action: open
+                          ? () => setState(() => journal.equipEarrings(i))
+                          : _openPremium,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 6, bottom: 4),
                         child: Earring(i, 36),

@@ -213,6 +213,14 @@ void main() {
       expect(find.byKey(ValueKey('nano_mark_$i')), findsOneWidget);
     }
     await capture('studio');
+    await tapKey('nano_share_score');
+    expect(find.byType(AwardCard), findsOneWidget);
+    await back();
+    await tapKey('nano_premium');
+    await tapKey('shop_filter_earring');
+    await capture('earrings');
+    await back();
+    expect(find.byKey(const ValueKey('nano_cat_0')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('nano_undo')));
     await tester.tap(find.byKey(const ValueKey('nano_undo')));
     await tester.pumpAndSettle();
@@ -263,12 +271,16 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
-    await tapKey('nano_clear_score');
-    await tapKey('nano_cancel_clear');
+    expect(find.byKey(const ValueKey('nano_clear_score')), findsNothing);
+    await tapKey('nano_settings');
+    await tapKey('nano_share_score');
+    expect(find.byType(AwardCard), findsOneWidget);
+    await back();
+    await tapKey('nano_delete_player');
+    await capture('delete-profile');
+    await tapKey('nano_cancel_delete');
+    await back();
     expect(find.textContaining('13200'), findsOneWidget);
-    await tapKey('nano_clear_score');
-    await tapKey('nano_confirm_clear');
-    expect(find.textContaining('13200'), findsNothing);
     expect(find.byKey(const ValueKey('nano_trophy')), findsOneWidget);
     expect(find.byKey(const ValueKey('nano_level_48')), findsOneWidget);
   });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 import '../settings/game_settings.dart';
+import 'award.dart';
 import 'campaign.dart';
 import 'league.dart';
 import 'parlor.dart';
@@ -18,15 +19,16 @@ String playerPrefix(Campaign save) =>
     ? '${save.displayName} · '
     : '';
 
-Future<void> showNanoOptions(
+Future<bool> showNanoOptions(
   BuildContext context,
   Campaign save, {
   bool playing = false,
 }) async {
-  await Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => _Options(save, playing)),
-  );
+  return await Navigator.push<bool>(
+        context,
+        MaterialPageRoute<bool>(builder: (_) => _Options(save, playing)),
+      ) ??
+      false;
 }
 
 class _Options extends StatefulWidget {
@@ -39,6 +41,60 @@ class _Options extends StatefulWidget {
 
 class _OptionsState extends State<_Options> {
   late Campaign save = widget.save;
+  bool deleting = false;
+
+  Future<void> _deletePlayer() async {
+    final target = save;
+    final name = target.label(context);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(context.tr('$name silinsin mi?', 'Delete $name?')),
+        content: Text(
+          context.tr(
+            'Bu cihazdaki profil, puan, bölümler, rozetler ve test alımları kalıcı olarak silinecek. Diğer oyuncular ve Google Play alımları korunacak.',
+            'This permanently deletes the local profile, score, progress, badges and test purchases. Other players and Google Play purchases are kept.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('nano_cancel_delete'),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(context.tr('Vazgeç', 'Cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('nano_confirm_delete'),
+            style: FilledButton.styleFrom(
+              backgroundColor: berry,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(context.tr('Oyuncuyu sil', 'Delete player')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || accepted != true) return;
+    setState(() => deleting = true);
+    try {
+      await League(target).deletePlayer();
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => deleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(
+              'Silme tamamlanamadı. Tekrar dene.',
+              'Deletion incomplete. Please retry.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _visit(Widget page) async {
     await Navigator.push(
       context,
@@ -66,6 +122,12 @@ class _OptionsState extends State<_Options> {
     final rank = league.rank(save.player);
 
     final tr = context.tr;
+    if (deleting) {
+      return const PopScope(
+        canPop: false,
+        child: Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
+    }
     return Theme(
       data: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -113,6 +175,13 @@ class _OptionsState extends State<_Options> {
                         key: const ValueKey('nano_edit_player'),
                         onTap: _edit,
                         edit: true,
+                      ),
+                      _link(
+                        'nano_share_score',
+                        Icons.ios_share_rounded,
+                        tr('Puanımı paylaş', 'Share my score'),
+                        () => AwardPage.open(context, save),
+                        detail: '${league.points}',
                       ),
                       if (!widget.playing)
                         _link(
@@ -190,6 +259,13 @@ class _OptionsState extends State<_Options> {
                         tr('Uygulamayı paylaş', 'Share app'),
                         () => shareGame(context),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      key: const ValueKey('nano_delete_player'),
+                      onPressed: _deletePlayer,
+                      icon: const Icon(Icons.person_remove_outlined),
+                      label: Text(tr('Oyuncuyu sil', 'Delete player')),
                     ),
                   ],
                 ),

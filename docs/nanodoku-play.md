@@ -27,6 +27,11 @@ Uygulama kimliği `com.nanodoku.app`. Her ücretli ürün tek seferlik, kalıcı
 | `nano_charm_3` | Çiçek | Kolye / Charm (`charm`) | 19 |
 | `nano_charm_4` | Hilal | Kolye / Charm (`charm`) | 19 |
 | `nano_charm_5` | Elmas | Kolye / Charm (`charm`) | 19 |
+| `nano_earring_1` | İnci | Küpe (`earring`) | 19 |
+| `nano_earring_2` | Altın halka | Küpe (`earring`) | 19 |
+| `nano_earring_3` | Zümrüt | Küpe (`earring`) | 19 |
+| `nano_earring_4` | Yıldız | Küpe (`earring`) | 19 |
+| `nano_earring_5` | Yakut | Küpe (`earring`) | 19 |
 | `nano_skin_2` | Altın | Blok kaplaması (`skin`) | 39 |
 | `nano_skin_3` | Şeker | Blok kaplaması (`skin`) | 39 |
 | `nano_skin_4` | Yıldız | Blok kaplaması (`skin`) | 39 |

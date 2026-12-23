@@ -11,7 +11,7 @@ class League {
 
   String get _days => 'nanodoku_league:days:${save.key}';
   List<String> get _wins => save.prefs.getStringList(_days) ?? [];
-  // Keep lifetime stars for the map. A reset starts a separate scoring round.
+  // Preserve scores on devices that started a new scoring round in older builds.
   String get _roundKey => 'nanodoku_league:round:${save.key}';
   Map<String, int>? get _round {
     final raw = save.prefs.getString(_roundKey);
@@ -19,8 +19,49 @@ class League {
     return (jsonDecode(raw) as Map<String, dynamic>).cast<String, int>();
   }
 
-  void clearScore() {
-    save.prefs.setString(_roundKey, jsonEncode({'days': _wins.length}));
+  /// Remove only this immutable profile ID, including the original empty ID.
+  /// Store-wide Play ownership and device settings are deliberately separate.
+  Future<void> deletePlayer() async {
+    final prefs = save.prefs;
+    final remaining = _profiles..remove(save.player);
+    final id = save.key;
+    final exact = {
+      id,
+      save.dailyKey,
+      'won:${save.dailyKey}',
+      _days,
+      _roundKey,
+      Campaign.aliasKey(save.player),
+      'nanodoku_league:showName:$id',
+    };
+    final prefixes = [
+      'nanodoku_stars:$id:',
+      'nanodoku_records:$id:',
+      'nanodoku_premium:$id:',
+    ];
+    final keys = prefs
+        .getKeys()
+        .where(
+          (key) =>
+              exact.contains(key) ||
+              prefixes.any(key.startsWith) ||
+              (key.startsWith('nanodoku_journal:') && key.endsWith(':$id')),
+        )
+        .toList();
+    final results = await Future.wait(keys.map(prefs.remove));
+    if (results.contains(false)) {
+      throw StateError('Profile data could not be removed');
+    }
+    final rosterSaved = remaining.isEmpty
+        ? await prefs.remove(_roster)
+        : await prefs.setStringList(_roster, remaining.toList());
+    if (!rosterSaved) throw StateError('Profile list could not be saved');
+    if ((prefs.getString('last_player') ?? '') == save.player) {
+      final switched = remaining.isEmpty
+          ? await prefs.remove('last_player')
+          : await prefs.setString('last_player', remaining.first);
+      if (!switched) throw StateError('Profile switch failed');
+    }
   }
 
   int get points {

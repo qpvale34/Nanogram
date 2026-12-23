@@ -26,21 +26,21 @@ class AwardPage extends StatefulWidget {
   final Campaign save;
   final bool trophy;
 
-  static void open(
+  static Future<void> open(
     BuildContext context,
     Campaign save, {
     bool trophy = false,
     bool finale = false,
-  }) {
+  }) async {
     if (trophy && save.unlocked <= islands.last.last) return;
     final route = MaterialPageRoute<void>(
       builder: (_) => AwardPage(save, trophy: trophy),
     );
     if (finale) {
-      Navigator.pushReplacement(context, route);
+      await Navigator.pushReplacement(context, route);
     } else {
       GameAudio.play(trophy ? 'nano_prize' : 'nano_tap');
-      Navigator.push(context, route);
+      await Navigator.push(context, route);
     }
   }
 
@@ -431,30 +431,13 @@ class _Sunburst extends CustomPainter {
 }
 
 class ScoreActions extends StatelessWidget {
-  const ScoreActions(this.league, {super.key, required this.onClear});
+  const ScoreActions(this.league, {super.key});
   final League league;
-  final VoidCallback onClear;
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton(
-        key: const ValueKey('nano_share_score'),
-        tooltip: context.tr('Skorumu paylaş', 'Share score'),
-        icon: const Icon(Icons.ios_share_rounded, size: 20, color: _mint),
-        onPressed: () => AwardPage.open(context, league.save),
-      ),
-      IconButton(
-        key: const ValueKey('nano_clear_score'),
-        tooltip: context.tr('Puanımı sil', 'Delete score'),
-        icon: const Icon(Icons.delete_outline_rounded, size: 21),
-        onPressed: league.points == 0
-            ? null
-            : () async {
-                final cleared = await confirmClearScore(context, league);
-                if (cleared && context.mounted) onClear();
-              },
-      ),
-    ],
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('nano_share_score'),
+    tooltip: context.tr('Skorumu paylaş', 'Share score'),
+    icon: const Icon(Icons.ios_share_rounded, size: 20, color: _mint),
+    onPressed: () => AwardPage.open(context, league.save),
   );
 }

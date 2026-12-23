@@ -83,7 +83,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_ready || _done) return;
+    if (!_ready || _done || _away) return;
     if (state == AppLifecycleState.resumed) {
       _watch.start();
     } else {
@@ -103,11 +103,50 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   String _time(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, "0")}';
 
-  Future<void> _options() async {
+  bool _away = false;
+  Future<void> _pauseFor(Future<void> Function() visit) async {
+    if (_away || !_ready) return;
     _watch.stop();
-    await showNanoOptions(context, _save, playing: true);
-    if (mounted) setState(() {});
-    if (mounted && !_done) _watch.start();
+    if (!_done) _store();
+    _away = true;
+    await visit();
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    setState(() => _away = false);
+    if (!_done &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      _watch.start();
+    }
+  }
+
+  Future<void> _options() => _pauseFor(() async {
+    final deleted = await showNanoOptions(context, _save, playing: true);
+    if (mounted && deleted) Navigator.pop(context, true);
+  });
+
+  Future<void> _shop() => _pauseFor(
+    () => Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => PremiumPage(_save)),
+    ),
+  );
+
+  Widget _score() {
+    final points = League(_save).points;
+    return TextButton.icon(
+      key: const ValueKey('nano_share_score'),
+      style: TextButton.styleFrom(
+        foregroundColor: _gold,
+        backgroundColor: _gold.withValues(alpha: .11),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        minimumSize: const Size(48, 34),
+      ),
+      onPressed: () => _pauseFor(() => AwardPage.open(context, _save)),
+      icon: const Icon(Icons.ios_share_rounded, size: 17),
+      label: Text(
+        context.tr('$points puan', '$points pts'),
+        style: const TextStyle(fontWeight: FontWeight.w900),
+      ),
+    );
   }
 
   late SharedPreferences _prefs;
@@ -186,7 +225,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   }
 
   void _store() {
-    if (widget.replay != null) return;
+    if (widget.replay != null || _away) return;
     _prefs.setStringList(_key, [
       '$_level',
       't$_ms',
@@ -640,6 +679,13 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         actions: [
           if (_ready)
             IconButton(
+              key: const ValueKey('nano_premium'),
+              tooltip: 'Premium Shop',
+              onPressed: _shop,
+              icon: const Icon(Icons.diamond_rounded, color: _gold),
+            ),
+          if (_ready)
+            IconButton(
               key: const ValueKey('game_settings'),
               onPressed: _options,
               icon: const Icon(Icons.settings_outlined),
@@ -766,52 +812,70 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              if (!_premium.hideTimer || _done)
-                                StreamBuilder<int>(
-                                  stream: _ticks,
-                                  builder: (context, _) {
-                                    final best = widget.daily == null
-                                        ? NanoRecords(_save).best(_level)
-                                        : null;
-                                    final elapsed = _won
-                                        ? math.max(1, (_ms / 1000).ceil())
-                                        : _ms ~/ 1000;
-                                    return Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const Icon(
-                                          Icons.timer_outlined,
-                                          size: 16,
-                                          color: _aqua,
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _score(),
+                                  if (!_premium.hideTimer || _done) ...[
+                                    const SizedBox(width: 12),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: StreamBuilder<int>(
+                                          stream: _ticks,
+                                          builder: (context, _) {
+                                            final best = widget.daily == null
+                                                ? NanoRecords(_save)
+                                                      .best(_level)
+                                                : null;
+                                            final elapsed = _won
+                                                ? math.max(
+                                                    1,
+                                                    (_ms / 1000).ceil(),
+                                                  )
+                                                : _ms ~/ 1000;
+                                            return Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(
+                                                  Icons.timer_outlined,
+                                                  size: 16,
+                                                  color: _aqua,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  _time(elapsed),
+                                                  style: const TextStyle(
+                                                    color: _aqua,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                if (best != null) ...[
+                                                  const SizedBox(width: 16),
+                                                  const Icon(
+                                                    Icons.emoji_events_outlined,
+                                                    size: 16,
+                                                    color: _gold,
+                                                  ),
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    _time(best),
+                                                    style: const TextStyle(
+                                                      color: _gold,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            );
+                                          },
                                         ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          _time(elapsed),
-                                          style: const TextStyle(
-                                            color: _aqua,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        if (best != null) ...[
-                                          const SizedBox(width: 16),
-                                          const Icon(
-                                            Icons.emoji_events_outlined,
-                                            size: 16,
-                                            color: _gold,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            _time(best),
-                                            style: const TextStyle(
-                                              color: _gold,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    );
-                                  },
-                                ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                               if (_won)
                                 Wrap(
                                   alignment: WrapAlignment.center,

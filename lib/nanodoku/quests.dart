@@ -104,14 +104,18 @@ class CatJournal {
 
   static const earringCount = 6;
 
+  bool canEquipEarrings(int index) =>
+      index == 0 ||
+      (index > 0 && index < earringCount && _bought('earring', index));
+
   int get earrings {
     final pick =
         save.prefs.getInt('nanodoku_journal:earrings:${save.key}') ?? 0;
-    return pick >= 0 && pick < earringCount ? pick : 0;
+    return canEquipEarrings(pick) ? pick : 0;
   }
 
   void equipEarrings(int index) {
-    if (index >= 0 && index < earringCount) {
+    if (canEquipEarrings(index)) {
       save.prefs.setInt('nanodoku_journal:earrings:${save.key}', index);
     }
   }

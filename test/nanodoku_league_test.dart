@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/league.dart';
+import 'package:reklam_getirisi_uygulamasi/nanodoku/premium_access.dart';
 
 void main() {
   test(
@@ -117,96 +118,61 @@ void main() {
     },
   );
 
-  test('clearScore resets active points across re-open while preserving campaign and other players', () async {
-    SharedPreferences.setMockInitialValues({
-      'nanodoku_v1:Alice': ['6'],
-      'last_player': 'Alice',
-    });
-    final prefs = await SharedPreferences.getInstance();
-    var league = League(Campaign(prefs));
+  for (final id in ['Ali', '']) {
+    test(
+      'delete active "$id" only, keeping Alice and Play ownership',
+      () async {
+        final key = 'nanodoku_v1:$id';
+        final data = <String, Object>{
+          key: <String>['1', 'm2'],
+          'nanodoku_daily:$key': <String>['1'],
+          'won:nanodoku_daily:$key': 20261224,
+          'nanodoku_stars:$key:1': 3,
+          Campaign.aliasKey(id): 'Mavi',
+          'nanodoku_league:days:$key': <String>['20261224'],
+          'nanodoku_league:round:$key': '{"1":3}',
+          'nanodoku_league:showName:$key': false,
+          'nanodoku_records:$key:best:1': 7,
+          'nanodoku_journal:earrings:$key': 3,
+          'nanodoku_premium:$key:simulated': <String>['nano_mask_1'],
+        };
+        SharedPreferences.setMockInitialValues({
+          ...data,
+          'last_player': id,
+          'nanodoku_league:players': <String>[id, 'Alice'],
+          'nanodoku_v1:Alice': <String>['1'],
+          'nanodoku_stars:nanodoku_v1:Alice:1': 2,
+          'nanodoku_premium:nanodoku_v1:Alice:simulated': <String>[
+            'nano_skin_2',
+          ],
+          PremiumAccess.playKey: <String>['nano_earring_3'],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final league = League(Campaign(prefs));
+        expect(league.points, 450);
+        await league.deletePlayer();
+        expect(prefs.getKeys().intersection(data.keys.toSet()), isEmpty);
+        final after = League(Campaign(prefs));
+        expect(after.players, ['Alice']);
+        expect(after.save.player, 'Alice');
+        expect(after.points, 200);
+        expect(PremiumAccess(after.save).has('nano_skin_2'), isTrue);
+        expect(prefs.getStringList(PremiumAccess.playKey), ['nano_earring_3']);
+      },
+    );
+  }
 
-    expect(league.record(level: 1, stars: 3), 200);
-    expect(league.record(level: 6, stars: 2), 200);
-    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 150);
-    final unlockedBefore = league.save.unlocked;
-    final totalStarsBefore = league.save.totalStars;
-
-    expect(league.add('Bob'), isTrue);
-    league = League(Campaign(prefs));
-    expect(league.record(level: 1, stars: 2), 200);
-
-    league.select('Alice');
-    league = League(Campaign(prefs));
-    expect(league.points, greaterThan(0));
-
-    league.clearScore();
-    expect(league.points, 0);
-    expect(league.save.stars(1), 3);
-    expect(league.save.stars(6), 2);
-    expect(league.save.unlocked, unlockedBefore);
-    expect(league.save.totalStars, totalStarsBefore);
-    expect(league.scores['Bob'], 200);
-
-    // Persists across re-open.
-    league = League(Campaign(prefs));
-    expect(league.points, 0);
-    expect(league.save.stars(1), 3);
-    expect(league.save.stars(6), 2);
-    expect(league.save.unlocked, unlockedBefore);
-    expect(league.scores['Bob'], 200);
-  });
-
-  test('clearScore blocks re-crediting prior daily, credits next daily, and starts replay points fresh', () async {
+  test('deleting last profile returns to unnamed start', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final league = League(Campaign(prefs));
-
-    expect(league.record(level: 1, stars: 3), 300);
-    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 150);
-    expect(league.points, 450);
-
-    league.clearScore();
-    expect(league.points, 0);
-    expect(league.save.stars(1), 3);
-
-    // Previously won daily cannot be credited again.
-    expect(league.record(level: 20261223, stars: 3, daily: 20261223), 0);
-    expect(league.points, 0);
-
-    // Distinct next daily gives 150.
-    expect(league.record(level: 20261224, stars: 2, daily: 20261224), 150);
-    expect(league.points, 150);
-
-    // Replay starts fresh for points even though lifetime stars is 3.
-    expect(league.record(level: 1, stars: 2), 200);
-    expect(league.points, 350);
-    expect(league.record(level: 1, stars: 2), 0);
-    expect(league.record(level: 1, stars: 3), 100);
-    expect(league.points, 450);
-    expect(league.record(level: 1, stars: 3), 0);
-    expect(league.points, 450);
+    league.add('Mavi', nameGuest: true);
+    league.record(level: 1, stars: 2);
+    await league.deletePlayer();
+    final after = League(Campaign(prefs));
+    expect(after.save.displayName, isEmpty);
+    expect(after.points, 0);
+    expect(after.save.unlocked, 1);
+    expect(prefs.containsKey('nanodoku_league:players'), isFalse);
   });
-
-  test(
-    'repeated clearScore calls are idempotent and reset fresh points',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      var league = League(Campaign(prefs));
-
-      expect(league.record(level: 1, stars: 2), 200);
-      league.clearScore();
-      league.clearScore();
-      expect(league.points, 0);
-
-      expect(league.record(level: 2, stars: 1), 100);
-      expect(league.points, 100);
-
-      league.clearScore();
-      expect(league.points, 0);
-
-      league = League(Campaign(prefs));
-      expect(league.points, 0);
-    },
-  );
 }

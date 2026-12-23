@@ -244,12 +244,7 @@ class _StandingsState extends State<Standings> {
                               ),
                         textAlign: TextAlign.center,
                       ),
-                      ScoreActions(
-                        league,
-                        onClear: () {
-                          setState(() {});
-                        },
-                      ),
+                      ScoreActions(league),
                     ],
                   ),
                 ),

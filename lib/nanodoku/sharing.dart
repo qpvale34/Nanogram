@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/language.dart';
-import 'league.dart';
 
 const _apkChannel = MethodChannel('com.nanodoku.app/share');
 const _builds =
@@ -105,40 +104,4 @@ Future<void> shareGame(BuildContext context) async {
   } catch (_) {
     if (context.mounted) shareError(context);
   }
-}
-
-Future<bool> confirmClearScore(BuildContext context, League league) async {
-  final name = league.save.label(context);
-  final points = league.points;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(context.tr('Puan silinsin mi?', 'Delete score?')),
-      content: Text(
-        context.tr(
-          '$name için $points puan silinecek. Bölümler, yıldızlar, kediler ve kupa korunacak. Tekrar oynayarak puan kazanabilirsin. Bu işlem geri alınamaz.',
-          'Delete $points points for $name? Levels, stars, cats and trophy stay unlocked. Replay levels to earn points again. This cannot be undone.',
-        ),
-      ),
-      actions: [
-        TextButton(
-          key: const ValueKey('nano_cancel_clear'),
-          onPressed: () => Navigator.pop(dialog, false),
-          child: Text(context.tr('Vazgeç', 'Cancel')),
-        ),
-        FilledButton(
-          key: const ValueKey('nano_confirm_clear'),
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xffa42542),
-            foregroundColor: Colors.white,
-          ),
-          onPressed: () => Navigator.pop(dialog, true),
-          child: Text(context.tr('Puanı sil', 'Delete score')),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return false;
-  league.clearScore();
-  return true;
 }

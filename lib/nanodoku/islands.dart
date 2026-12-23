@@ -95,24 +95,42 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     GameFeedback.button(context, cue: 'nano_tap');
     _audio();
     final date = daily ? Campaign.day(DateTime.now()) : null;
-    await Navigator.push(
+    final deleted = await Navigator.push<bool>(
       context,
-      MaterialPageRoute<void>(
+      MaterialPageRoute<bool>(
         builder: (_) => NanodokuScreen(replay: replay, daily: date),
       ),
     );
     if (!mounted) return;
     _playing = false;
-    setState(() {
-      if (!daily && replay == null) _index = Island.of(_save!.unlocked).index;
-    });
+    if (deleted == true) {
+      _afterDeletion();
+    } else {
+      setState(() {
+        if (!daily && replay == null) _index = Island.of(_save!.unlocked).index;
+      });
+    }
     _audio();
+  }
+
+  void _afterDeletion() {
+    setState(() {
+      _inside = false;
+      _save = Campaign(_save!.prefs);
+      _index = Island.of(_save!.unlocked).index;
+      _pets = 0;
+    });
   }
 
   Future<void> _settingsPage() async {
     final save = _save!;
-    await showNanoOptions(context, save);
-    if (mounted) _refreshPlayer(save);
+    final deleted = await showNanoOptions(context, save);
+    if (!mounted) return;
+    if (deleted) {
+      _afterDeletion();
+    } else {
+      _refreshPlayer(save);
+    }
   }
 
   Future<void> _standings(League league) async {
@@ -365,12 +383,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   ),
-                                  ScoreActions(
-                                    league,
-                                    onClear: () {
-                                      setState(() {});
-                                    },
-                                  ),
+                                  ScoreActions(league),
                                 ],
                               ),
                             ),

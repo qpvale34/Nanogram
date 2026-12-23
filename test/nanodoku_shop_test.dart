@@ -53,13 +53,13 @@ void main() {
     lockedMask.toggle(save);
     expect(lockedMask.selected(save), isFalse);
 
-    final freeEarring = shopItems.firstWhere((i) => i.id == 'nano_earring_1');
-    expect(freeEarring.owned(save), isTrue);
-    expect(freeEarring.selected(save), isFalse);
-    freeEarring.toggle(save);
-    expect(freeEarring.selected(save), isTrue);
-    freeEarring.toggle(save);
-    expect(freeEarring.selected(save), isFalse);
+    final freeCharm = shopItems.firstWhere((i) => i.id == 'nano_charm_6');
+    expect(freeCharm.owned(save), isTrue);
+    expect(freeCharm.selected(save), isFalse);
+    freeCharm.toggle(save);
+    expect(freeCharm.selected(save), isTrue);
+    freeCharm.toggle(save);
+    expect(freeCharm.selected(save), isFalse);
 
     await PremiumAccess(save).simulate(lockedMask.id);
     expect(lockedMask.owned(save), isTrue);
