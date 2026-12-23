@@ -61,7 +61,6 @@ class PremiumAccess {
   String get _activeKey => '${_prefix}active';
   String get _themeKey => '${_prefix}theme';
   String get _hideTimerKey => '${_prefix}hide_timer';
-  String get _showTrailKey => '${_prefix}show_trail';
   String get _maskKey => '${_prefix}mask';
   String get _skinKey => '${_prefix}skin';
 
@@ -84,8 +83,6 @@ class PremiumAccess {
   Color get background => _theme.background;
 
   bool get hideTimer => active && (save.prefs.getBool(_hideTimerKey) ?? false);
-
-  bool get showTrail => active && (save.prefs.getBool(_showTrailKey) ?? false);
 
   int get mask {
     if (!active) return 0;
@@ -126,11 +123,6 @@ class PremiumAccess {
     save.prefs.setBool(_hideTimerKey, value);
   }
 
-  void setShowTrail(bool value) {
-    if (!active) return;
-    save.prefs.setBool(_showTrailKey, value);
-  }
-
   void setMask(int id) {
     if (id < 0 || id > 4) return;
     if (id > 0 && !active) return;
@@ -146,7 +138,6 @@ class PremiumAccess {
   void resetToOriginal() {
     save.prefs.setInt(_themeKey, 0);
     save.prefs.setBool(_hideTimerKey, false);
-    save.prefs.setBool(_showTrailKey, false);
     save.prefs.setInt(_maskKey, 0);
     save.prefs.setInt(_skinKey, 0);
   }

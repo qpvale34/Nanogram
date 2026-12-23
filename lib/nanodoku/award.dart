@@ -267,6 +267,7 @@ class AwardCard extends StatelessWidget {
                           charm: journal.charm,
                           wings: journal.wings,
                           mask: journal.mask,
+                          earrings: journal.earrings,
                         ),
                 ),
               ),

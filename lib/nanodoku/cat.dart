@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'campaign.dart';
 import 'masquerade.dart';
 
+part 'jewelry.dart';
+
 const charms = [
   (Icons.block_rounded, Color(0xff98aec4)),
   (Icons.favorite_rounded, Color(0xffff749b)),
@@ -10,6 +12,7 @@ const charms = [
   (Icons.local_florist_rounded, Color(0xffffab74)),
   (Icons.nightlight_round, Color(0xffbe95ff)),
   (Icons.diamond_rounded, Color(0xffffd368)),
+  (Icons.star_rounded, Color(0xffff5880)),
 ];
 
 class Pendant extends StatelessWidget {
@@ -124,10 +127,11 @@ class Tabby extends StatelessWidget {
     this.charm = 0,
     this.wings = 0,
     this.mask = 0,
+    this.earrings = 0,
   });
   final double size;
   final bool happy;
-  final int index, charm, wings, mask;
+  final int index, charm, wings, mask, earrings;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -136,38 +140,58 @@ class Tabby extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (wings > 0) CustomPaint(painter: WingPainter(wings)),
+        // Keep all accessories in the same coordinate space as the face.
         Transform.scale(
           scale: wings > 0 ? .66 : 1,
           alignment: const Alignment(0, .25),
-          child: ClipRect(
-            child: OverflowBox(
-              minWidth: size * 3,
-              maxWidth: size * 3,
-              minHeight: size * 2,
-              maxHeight: size * 2,
-              alignment: Alignment(index % 3 - 1.0, index < 3 ? -1 : 1),
-              child: Image.asset(
-                'assets/nanodoku/kittens.png',
-                fit: BoxFit.fill,
-                filterQuality: FilterQuality.medium,
-                excludeFromSemantics: true,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (charm > 0) CustomPaint(painter: _CollarPainter(charm)),
+              Transform.scale(
+                scale: charm > 0 ? .89 : 1,
+                alignment: Alignment.topCenter,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRect(
+                      child: OverflowBox(
+                        minWidth: size * 3,
+                        maxWidth: size * 3,
+                        minHeight: size * 2,
+                        maxHeight: size * 2,
+                        alignment: Alignment(
+                          index % 3 - 1.0,
+                          index < 3 ? -1 : 1,
+                        ),
+                        child: Image.asset(
+                          'assets/nanodoku/kittens.png',
+                          fit: BoxFit.fill,
+                          filterQuality: FilterQuality.medium,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
+
+                    if (mask > 0) CustomPaint(painter: MaskPainter(mask)),
+                    if (earrings > 0)
+                      for (final x in [.096, .904])
+                        Positioned(
+                          left: size * (x - .063),
+                          top: size * .245,
+                          child: Earring(earrings, size * .126),
+                        ),
+                  ],
+                ),
               ),
-            ),
+              if (charm > 0)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Pendant(charm, size * .176),
+                ),
+            ],
           ),
         ),
-        if (mask > 0)
-          Transform.scale(
-            scale: wings > 0 ? .66 : 1,
-            alignment: const Alignment(0, .25),
-            child: CustomPaint(painter: MaskPainter(mask)),
-          ),
-        if (charm > 0)
-          Align(
-            alignment: wings > 0
-                ? const Alignment(0, .69)
-                : Alignment.bottomCenter,
-            child: Pendant(charm, size * .245),
-          ),
         if (happy)
           Align(
             alignment: Alignment.topRight,
@@ -191,10 +215,11 @@ class IslandPortrait extends StatelessWidget {
     required this.charm,
     this.wings = 0,
     this.mask = 0,
+    this.earrings = 0,
   });
   final Island island;
   final double height;
-  final int charm, wings, mask;
+  final int charm, wings, mask, earrings;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -231,6 +256,7 @@ class IslandPortrait extends StatelessWidget {
                   charm: charm,
                   wings: wings,
                   mask: mask,
+                  earrings: earrings,
                 ),
               ),
             ],

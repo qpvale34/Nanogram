@@ -6,7 +6,7 @@ class CatJournal {
   CatJournal(this.save) : _key = 'nanodoku_journal:progress:${save.key}';
   final Campaign save;
   final String _key;
-  static const costs = [0, 3, 6, 12, 21, 36];
+  static const costs = [0, 3, 6, 12, 21, 36, 0];
 
   List<int> get _progress {
     final raw = save.prefs.getStringList(_key);
@@ -92,6 +92,20 @@ class CatJournal {
   void equipWings(int index) {
     if (canEquipWings(index)) {
       save.prefs.setInt('nanodoku_journal:wings:${save.key}', index);
+    }
+  }
+
+  static const earringCount = 6;
+
+  int get earrings {
+    final pick =
+        save.prefs.getInt('nanodoku_journal:earrings:${save.key}') ?? 0;
+    return pick >= 0 && pick < earringCount ? pick : 0;
+  }
+
+  void equipEarrings(int index) {
+    if (index >= 0 && index < earringCount) {
+      save.prefs.setInt('nanodoku_journal:earrings:${save.key}', index);
     }
   }
 }

@@ -86,5 +86,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('nano_mark_2')), findsNothing);
+    await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('trail_0')), findsOneWidget);
   });
 }

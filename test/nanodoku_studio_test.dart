@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,11 +18,21 @@ void main() {
   testWidgets('Studio board retains projected targets in both camera views', (
     tester,
   ) async {
+    const soundChannel = MethodChannel('com.nanogram3d.app/game_audio');
+    final sounds = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(soundChannel, (call) async {
+      if (call.method == 'play') sounds.add(call.arguments['cue'] as String);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(soundChannel, null));
     tester.view.physicalSize = const Size(390, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'nanodoku_journal:progress:nanodoku_v1:': <String>['0', '0', '36'],
+    });
     await tester.runAsync(() => TrophyBlocks.forOre(OreType.ruby));
     await tester.runAsync(() async {
       final root = Platform.environment['FLUTTER_ROOT'];
@@ -142,7 +153,14 @@ void main() {
     await capture('skins');
     await back();
     await tapKey('nano_collection');
+    await tapKey('nano_listen');
+    expect(sounds.last, 'nano_voice_0');
     await tapKey('nano_pick_0');
+    await tapKey('nano_earring_3');
+    await tapKey('nano_charm_1');
+    await capture('jewelry');
+    await tapKey('nano_listen');
+    await capture('fitted');
     await tapKey('nano_wing_2');
     await capture('wings');
     await tester.drag(
@@ -177,6 +195,7 @@ void main() {
     await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nano_cat_0')), findsOneWidget);
+    expect(sounds, contains('nano_place_0'));
     final start = tester.getCenter(find.byKey(const ValueKey('nano_cell_1')));
     final end = tester.getCenter(find.byKey(const ValueKey('nano_cell_4')));
     await tester.dragFrom(start, end - start);

@@ -74,7 +74,7 @@ class _NanoTutorialState extends State<NanoTutorial> {
       if (retry) return;
       GameFeedback.confirmPlacement(
         context,
-        cue: place ? 'nano_cat' : 'nano_mark',
+        cue: place ? 'nano_place_0' : 'nano_mark',
       );
       if (place) cats.add(i);
       for (int j = 0; j < board.regions.length; j++) {

@@ -424,7 +424,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                           child: GestureDetector(
                                             key: const ValueKey('nano_pet'),
                                             onTap: () {
-                                              GameAudio.play('nano_cat');
+                                              GameAudio.play(
+                                                'nano_voice_${island.index}',
+                                              );
                                               setState(() => _pets++);
                                             },
                                             child: Reaction(
@@ -433,6 +435,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                               seed: _pets,
                                               child: IslandPortrait(
                                                 mask: locked ? 0 : journal.mask,
+                                                earrings: locked
+                                                    ? 0
+                                                    : journal.earrings,
                                                 wings: locked
                                                     ? 0
                                                     : journal.wings,

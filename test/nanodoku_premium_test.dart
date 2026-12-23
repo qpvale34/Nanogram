@@ -42,7 +42,6 @@ void main() {
       expect(accessA.active, isFalse);
       expect(accessA.themeIndex, 0);
       expect(accessA.hideTimer, isFalse);
-      expect(accessA.showTrail, isFalse);
 
       expect(accessA.activate('000000'), isFalse);
       expect(accessA.active, isFalse);
@@ -53,19 +52,16 @@ void main() {
 
       accessA.setTheme(1);
       accessA.setHideTimer(true);
-      accessA.setShowTrail(true);
 
       expect(accessA.themeIndex, 1);
       expect(accessA.accent, premiumThemes[1].accent);
       expect(accessA.background, premiumThemes[1].background);
       expect(accessA.hideTimer, isTrue);
-      expect(accessA.showTrail, isTrue);
       expect(prefs.getBool('nanodoku_premium:${saveA.key}:active'), isTrue);
 
       accessA.resetToOriginal();
       expect(accessA.themeIndex, 0);
       expect(accessA.hideTimer, isFalse);
-      expect(accessA.showTrail, isFalse);
 
       accessA.deactivate();
       expect(accessA.active, isFalse);

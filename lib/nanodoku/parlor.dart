@@ -41,6 +41,7 @@ class PlayerCard extends StatelessWidget {
                 child: Tabby(
                   index: journal.favorite ?? Island.of(save.unlocked).index,
                   mask: journal.mask,
+                  earrings: journal.earrings,
                   size: edit ? 54 : 40,
                 ),
               ),

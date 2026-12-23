@@ -62,6 +62,7 @@ Future<bool> requestPlayer(
                 charm: journal.charm,
                 wings: journal.wings,
                 mask: journal.mask,
+                earrings: journal.earrings,
               ),
               const SizedBox(height: 10),
               Text(
@@ -304,6 +305,7 @@ class _StandingsState extends State<Standings> {
                                   charm: journal.charm,
                                   wings: journal.wings,
                                   mask: journal.mask,
+                                  earrings: journal.earrings,
                                 ),
                               ],
                             ),

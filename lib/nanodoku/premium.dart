@@ -72,7 +72,7 @@ class _PremiumPageState extends State<PremiumPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildPreviewCard(context, active, theme, accent, background),
+                  _buildStatusCard(context, active, theme, accent, background),
                   if (!kReleaseMode && !active) ...[
                     const SizedBox(height: 12),
                     _buildDevCard(context, active, accent),
@@ -96,92 +96,61 @@ class _PremiumPageState extends State<PremiumPage> {
     );
   }
 
-  Widget _buildPreviewCard(
+  Widget _buildStatusCard(
     BuildContext context,
     bool active,
     PremiumThemeMeta theme,
     Color accent,
     Color background,
   ) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: background,
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: accent.withValues(alpha: 0.35)),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              active ? Icons.workspace_premium : Icons.lock_outline,
+              color: accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  active ? Icons.workspace_premium : Icons.lock_outline,
-                  color: accent,
+                Text(
+                  context.tr('Üyelik durumu', 'Membership'),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    context.tr('Canlı Önizleme', 'Live Preview'),
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Chip(
-                  label: Text(
-                    active
-                        ? context.tr('Aktif', 'Active')
-                        : context.tr('Kilitli', 'Locked'),
-                  ),
-                  backgroundColor: accent.withValues(alpha: 0.14),
+                const SizedBox(height: 2),
+                Text(
+                  '${theme.name(context)} • ${_access.hideTimer ? context.tr('Süre gizli', 'Timer hidden') : context.tr('Süre görünür', 'Timer visible')}',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: accent.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      _access.showTrail ? Icons.auto_awesome : Icons.view_in_ar,
-                      color: const Color(0xff071524),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          theme.name(context),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_access.hideTimer ? context.tr('Süre gizli', 'Timer hidden') : context.tr('Süre görünür', 'Timer visible')} • ${_access.showTrail ? context.tr('3D parıltı açık', '3D sparkles on') : context.tr('3D parıltı kapalı', '3D sparkles off')}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          ),
+          Chip(
+            label: Text(
+              active
+                  ? context.tr('Aktif', 'Active')
+                  : context.tr('Kilitli', 'Locked'),
             ),
-          ],
-        ),
+            backgroundColor: accent.withValues(alpha: 0.14),
+          ),
+        ],
       ),
     );
   }
@@ -234,6 +203,7 @@ class _PremiumPageState extends State<PremiumPage> {
                                 index: cat,
                                 size: 94,
                                 wings: id,
+                                earrings: journal.earrings,
                                 charm: journal.charm,
                                 mask: _access.mask,
                               ),
@@ -316,16 +286,6 @@ class _PremiumPageState extends State<PremiumPage> {
               value: _access.hideTimer,
               onChanged: active
                   ? (v) => setState(() => _access.setHideTimer(v))
-                  : null,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.tr('3D Sahne Parıltısı', '3D Scene Sparkles'),
-              ),
-              value: _access.showTrail,
-              onChanged: active
-                  ? (v) => setState(() => _access.setShowTrail(v))
                   : null,
             ),
             const SizedBox(height: 12),

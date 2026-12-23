@@ -222,14 +222,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
           _gained = League(_save)
               .record(level: _level, stars: _stars, daily: widget.daily);
         }
-        GameFeedback.confirmPlacement(
-          context,
-          cue: _cleared
-              ? 'nano_island'
-              : _won
-              ? 'nano_win'
-              : 'nano_cat',
-        );
+        GameFeedback.confirmPlacement(context, cue: 'nano_place_$_companion');
+        if (_won) GameAudio.play(_cleared ? 'nano_island' : 'nano_win');
       } else {
         _misses.add(i);
         if (_done) _watch.stop();
@@ -388,6 +382,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                     charm: _journal.charm,
                     wings: _journal.wings,
                     mask: _premium.mask,
+                    earrings: _journal.earrings,
                     happy: _won,
                   ),
                 )
@@ -701,6 +696,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                       charm: _journal.charm,
                                       wings: _journal.wings,
                                       mask: _premium.mask,
+                                      earrings: _journal.earrings,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
@@ -749,9 +745,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                 alignment: Alignment.center,
                                 children: [
                                   _grid(width),
-                                  if (_premium.showTrail &&
-                                      _focus != null &&
-                                      !quietMotion(context))
+                                  if (_focus != null && !quietMotion(context))
                                     Positioned.fill(
                                       child: IgnorePointer(
                                         child: TweenAnimationBuilder<double>(

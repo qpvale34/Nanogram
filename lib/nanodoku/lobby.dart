@@ -99,6 +99,7 @@ class NanoLobby extends StatelessWidget {
                             charm: journal.charm,
                             wings: journal.wings,
                             mask: journal.mask,
+                            earrings: journal.earrings,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -167,6 +168,7 @@ class NanoLobby extends StatelessWidget {
                                   charm: journal.charm,
                                   wings: journal.wings,
                                   mask: journal.mask,
+                                  earrings: journal.earrings,
                                 ),
                                 context.tr('Kedi Evi', 'Cat House'),
                                 context.tr(

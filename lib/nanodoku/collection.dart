@@ -66,6 +66,7 @@ class _CatCollectionState extends State<CatCollection>
 
   Widget _tile({
     required String id,
+    String cue = 'nano_prize',
     required String label,
     required Widget child,
     required bool selected,
@@ -87,9 +88,7 @@ class _CatCollectionState extends State<CatCollection>
           onTap: action == null
               ? null
               : () {
-                  GameAudio.play(
-                    id.startsWith('nano_pick') ? 'nano_cat' : 'nano_prize',
-                  );
+                  GameAudio.play(cue);
                   action();
                 },
           borderRadius: BorderRadius.circular(18),
@@ -155,11 +154,11 @@ class _CatCollectionState extends State<CatCollection>
     final selected = journal.favorite;
     final charm = journal.charm;
     final wings = journal.wings;
+    final earrings = journal.earrings;
     final isPremium = PremiumAccess(journal.save).active;
     final previewIndex = selected ?? Island.of(journal.save.unlocked).index;
-    final previewName = selected == null
-        ? context.tr('Her adada kendi kedisi', 'Each island’s cat')
-        : islands[selected].cat;
+    final previewName = islands[previewIndex].cat;
+    void listen() => GameAudio.play('nano_voice_$previewIndex');
     final labels = [
       context.tr('Bir bulmaca çöz', 'Solve a puzzle'),
       context.tr('Hatasız bitir', 'Finish without mistakes'),
@@ -172,12 +171,27 @@ class _CatCollectionState extends State<CatCollection>
       context.tr('Çiçek', 'Flower'),
       context.tr('Hilal', 'Moon'),
       context.tr('Elmas', 'Diamond'),
+      context.tr('Papyon', 'Bow tie'),
     ];
     final next = CatJournal.costs.indexWhere((v) => v > journal.yarn);
     return Scaffold(
       backgroundColor: const Color(0xff071524),
       appBar: AppBar(
         title: Text(context.tr('Kedi evi', 'Cat house')),
+        actions: [
+          IconButton(
+            tooltip: context.tr('Sesini dinle', 'Hear meow'),
+            onPressed: listen,
+            icon: Tabby(
+              index: previewIndex,
+              size: 44,
+              charm: charm,
+              wings: wings,
+              mask: journal.mask,
+              earrings: earrings,
+            ),
+          ),
+        ],
         backgroundColor: Colors.transparent,
       ),
       body: SafeArea(
@@ -201,13 +215,17 @@ class _CatCollectionState extends State<CatCollection>
                     ),
                     child: Row(
                       children: [
-                        Tabby(
-                          size: 84,
-                          happy: true,
-                          index: previewIndex,
-                          charm: charm,
-                          wings: wings,
-                          mask: journal.mask,
+                        GestureDetector(
+                          onTap: listen,
+                          child: Tabby(
+                            size: 94,
+                            happy: true,
+                            index: previewIndex,
+                            charm: charm,
+                            wings: wings,
+                            earrings: earrings,
+                            mask: journal.mask,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -222,11 +240,19 @@ class _CatCollectionState extends State<CatCollection>
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                context.tr('Canlı önizleme', 'Live preview'),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 13,
+                              TextButton.icon(
+                                key: const ValueKey('nano_listen'),
+                                onPressed: listen,
+                                icon: const Icon(
+                                  Icons.volume_up_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  context.tr('Sesini dinle', 'Hear meow'),
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: _mint,
+                                  padding: EdgeInsets.zero,
                                 ),
                               ),
                               if (!isPremium) ...[
@@ -332,6 +358,7 @@ class _CatCollectionState extends State<CatCollection>
                     final open = journal.owns(i);
                     return _tile(
                       id: 'nano_pick_$i',
+                      cue: 'nano_voice_$i',
                       selected: selected == i,
                       tint: island.tint,
                       label: open
@@ -347,6 +374,7 @@ class _CatCollectionState extends State<CatCollection>
                           index: i,
                           charm: open ? charm : 0,
                           wings: open ? wings : 0,
+                          earrings: open ? earrings : 0,
                           mask: open ? journal.mask : 0,
                         ),
                       ),
@@ -377,7 +405,32 @@ class _CatCollectionState extends State<CatCollection>
                     ),
                   ),
                   _title(
-                    context.tr('Kolyeler', 'Pendants'),
+                    context.tr('Küpeler', 'Earrings'),
+                    '${CatJournal.earringCount} / ${CatJournal.earringCount}',
+                  ),
+                  _grid(CatJournal.earringCount, (i) {
+                    final earringNames = [
+                      context.tr('Yok', 'None'),
+                      context.tr('İnci', 'Pearl'),
+                      context.tr('Altın halka', 'Gold hoop'),
+                      context.tr('Zümrüt', 'Emerald'),
+                      context.tr('Yıldız', 'Star'),
+                      context.tr('Yakut', 'Ruby'),
+                    ];
+                    return _tile(
+                      id: 'nano_earring_$i',
+                      selected: i == earrings,
+                      tint: _mint,
+                      label: earringNames[i],
+                      action: () => setState(() => journal.equipEarrings(i)),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: Earring(i, 36),
+                      ),
+                    );
+                  }),
+                  _title(
+                    context.tr('Kolye ve papyon', 'Pendants & bow tie'),
                     '${CatJournal.costs.where((cost) => cost <= journal.yarn).length - 1} / ${charms.length - 1}',
                   ),
                   _grid(charms.length, (i) {
@@ -392,7 +445,9 @@ class _CatCollectionState extends State<CatCollection>
                           : context.tr('$cost yumak', '$cost yarn'),
                       child: Padding(
                         padding: const EdgeInsets.only(top: 6, bottom: 4),
-                        child: Pendant(i, 36),
+                        child: i == 6
+                            ? Tabby(index: previewIndex, size: 40, charm: 6)
+                            : Pendant(i, 36),
                       ),
                       action: open
                           ? () => setState(() => journal.equip(i))
