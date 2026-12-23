@@ -304,7 +304,7 @@ class NanoLobby extends StatelessWidget {
 }
 
 class _Wordmark extends StatelessWidget {
-  const _Wordmark({super.key});
+  const _Wordmark();
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Nanodoku',
