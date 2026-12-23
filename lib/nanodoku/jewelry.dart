@@ -6,8 +6,9 @@ class Earring extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) {
-    if (index == 0)
+    if (index == 0) {
       return Icon(Icons.block_rounded, size: size, color: Colors.white54);
+    }
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(painter: _GemPainter(index)),
