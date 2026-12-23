@@ -60,34 +60,44 @@ void main() {
     },
   );
 
-  testWidgets('play marks cell 2 and undo removes mark', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+  testWidgets(
+    'Undo a mark, then place a cat with free sparkles respecting system motion',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const Nanogram3DApp.nanodoku());
-    await tester.pumpAndSettle();
-    await enterNanodokuMap(tester);
+      await tester.pumpWidget(const Nanogram3DApp.nanodoku());
+      await tester.pumpAndSettle();
+      await enterNanodokuMap(tester);
 
-    final playButton = find.byKey(const ValueKey('nano_play'));
-    await tester.ensureVisible(playButton);
-    await tester.tap(playButton);
-    await tester.pumpAndSettle();
+      final playButton = find.byKey(const ValueKey('nano_play'));
+      await tester.ensureVisible(playButton);
+      await tester.tap(playButton);
+      await tester.pumpAndSettle();
 
-    final cell2 = find.byKey(const ValueKey('nano_cell_2'));
-    await tester.ensureVisible(cell2);
-    await tester.tap(cell2);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
+      final cell2 = find.byKey(const ValueKey('nano_cell_2'));
+      await tester.ensureVisible(cell2);
+      await tester.tap(cell2);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('nano_mark_2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nano_mark_2')), findsOneWidget);
 
-    final undoButton = find.byKey(const ValueKey('nano_undo'));
-    await tester.ensureVisible(undoButton);
-    await tester.tap(undoButton);
-    await tester.pumpAndSettle();
+      final undoButton = find.byKey(const ValueKey('nano_undo'));
+      await tester.ensureVisible(undoButton);
+      await tester.tap(undoButton);
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('nano_mark_2')), findsNothing);
-    await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('trail_0')), findsOneWidget);
-  });
+      expect(find.byKey(const ValueKey('nano_mark_2')), findsNothing);
+      await tester.longPress(find.byKey(const ValueKey('nano_cell_0')));
+      await tester.pumpAndSettle();
+      final rescued = find.byKey(const ValueKey('nano_cat_0'));
+      expect(rescued, findsOneWidget);
+      // Android CI disables system animations. Flutter's widget host enables them.
+      final disabled = MediaQuery.of(tester.element(rescued)).disableAnimations;
+      expect(
+        find.byKey(const ValueKey('trail_0')),
+        disabled ? findsNothing : findsOneWidget,
+      );
+    },
+  );
 }
