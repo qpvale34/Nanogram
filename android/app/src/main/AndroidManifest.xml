@@ -3,7 +3,7 @@
     <application
         android:label="Nanodoku"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_nanodoku">
+        android:icon="@mipmap/ic_launcher">
         <!-- Keep portrait on Android 16 large displays where supported. -->
         <property
             android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"

@@ -12,8 +12,11 @@ import 'sharing.dart';
 import 'standings.dart';
 
 String _nameKey(Campaign save) => 'nanodoku_league:showName:${save.key}';
+const _regionNumbersKey = 'nano_region_numbers';
 bool showPlayerName(Campaign save) =>
     save.prefs.getBool(_nameKey(save)) ?? true;
+bool showRegionNumbers(Campaign save) =>
+    save.prefs.getBool(_regionNumbersKey) ?? false;
 String playerPrefix(Campaign save) =>
     showPlayerName(save) && save.displayName.isNotEmpty
     ? '${save.displayName} · '
@@ -226,6 +229,20 @@ class _OptionsState extends State<_Options> {
                         c.setReducedMotion,
                       ),
                       _toggle(
+                        Icons.pin_rounded,
+                        tr('Bölge numaraları', 'Region numbers'),
+                        showRegionNumbers(save),
+                        (v) async {
+                          await save.prefs.setBool(_regionNumbersKey, v);
+                          if (mounted) setState(() {});
+                        },
+                        key: const ValueKey('nano_region_numbers'),
+                        subtitle: tr(
+                          'Aynı renkteki karelerde aynı sayı görünür.',
+                          'Tiles of the same color show the same number.',
+                        ),
+                      ),
+                      _toggle(
                         Icons.language_rounded,
                         tr('İngilizce', 'English'),
                         s.english,
@@ -342,10 +359,12 @@ class _OptionsState extends State<_Options> {
     bool value,
     ValueChanged<bool> onChanged, {
     Key? key,
+    String? subtitle,
   }) => SwitchListTile(
     key: key,
     secondary: Icon(icon, color: berry),
     title: Text(label),
+    subtitle: subtitle == null ? null : Text(subtitle),
     value: value,
     onChanged: onChanged,
   );

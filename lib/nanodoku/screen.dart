@@ -332,7 +332,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     );
   }
 
-  Widget _tile(BuildContext context, int i, double side) {
+  Widget _tile(BuildContext context, int i, double side, bool numbers) {
     final n = _board.size;
     final r = i ~/ n, c = i % n;
     final cat = _cats.contains(i);
@@ -471,6 +471,33 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                     ),
                   ),
                 ),
+              if (numbers)
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      key: ValueKey('nano_region_badge_$i'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _night.withValues(alpha: .86),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${region + 1}',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: (side * .22).clamp(9.0, 12.0),
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -478,33 +505,36 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     );
   }
 
-  Widget _grid(double width) => VoxelTable(
-    key: ValueKey('nano_board_$_level'),
-    skin: _premium.skin,
-    count: _board.size,
-    width: width,
-    regions: _board.regions,
-    palette: _palette,
-    onSwipe: _done
-        ? null
-        : (cells) {
-            final clear = _marks.contains(cells.first);
-            _editMarks(() {
-              for (final i in cells) {
-                if (_cats.contains(i) || _misses.contains(i)) continue;
-                if (clear) {
-                  _marks.remove(i);
-                } else if (!_auto ||
-                    !_cats.any((cat) => _board.excludes(i, cat))) {
-                  _marks.add(i);
+  Widget _grid(double width) {
+    final numbers = showRegionNumbers(_save);
+    return VoxelTable(
+      key: ValueKey('nano_board_$_level'),
+      skin: _premium.skin,
+      count: _board.size,
+      width: width,
+      regions: _board.regions,
+      palette: _palette,
+      onSwipe: _done
+          ? null
+          : (cells) {
+              final clear = _marks.contains(cells.first);
+              _editMarks(() {
+                for (final i in cells) {
+                  if (_cats.contains(i) || _misses.contains(i)) continue;
+                  if (clear) {
+                    _marks.remove(i);
+                  } else if (!_auto ||
+                      !_cats.any((cat) => _board.excludes(i, cat))) {
+                    _marks.add(i);
+                  }
                 }
-              }
-            });
-          },
-    tilted: _tilted,
-    accent: _premium.themeIndex == 0 ? _island.tint : _premium.accent,
-    tile: (index, side) => _tile(context, index, side),
-  );
+              });
+            },
+      tilted: _tilted,
+      accent: _premium.themeIndex == 0 ? _island.tint : _premium.accent,
+      tile: (index, side) => _tile(context, index, side, numbers),
+    );
+  }
 
   Widget _tool(
     IconData icon,

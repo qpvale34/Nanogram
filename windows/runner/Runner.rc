@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.reklamgetirisi" "\0"
-            VALUE "FileDescription", "reklam_getirisi_uygulamasi" "\0"
+            VALUE "FileDescription", "Nanodoku" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "reklam_getirisi_uygulamasi" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.reklamgetirisi. All rights reserved." "\0"
             VALUE "OriginalFilename", "reklam_getirisi_uygulamasi.exe" "\0"
-            VALUE "ProductName", "reklam_getirisi_uygulamasi" "\0"
+            VALUE "ProductName", "Nanodoku" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/board.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/screen.dart';
+import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -120,5 +121,54 @@ void main() {
     await pumpScreen(tester);
     expect(find.byKey(ValueKey('nano_cat_$solvedIndex')), findsOneWidget);
     expect(find.byKey(ValueKey('nano_mark_$markIndex')), findsOneWidget);
+  });
+
+  testWidgets('region numbers toggle shows and hides region badges', (
+    tester,
+  ) async {
+    final board = NanodokuBoard.forLevel(1);
+    final controller = GameSettingsController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      GameSettingsScope(
+        controller: controller,
+        child: const MaterialApp(home: NanodokuScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('nano_region_badge_0')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('game_settings')));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('nano_region_numbers'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    final badge = find.byKey(const ValueKey('nano_region_badge_0'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(
+        of: badge,
+        matching: find.text('${board.regions[0] + 1}'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('game_settings')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nano_region_badge_0')), findsNothing);
   });
 }

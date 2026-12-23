@@ -1,11 +1,11 @@
 {
-    "name": "reklam_getirisi_uygulamasi",
-    "short_name": "reklam_getirisi_uygulamasi",
+    "name": "Nanodoku",
+    "short_name": "Nanodoku",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Reklam getirisi takip ve analiz Flutter uygulamasi.",
+    "background_color": "#FFF7EF",
+    "theme_color": "#BC394F",
+    "description": "Nanodoku – Find the hidden cats in a 3D logic puzzle. Place one cat per row, column and color without letting them touch.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

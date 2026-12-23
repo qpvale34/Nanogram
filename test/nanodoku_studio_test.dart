@@ -233,6 +233,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('nano_mark_24')), findsOneWidget);
     await capture('overhead');
+    await tapKey('game_settings');
+    await tapKey('nano_region_numbers');
+    await back();
+    expect(find.byKey(const ValueKey('nano_mark_24')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_region_badge_24')), findsOneWidget);
+    await capture('regions');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     SharedPreferences.setMockInitialValues({
