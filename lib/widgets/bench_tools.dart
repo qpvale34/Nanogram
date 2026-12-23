@@ -111,7 +111,8 @@ class _BenchToolsDialog extends StatelessWidget {
                   icon: Icons.center_focus_strong_rounded,
                   highlighted: false,
                   neonColor: _cyanAccent,
-                  onTap: () => Navigator.of(context).pop(_BenchAction.resetView),
+                  onTap: () =>
+                      Navigator.of(context).pop(_BenchAction.resetView),
                 ),
                 const SizedBox(height: 10),
                 NeonMenuButton(

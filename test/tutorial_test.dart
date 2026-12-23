@@ -110,12 +110,19 @@ void main() {
     expect(doneFinder, findsNothing);
     final end = tester.getCenter(find.byKey(const ValueKey('lesson_target_2')));
     final drag = await tester.startGesture(tester.getCenter(start));
-    await drag.moveTo(tester.getCenter(find.byKey(const ValueKey('lesson_target_1'))));
+    await drag.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('lesson_target_1'))),
+    );
     await pumpFrames(tester, 2);
     await drag.moveTo(end);
     await drag.up();
     await pumpFrames(tester);
-    expect((await SharedPreferences.getInstance()).containsKey('settings_swipe_fill'), isFalse);
+    expect(
+      (await SharedPreferences.getInstance()).containsKey(
+        'settings_swipe_fill',
+      ),
+      isFalse,
+    );
     expect(doneFinder, findsOneWidget);
     await tester.tap(doneFinder);
     await pumpFrames(tester, 8);

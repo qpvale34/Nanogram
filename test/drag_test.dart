@@ -406,7 +406,9 @@ void main() {
       final puzzle = kBuiltInPuzzles.first;
       await tester.runAsync(() => GlbLoader.fromAsset(puzzle.glbAssetPath));
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: PuzzleScreen(puzzle: puzzle))),
+        MaterialApp(
+          home: Scaffold(body: PuzzleScreen(puzzle: puzzle)),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -419,12 +421,12 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<VoxelCanvas3D>(board).placed[2][0],
-        isNotNull,
-      );
+      expect(tester.widget<VoxelCanvas3D>(board).placed[2][0], isNotNull);
 
-      await tester.dragFrom(tester.getTopLeft(board) + state.getPlatformCellScreenCenter(2, 0)!, const Offset(-100, 0));
+      await tester.dragFrom(
+        tester.getTopLeft(board) + state.getPlatformCellScreenCenter(2, 0)!,
+        const Offset(-100, 0),
+      );
       await tester.pump();
       expect(state.cameraYaw, greaterThan(.6));
 
@@ -444,10 +446,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(state.cameraYaw, 0);
       expect(state.cameraPitch, .22);
-      expect(
-        tester.widget<VoxelCanvas3D>(board).placed[2][0],
-        isNotNull,
-      );
+      expect(tester.widget<VoxelCanvas3D>(board).placed[2][0], isNotNull);
     },
   );
 
@@ -483,10 +482,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(state.cameraYaw, 0);
       expect(state.cameraPitch, .22);
-      expect(
-        tester.widget<FreeView>(board).model.id,
-        blueprints.first.id,
-      );
+      expect(tester.widget<FreeView>(board).model.id, blueprints.first.id);
     },
   );
 }

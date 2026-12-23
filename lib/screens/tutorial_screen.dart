@@ -54,7 +54,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
   bool get _swipeLesson => _step == 5;
   bool get _canSwipe => _swipeLesson && _swipeEnabled && _selected == 0;
   Tool _tool(int i) => widget.hex && _swipeLesson && i == 0
-      ? _house.cells[_row.first]!.tool : _tools[i];
+      ? _house.cells[_row.first]!.tool
+      : _tools[i];
   int _step = 0;
   int? _selected;
   bool _miss = false;
@@ -167,19 +168,37 @@ class _TutorialScreenState extends State<TutorialScreen> {
     }
     if (_swipeLesson) {
       if (!_swipeEnabled) {
-        return tr('Resmin yanındaki kaydırma simgesine dokun. Kaydır-Doldur açılsın!', 'Tap the swipe icon beside the picture to turn on Swipe to fill.');
+        return tr(
+          'Resmin yanındaki kaydırma simgesine dokun. Kaydır-Doldur açılsın!',
+          'Tap the swipe icon beside the picture to turn on Swipe to fill.',
+        );
       }
       if (_selected != 0) {
         return widget.hex
-            ? tr('Duvar için beyaz inci küpünü seç.', 'Pick the white pearl cube for the wall.')
-            : tr('Kırmızı yakutu seç. Bu kez tek kaydırışta üç blok koyacağız!', 'Pick the red ruby. Let’s place three blocks in one swipe!');
+            ? tr(
+                'Duvar için beyaz inci küpünü seç.',
+                'Pick the white pearl cube for the wall.',
+              )
+            : tr(
+                'Kırmızı yakutu seç. Bu kez tek kaydırışta üç blok koyacağız!',
+                'Pick the red ruby. Let’s place three blocks in one swipe!',
+              );
       }
       if (_swiped == _row.length - 1) {
-        return tr('Bir tane kaldı. Kaydırmaya devam et ya da son yuvaya dokun.', 'One left! Keep swiping or tap the last spot.');
+        return tr(
+          'Bir tane kaldı. Kaydırmaya devam et ya da son yuvaya dokun.',
+          'One left! Keep swiping or tap the last spot.',
+        );
       }
       return _miss
-          ? tr('Sarı oktan başla. Parmağını kaldırmadan mavi halkaya kaydır.', 'Start at the gold arrow. Slide to the blue ring without lifting your finger.')
-          : tr('Sarı oktan mavi halkaya kadar parmağını kaydır.', 'Slide your finger from the gold arrow to the blue ring.');
+          ? tr(
+              'Sarı oktan başla. Parmağını kaldırmadan mavi halkaya kaydır.',
+              'Start at the gold arrow. Slide to the blue ring without lifting your finger.',
+            )
+          : tr(
+              'Sarı oktan mavi halkaya kadar parmağını kaydır.',
+              'Slide your finger from the gold arrow to the blue ring.',
+            );
     }
     if (_selected != _needed) {
       if (_miss) {
@@ -264,31 +283,47 @@ class _TutorialScreenState extends State<TutorialScreen> {
           builder: (context, _) {
             Offset center(Cell cell) => widget.hex
                 ? _hex.currentState!.cellCenter(cell)
-                : _nano.currentState!.getPlatformCellScreenCenter(cell.$2,cell.$1)!;
+                : _nano.currentState!.getPlatformCellScreenCenter(
+                    cell.$2,
+                    cell.$1,
+                  )!;
             final points = _swipeLesson
                 ? _row.skip(_swiped).map(center).toList()
                 : [center(_target)];
             final size = points.length > 1
                 ? ((points[1] - points.first).distance * .82).clamp(18.0, 38.0)
                 : 38.0;
-            return Stack(children: [
-              for (var i = 0; i < points.length; i++)
-                Positioned(
-                  left: points[i].dx - size / 2,
-                  top: points[i].dy - size / 2,
-                  child: Container(
-                    key: ValueKey(i == 0 ? 'lesson_target' : 'lesson_target_$i'),
-                    width: size, height: size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: i == 0 ? _gold : _cyan, width: 2),
-                      color: const Color(0x99112036),
+            return Stack(
+              children: [
+                for (var i = 0; i < points.length; i++)
+                  Positioned(
+                    left: points[i].dx - size / 2,
+                    top: points[i].dy - size / 2,
+                    child: Container(
+                      key: ValueKey(
+                        i == 0 ? 'lesson_target' : 'lesson_target_$i',
+                      ),
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: i == 0 ? _gold : _cyan,
+                          width: 2,
+                        ),
+                        color: const Color(0x99112036),
+                      ),
+                      child: Icon(
+                        i == points.length - 1
+                            ? Icons.add
+                            : Icons.arrow_forward_rounded,
+                        size: size * .65,
+                        color: i == 0 ? _gold : _cyan,
+                      ),
                     ),
-                    child: Icon(i == points.length - 1 ? Icons.add : Icons.arrow_forward_rounded,
-                        size: size * .65, color: i == 0 ? _gold : _cyan),
                   ),
-                ),
-            ]);
+              ],
+            );
           },
         ),
       ),
@@ -541,7 +576,10 @@ class _TutorialScreenState extends State<TutorialScreen> {
                                 if (_swipeLesson)
                                   DecoratedBox(
                                     decoration: BoxDecoration(
-                                      border: Border.all(color: _swipeEnabled ? _cyan : _gold, width: 2),
+                                      border: Border.all(
+                                        color: _swipeEnabled ? _cyan : _gold,
+                                        width: 2,
+                                      ),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: SwipeFillButton(
@@ -583,7 +621,10 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   ),
                   Text(
                     _swipeLesson
-                        ? tr('Aynı simgeye tekrar dokunarak kapatabilirsin.', 'Tap the same icon again to turn it off.')
+                        ? tr(
+                            'Aynı simgeye tekrar dokunarak kapatabilirsin.',
+                            'Tap the same icon again to turn it off.',
+                          )
                         : _placing
                         ? tr(
                             'İki parmakla yaklaş. Hedefi kaybedersen ⛶ simgesine dokun.',
