@@ -444,7 +444,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
                           onPointerUp: (_) {
                             if (_step == 1 &&
                                 _startYaw != null &&
-                                ((_yaw ?? _startYaw!) - _startYaw!).abs() > .12) {
+                                ((_yaw ?? _startYaw!) - _startYaw!).abs() >
+                                    .12) {
                               _next();
                             }
                           },

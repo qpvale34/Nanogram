@@ -54,18 +54,6 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Format on GitHub
-        run: |
-          dart format lib test
-          git diff -- lib test > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-      - name: Check tutorial and Premium
-        run: |
-          flutter analyze
-          timeout 120 flutter test test/tutorial_test.dart test/premium_test.dart test/reward_offer_test.dart test/saved_players_test.dart test/widget_test.dart --reporter expanded
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
