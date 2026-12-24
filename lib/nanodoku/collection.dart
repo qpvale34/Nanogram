@@ -267,7 +267,7 @@ class _CatCollectionState extends State<CatCollection>
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 icon: const Icon(
-                                  Icons.workspace_premium_rounded,
+                                  Icons.diamond_rounded,
                                   size: 18,
                                 ),
                                 label: Text(

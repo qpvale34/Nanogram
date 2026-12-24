@@ -157,6 +157,12 @@ void main() {
     expect(find.textContaining('Deniz'), findsOneWidget);
     await capture('islands');
     expectTopShortcuts('nano_league');
+    await tapKey('nano_records');
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+    await back();
+    await tapKey('nano_premium');
+    expect(find.byKey(const ValueKey('shop_filter_all')), findsOneWidget);
+    await back();
     await tapKey('nano_pet');
     await tapKey('island_route_1');
     expect(find.byKey(const ValueKey('nano_level_7')), findsOneWidget);
