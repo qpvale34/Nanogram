@@ -31,6 +31,19 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   bool _running = false, _again = false, _closed = false;
   bool _withPrices = false;
   Timer? _fallback;
+  Timer? _deadline;
+
+  // The billing channel is serialized. Cancel its timeout on app teardown,
+  // including when a detached engine no longer replies.
+  Future<T> _bounded<T>(Future<T> request) async {
+    final timeout = Completer<T>();
+    _deadline = Timer(_limit, () => timeout.completeError(TimeoutException('Play Billing')));
+    try {
+      return await Future.any([request, timeout.future]);
+    } finally {
+      _deadline?.cancel();
+    }
+  }
   bool get busy => _running || status == 'checkout';
   bool owns(Studio studio) =>
       studio == Studio.classic || _owned.contains(studio.id);
@@ -71,9 +84,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     _withPrices = false;
     try {
       final args = {'ids': _products};
-      final items = await channel
+      final items = await _bounded(channel
           .invokeMapMethod<String, dynamic>('restore', args)
-          .timeout(_limit);
+          );
       if (items == null) throw const FormatException();
       final owned = (items['owned'] as List)
           .cast<String>()
@@ -100,9 +113,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (fetch) {
         _prices =
-            await channel
+            await _bounded(channel
                 .invokeMapMethod<String, String>('prices', args)
-                .timeout(_limit) ??
+                ) ??
             {};
       }
       status = _pending.isNotEmpty ? 'pending' : 'ready';
@@ -131,12 +144,12 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     status = 'loading';
     notifyListeners();
     try {
-      final result = await channel
+      final result = await _bounded(channel
           .invokeMethod<String>('buy', {
             'ids': [studio.id],
             'price': displayedPrice,
           })
-          .timeout(_limit);
+          );
       if (_closed || _requested == null) return;
       if (result == 'ok') {
         status = 'checkout';
@@ -186,6 +199,7 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _closed = true;
+    _deadline?.cancel();
     _fallback?.cancel();
     channel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);

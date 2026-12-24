@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-
-import '../l10n/language.dart';
-
 import 'package:flutter/services.dart';
 
+import '../l10n/language.dart';
 import '../services/game_feedback.dart';
 
 export 'leaderboard_screen.dart';

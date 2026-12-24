@@ -74,9 +74,9 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: <Widget>[
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children: <Widget>[
           NeonMenuButton(
             key: const ValueKey('menu_premium'),
             label: premium
@@ -139,6 +139,15 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
+            key: const ValueKey('language_settings'),
+            label: 'Dil / Language',
+            icon: Icons.language_rounded,
+            highlighted: true,
+            neonColor: accent,
+            onTap: () => _openSubpage(context, const _LanguageSettingsPage()),
+          ),
+          const SizedBox(height: 16),
+          NeonMenuButton(
             key: const ValueKey('slot_style'),
             label: context.tr('Boş blok görünümü', 'Empty block style'),
             icon: Icons.grid_view_rounded,
@@ -154,15 +163,6 @@ class SettingsScreen extends StatelessWidget {
             highlighted: true,
             neonColor: accent,
             onTap: () => _openSubpage(context, const _ResetDataSettingsPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            key: const ValueKey('language_settings'),
-            label: 'Dil / Language',
-            icon: Icons.language_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _LanguageSettingsPage()),
           ),
           const SizedBox(height: 16),
           NeonMenuButton(
@@ -183,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
             neonColor: accent,
             onTap: () => _shareApp(context),
           ),
-        ],
+        ]),
       ),
     );
   }
