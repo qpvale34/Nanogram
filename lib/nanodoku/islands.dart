@@ -20,6 +20,7 @@ import 'route_bar.dart';
 import 'options.dart';
 import 'screen.dart';
 import 'records.dart';
+import 'shortcuts.dart';
 
 class IslandMap extends StatefulWidget {
   const IslandMap({super.key});
@@ -224,7 +225,6 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final today = DateTime.now();
     final date = Campaign.day(today);
     final journal = CatJournal(save);
-    final done = journal.completed(today);
     final dailyDone = save.dailyWon(date);
     final streak = NanoRecords(save).streak(date);
     final premium = PremiumAccess(save);
@@ -273,30 +273,15 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                   ),
                                   onPressed: _home,
                                 ),
-                                const SizedBox(width: 10),
-                                const Expanded(
-                                  child: FittedBox(
-                                    alignment: Alignment.centerLeft,
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'NANODOKU',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 2,
-                                        fontSize: 19,
-                                      ),
-                                    ),
-                                  ),
+                                const Spacer(),
+                                NanoShortcuts(
+                                  dark: true,
+                                  collection: () =>
+                                      _visit(CatCollection(journal)),
+                                  records: () => showNanoRecords(context, save),
+                                  premium: () => _visit(PremiumPage(save)),
                                 ),
-                                IconButton(
-                                  key: const ValueKey('nano_premium'),
-                                  tooltip: 'Premium Shop',
-                                  onPressed: () => _visit(PremiumPage(save)),
-                                  icon: const Icon(
-                                    Icons.diamond_rounded,
-                                    color: Color(0xffffd58a),
-                                  ),
-                                ),
+                                const Spacer(),
                                 IconButton(
                                   key: const ValueKey('nano_settings'),
                                   onPressed: _settingsPage,
@@ -305,6 +290,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 10),
                             Material(
                               color: Colors.white.withValues(alpha: .07),
                               borderRadius: BorderRadius.circular(16),
@@ -633,51 +619,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                     : '${context.tr("Günün bulmacası", "Daily puzzle")}   ·   ${date % 100}.${date ~/ 100 % 100}',
                               ),
                             ),
-                            Wrap(
-                              alignment: WrapAlignment.spaceEvenly,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                TextButton.icon(
-                                  key: const ValueKey('nano_collection'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xffffd58a),
-                                  ),
-                                  onPressed: () =>
-                                      _visit(CatCollection(journal)),
-                                  icon: Icon(
-                                    done == 3
-                                        ? Icons.task_alt_rounded
-                                        : Icons.pets_rounded,
-                                    size: 19,
-                                  ),
-                                  label: Text(
-                                    context.tr(
-                                      'Kedi evi · $done/3',
-                                      'Cat house · $done/3',
-                                    ),
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  key: const ValueKey('nano_records'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: tint,
-                                  ),
-                                  onPressed: () =>
-                                      showNanoRecords(context, save),
-                                  icon: const Icon(
-                                    Icons.workspace_premium_rounded,
-                                    size: 19,
-                                  ),
-                                  label: Text(
-                                    context.tr(
-                                      'Kayıtlar ve rozetler',
-                                      'Records & badges',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 14),
                             LayoutBuilder(
                               builder: (_, limits) {
                                 final cols = limits.maxWidth < 335 ? 5 : 6;

@@ -96,7 +96,36 @@ void main() {
       });
     }
 
+    void expectTopShortcuts(String belowKey) {
+      final belowTop = tester.getRect(find.byKey(ValueKey(belowKey))).top;
+      final rects = <Rect>[];
+      for (final id in const [
+        'nano_collection',
+        'nano_records',
+        'nano_premium',
+      ]) {
+        final finder = find.byKey(ValueKey(id));
+        expect(finder, findsOneWidget);
+        final button = tester.widget<IconButton>(finder);
+        expect(button.tooltip, isNotEmpty);
+        expect(
+          find.descendant(of: finder, matching: find.byType(Text)),
+          findsNothing,
+        );
+        final rect = tester.getRect(finder);
+        expect(rect.width, rect.height);
+        expect(rect.width, greaterThanOrEqualTo(48));
+        expect(rect.bottom, lessThanOrEqualTo(belowTop));
+        rects.add(rect);
+      }
+      for (final rect in rects.skip(1)) {
+        expect(rect.top, rects.first.top);
+        expect(rect.size, rects.first.size);
+      }
+    }
+
     await capture('lobby');
+    expectTopShortcuts('nano_enter');
     Future<void> tapKey(String id) async {
       final target = find.byKey(ValueKey(id));
       await tester.ensureVisible(target);
@@ -127,6 +156,7 @@ void main() {
     await tapKey('nano_confirm_name');
     expect(find.textContaining('Deniz'), findsOneWidget);
     await capture('islands');
+    expectTopShortcuts('nano_league');
     await tapKey('nano_pet');
     await tapKey('island_route_1');
     expect(find.byKey(const ValueKey('nano_level_7')), findsOneWidget);

@@ -8,6 +8,7 @@ import 'parlor.dart';
 import 'premium.dart';
 import 'quests.dart';
 import 'records.dart';
+import 'shortcuts.dart';
 
 class NanoLobby extends StatelessWidget {
   const NanoLobby(
@@ -27,7 +28,6 @@ class NanoLobby extends StatelessWidget {
   Widget build(BuildContext context) {
     final access = PremiumAccess(save);
     final journal = CatJournal(save);
-    final records = NanoRecords(save);
     final named = save.displayName.isNotEmpty;
     final cat = journal.favorite ?? Island.of(save.unlocked).index;
     final bg = access.themeIndex == 0
@@ -84,6 +84,14 @@ class NanoLobby extends StatelessWidget {
                               ),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: NanoShortcuts(
+                            collection: collection,
+                            records: () => showNanoRecords(context, save),
+                            premium: premium,
+                          ),
                         ),
                         const SizedBox(height: 24),
                         const FittedBox(
@@ -152,148 +160,13 @@ class NanoLobby extends StatelessWidget {
                                 'Start with a new player',
                               ),
                             ),
-                          )
-                        else
-                          const SizedBox(height: 20),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _shortcut(
-                                'nano_collection',
-                                collection,
-                                const Color(0xffd4f5ef),
-                                Tabby(
-                                  index: cat,
-                                  size: 44,
-                                  charm: journal.charm,
-                                  wings: journal.wings,
-                                  mask: journal.mask,
-                                  earrings: journal.earrings,
-                                ),
-                                context.tr('Kedi Evi', 'Cat House'),
-                                context.tr(
-                                  '${journal.completed(DateTime.now())}/3 görev · ${journal.yarn} yumak',
-                                  '${journal.completed(DateTime.now())}/3 tasks · ${journal.yarn} yarn',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _shortcut(
-                                'nano_records',
-                                () => showNanoRecords(context, save),
-                                const Color(0xffebe2ff),
-                                const Icon(
-                                  Icons.workspace_premium_rounded,
-                                  color: Color(0xff7750a6),
-                                  size: 44,
-                                ),
-                                context.tr(
-                                  'Kayıtlar ve rozetler',
-                                  'Records & badges',
-                                ),
-                                context.tr(
-                                  '${records.badgeCount}/${records.badgeTotal} rozet',
-                                  '${records.badgeCount}/${records.badgeTotal} badges',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Material(
-                          color: const Color(0xffffebba),
-                          borderRadius: BorderRadius.circular(22),
-                          child: ListTile(
-                            key: const ValueKey('nano_premium'),
-                            onTap: premium,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            leading: const Icon(
-                              Icons.diamond_rounded,
-                              color: Color(0xffad681e),
-                              size: 30,
-                            ),
-                            title: Text(
-                              context.tr('Premium Shop', 'Premium Shop'),
-                              style: const TextStyle(
-                                color: cocoa,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            subtitle: Text(
-                              context.tr(
-                                'Kediler, takılar ve kaplamalar',
-                                'Cats, accessories & skins',
-                              ),
-                              style: const TextStyle(
-                                color: cocoa,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              color: cocoa,
-                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _shortcut(
-    String id,
-    VoidCallback onTap,
-    Color color,
-    Widget icon,
-    String title,
-    String detail,
-  ) {
-    return Material(
-      color: color,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Colors.white, width: 2),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey(id),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Column(
-            children: [
-              icon,
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: cocoa,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  detail,
-                  style: const TextStyle(color: cocoa, fontSize: 12),
-                ),
-              ),
-            ],
           ),
         ),
       ),

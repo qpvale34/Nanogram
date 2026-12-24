@@ -297,6 +297,18 @@ class _CatCollectionState extends State<CatCollection>
                             '${journal.yarn} yarn',
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr(
+                            'Günde en fazla 3 yumak kazanırsın. Aksesuarlar açılırken yumak harcanmaz.',
+                            'Earn up to 3 yarn a day. Unlocking accessories never spends your yarn.',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         for (var i = 0; i < labels.length; i++)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 5),

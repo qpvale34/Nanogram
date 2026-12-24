@@ -712,6 +712,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
               key: const ValueKey('nano_premium'),
               tooltip: 'Premium Shop',
               onPressed: _shop,
+              iconSize: 34,
               icon: const Icon(Icons.diamond_rounded, color: _gold),
             ),
           if (_ready)

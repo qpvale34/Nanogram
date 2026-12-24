@@ -32,7 +32,7 @@ class ShopItem {
       _ => 0,
     };
     return yarn > 0
-        ? c.tr('$yarn yumakla ücretsiz', 'Free at $yarn yarn')
+        ? c.tr('$yarn yumakta açılır', 'Unlock at $yarn yarn')
         : null;
   }
 
