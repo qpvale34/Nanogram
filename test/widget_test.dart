@@ -317,7 +317,9 @@ void main() {
     expect(prefs.getBool('nano_cup:ADA'), isTrue);
     expect(prefs.getInt('nano_cup:ADA:score'), preview.score);
     await tester.tap(find.byKey(const ValueKey('home_menu_button')));
-    await tester.pumpAndSettle();
+    // The menu model keeps turning until another screen opens.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(GoldCup, skipOffstage: false), findsNothing);
     expect(find.byType(Glb3DViewer), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));

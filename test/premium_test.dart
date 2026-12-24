@@ -1,5 +1,3 @@
-import 'still_menu.dart';
-
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +8,6 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
-  stillMenu();
   testWidgets('Pass expires exactly 30 minutes after reward across restarts', (
     tester,
   ) async {
@@ -46,7 +43,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       var result = RewardResult.unavailable;
       await tester.pumpWidget(Nanogram3DApp(watchAd: () async => result));
-      await tester.pumpAndSettle();
+      await tester.pump();
 
       await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
@@ -98,7 +95,7 @@ void main() {
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pumpAndSettle();
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
@@ -126,7 +123,7 @@ void main() {
     final fake = _FakePremiumStore();
 
     await tester.pumpWidget(Nanogram3DApp(store: fake));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
     await tester.pumpAndSettle();
 

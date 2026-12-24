@@ -37,13 +37,17 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   // including when a detached engine no longer replies.
   Future<T> _bounded<T>(Future<T> request) async {
     final timeout = Completer<T>();
-    _deadline = Timer(_limit, () => timeout.completeError(TimeoutException('Play Billing')));
+    _deadline = Timer(
+      _limit,
+      () => timeout.completeError(TimeoutException('Play Billing')),
+    );
     try {
       return await Future.any([request, timeout.future]);
     } finally {
       _deadline?.cancel();
     }
   }
+
   bool get busy => _running || status == 'checkout';
   bool owns(Studio studio) =>
       studio == Studio.classic || _owned.contains(studio.id);
@@ -84,9 +88,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     _withPrices = false;
     try {
       final args = {'ids': _products};
-      final items = await _bounded(channel
-          .invokeMapMethod<String, dynamic>('restore', args)
-          );
+      final items = await _bounded(
+        channel.invokeMapMethod<String, dynamic>('restore', args),
+      );
       if (items == null) throw const FormatException();
       final owned = (items['owned'] as List)
           .cast<String>()
@@ -113,9 +117,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (fetch) {
         _prices =
-            await _bounded(channel
-                .invokeMapMethod<String, String>('prices', args)
-                ) ??
+            await _bounded(
+              channel.invokeMapMethod<String, String>('prices', args),
+            ) ??
             {};
       }
       status = _pending.isNotEmpty ? 'pending' : 'ready';
@@ -144,12 +148,12 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     status = 'loading';
     notifyListeners();
     try {
-      final result = await _bounded(channel
-          .invokeMethod<String>('buy', {
-            'ids': [studio.id],
-            'price': displayedPrice,
-          })
-          );
+      final result = await _bounded(
+        channel.invokeMethod<String>('buy', {
+          'ids': [studio.id],
+          'price': displayedPrice,
+        }),
+      );
       if (_closed || _requested == null) return;
       if (result == 'ok') {
         status = 'checkout';

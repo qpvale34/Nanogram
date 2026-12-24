@@ -76,114 +76,119 @@ class SettingsScreen extends StatelessWidget {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children: <Widget>[
-          NeonMenuButton(
-            key: const ValueKey('menu_premium'),
-            label: premium
-                ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
-                : 'PREMIUM',
-            icon: premium
-                ? Icons.workspace_premium_rounded
-                : Icons.diamond_outlined,
-            highlighted: true,
-            neonColor: const Color(0xffffd374),
-            onTap: () {
-              GameFeedback.button(context);
-              onPremium();
-            },
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            key: const ValueKey('menu_shop'),
-            label: context.tr('Mağaza', 'Shop'),
-            icon: Icons.storefront_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => ShopScreen.open(context),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr('Ses ve Ortam', 'Sound & Audio'),
-            icon: Icons.volume_up_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _AudioSettingsPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr(
-              'Etkileşim ve Erişilebilirlik',
-              'Interaction & Accessibility',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            NeonMenuButton(
+              key: const ValueKey('menu_premium'),
+              label: premium
+                  ? context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE')
+                  : 'PREMIUM',
+              icon: premium
+                  ? Icons.workspace_premium_rounded
+                  : Icons.diamond_outlined,
+              highlighted: true,
+              neonColor: const Color(0xffffd374),
+              onTap: () {
+                GameFeedback.button(context);
+                onPremium();
+              },
             ),
-            icon: Icons.touch_app_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () =>
-                _openSubpage(context, const _InteractionSettingsPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr('En Yüksek 10 Puan', 'Top 10 Scores'),
-            icon: Icons.leaderboard_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const LeaderboardScreen()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr('Blok Animasyonu', 'Block Animation'),
-            icon: Icons.animation,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _PlacementPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            key: const ValueKey('language_settings'),
-            label: 'Dil / Language',
-            icon: Icons.language_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _LanguageSettingsPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            key: const ValueKey('slot_style'),
-            label: context.tr('Boş blok görünümü', 'Empty block style'),
-            icon: Icons.grid_view_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _SlotStylePage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            key: const ValueKey('reset_data'),
-            label: context.tr('Tüm verileri sıfırla', 'Reset all data'),
-            icon: Icons.delete_sweep_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _ResetDataSettingsPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr(
-              'Hakkında Yasal ve Destek',
-              'About, Legal & Support',
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              key: const ValueKey('menu_shop'),
+              label: context.tr('Mağaza', 'Shop'),
+              icon: Icons.storefront_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => ShopScreen.open(context),
             ),
-            icon: Icons.gavel_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _openSubpage(context, const _AboutLegalSupportPage()),
-          ),
-          const SizedBox(height: 16),
-          NeonMenuButton(
-            label: context.tr('Paylaş', 'Share'),
-            icon: Icons.share_rounded,
-            highlighted: true,
-            neonColor: accent,
-            onTap: () => _shareApp(context),
-          ),
-        ]),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr('Ses ve Ortam', 'Sound & Audio'),
+              icon: Icons.volume_up_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _openSubpage(context, const _AudioSettingsPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr(
+                'Etkileşim ve Erişilebilirlik',
+                'Interaction & Accessibility',
+              ),
+              icon: Icons.touch_app_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () =>
+                  _openSubpage(context, const _InteractionSettingsPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr('En Yüksek 10 Puan', 'Top 10 Scores'),
+              icon: Icons.leaderboard_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _openSubpage(context, const LeaderboardScreen()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr('Blok Animasyonu', 'Block Animation'),
+              icon: Icons.animation,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _openSubpage(context, const _PlacementPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              key: const ValueKey('language_settings'),
+              label: 'Dil / Language',
+              icon: Icons.language_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _openSubpage(context, const _LanguageSettingsPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              key: const ValueKey('slot_style'),
+              label: context.tr('Boş blok görünümü', 'Empty block style'),
+              icon: Icons.grid_view_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _openSubpage(context, const _SlotStylePage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              key: const ValueKey('reset_data'),
+              label: context.tr('Tüm verileri sıfırla', 'Reset all data'),
+              icon: Icons.delete_sweep_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () =>
+                  _openSubpage(context, const _ResetDataSettingsPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr(
+                'Hakkında Yasal ve Destek',
+                'About, Legal & Support',
+              ),
+              icon: Icons.gavel_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () =>
+                  _openSubpage(context, const _AboutLegalSupportPage()),
+            ),
+            const SizedBox(height: 16),
+            NeonMenuButton(
+              label: context.tr('Paylaş', 'Share'),
+              icon: Icons.share_rounded,
+              highlighted: true,
+              neonColor: accent,
+              onTap: () => _shareApp(context),
+            ),
+          ],
+        ),
       ),
     );
   }
