@@ -1,3 +1,4 @@
+import '../settings/game_settings.dart';
 import '../free/blueprints.dart';
 import '../services/premium_pass.dart';
 import '../free/free_mesh.dart';
@@ -131,11 +132,14 @@ class MenuScreen extends StatelessWidget {
                             // than the heart extends above it.
                             child: FractionalTranslation(
                               translation: const Offset(0, -.15),
-                              child: Glb3DViewer(
+                              child: IgnorePointer(child:Glb3DViewer(
+                                autoRotate: !GameSettingsScope.of(context).reducedMotion &&
+                                  !MediaQuery.disableAnimationsOf(context) &&
+                                  (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.of(context),
                                 assetPath: kBuiltInPuzzles.first.glbAssetPath,
                                 initialZoom: 1.65,
                                 materialStyle: MaterialStyle.metal,
-                              ),
+                              )),
                             ),
                           ),
                         ),

@@ -1,3 +1,4 @@
+import 'shop_screen.dart';
 import 'player_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -92,6 +93,15 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
+          NeonMenuButton(
+            key:const ValueKey('menu_shop'),
+            label:context.tr('Mağaza','Shop'),
+            icon:Icons.storefront_rounded,
+            highlighted:true,
+            neonColor:accent,
+            onTap:()=>ShopScreen.open(context),
+          ),
+          const SizedBox(height:16),
           NeonMenuButton(
             label: context.tr('Ses ve Ortam', 'Sound & Audio'),
             icon: Icons.volume_up_rounded,

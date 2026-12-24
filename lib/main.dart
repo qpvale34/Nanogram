@@ -1,3 +1,4 @@
+import 'services/studio_shop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -39,24 +40,27 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   final _controller = GameSettingsController(
     const GameSettings(menuMusicVolume: 0),
   );
+  final _shop = StudioShop();
   late final _pass = PremiumPass(store: widget.store);
   @override
   void initState() {
     super.initState();
     _controller.load();
+    _shop.refresh();
     _pass.restore();
     ScoreTrash.list().ignore();
   }
 
   @override
   void dispose() {
+    _shop.dispose();
     _controller.dispose();
     _pass.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => GameSettingsScope(
+  Widget build(BuildContext context) => StudioScope(shop:_shop,child:GameSettingsScope(
     controller: _controller,
     child: ValueListenableBuilder<GameSettings>(
       valueListenable: _controller,
@@ -128,5 +132,5 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
         home: HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),
-  );
+  ));
 }

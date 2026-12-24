@@ -12,6 +12,7 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.total,
     required this.onHome,
     this.trophyAction,
+    required this.onShop,
   });
 
   final String title;
@@ -19,6 +20,7 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int solved;
   final int total;
   final VoidCallback onHome;
+  final VoidCallback onShop;
   final Widget? trophyAction;
 
   @override
@@ -27,6 +29,7 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => AppBar(
     automaticallyImplyLeading: false,
+    titleSpacing: 8,
     title: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
@@ -35,6 +38,12 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     actions: [
       ?trophyAction,
       Text('$solved/$total ${context.tr('kupa', 'trophies')}'),
+      IconButton(
+        key:const ValueKey('game_shop'),
+        tooltip:context.tr('Mağaza','Shop'),
+        icon:const Icon(Icons.storefront_rounded,color:Color(0xff83e6fd)),
+        onPressed:onShop,
+      ),
       IconButton(
         key: const ValueKey('home_menu_button'),
         tooltip: context.tr('Ana menü', 'Main menu'),

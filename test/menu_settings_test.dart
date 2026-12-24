@@ -48,10 +48,15 @@ void main() {
       await tapKey('menu_new_game_button');
       expect(find.text('Hard'), findsOneWidget);
       await tapKey('mode_new_game');
-      expect(find.byKey(const ValueKey('letter_W')), findsOneWidget);
-      for (final ch in ['W', 'A', 'X']) {
-        await tapKey('letter_$ch');
-      }
+      expect(find.byKey(const ValueKey('player_name')), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('player_name')), 'MA');
+      await tester.pump();
+      expect(
+        tester.widget<ElevatedButton>(find.byKey(const ValueKey('player_submit'))).onPressed,
+        isNull,
+      );
+      await tester.enterText(find.byKey(const ValueKey('player_name')), 'MAX');
+      await tester.pump();
       await tapKey('player_submit');
       expect(find.textContaining('Ruby Heart'), findsOneWidget);
       await tapKey('home_menu_button');
@@ -122,10 +127,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('mode_new_game')));
       await tester.pumpAndSettle();
-      for (final letter in ['A', 'D', 'A']) {
-        await tester.tap(find.byKey(ValueKey('letter_$letter')));
-        await tester.pump();
-      }
+      await tester.enterText(find.byKey(const ValueKey('player_name')), 'ADA');
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('player_submit')));
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
@@ -180,11 +183,9 @@ void main() {
         warnIfMissed: false,
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('letter_A')), findsOneWidget);
-      for (final letter in ['A', 'D', 'A']) {
-        await tester.tap(find.byKey(ValueKey('letter_$letter')));
-        await tester.pump();
-      }
+      expect(find.byKey(const ValueKey('player_name')), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('player_name')), 'ADA');
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('player_submit')));
       await tester.pumpAndSettle();
       expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);

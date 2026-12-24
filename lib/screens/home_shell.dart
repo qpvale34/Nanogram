@@ -1,3 +1,4 @@
+import 'shop_screen.dart';
 import '../l10n/language.dart';
 import '../free/free_screen.dart';
 import 'player_screen.dart';
@@ -38,6 +39,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   String get _collectionKey => 'completed_trophies:$_name';
   final Set<String> _solvedIds = {};
   bool _inPlay = false;
+  bool _shopping = false;
+  Future<void> _openShop() async {
+    if (_shopping) return;
+    setState(()=>_shopping=true);
+    try{
+      await ShopScreen.open(context);
+    } finally {
+      if(mounted) setState(()=>_shopping=false);
+    }
+  }
   bool _started = false;
   int _runNumber = 0;
   bool _appPaused = false;
@@ -535,6 +546,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solved: _solvedIds.length,
               total: kBuiltInPuzzles.length,
               onHome: () => _showGame(false),
+              onShop:_openShop,
               trophyAction: _hasCup
                   ? IconButton(
                       key: const ValueKey('nano_cup'),
@@ -572,11 +584,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           if (_started)
             TickerMode(
-              enabled: _inPlay,
+              enabled: _inPlay && !_shopping,
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
                 hard: _nanogramHard,
-                active: _inPlay && !_appPaused && !widget.pass.renewalDue,
+                active: _inPlay && !_shopping && !_appPaused && !widget.pass.renewalDue,
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,

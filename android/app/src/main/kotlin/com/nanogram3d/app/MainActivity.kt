@@ -21,7 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.nanogram3d.app/game_audio"
+        private const val SHOP_CHANNEL = "com.nanogram3d.app/shop"
     }
+
+    private var playShop: PlayShop? = null
 
     private var soundPool: SoundPool? = null
     private val soundIds = mutableMapOf<String, Int>()
@@ -47,6 +50,11 @@ class MainActivity : FlutterActivity() {
         startAmbienceDecode("menu", R.raw.menu_music)
         super.configureFlutterEngine(flutterEngine)
         initSoundPool()
+        playShop?.close()
+        playShop = PlayShop(
+            this,
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHOP_CHANNEL)
+        )
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -415,6 +423,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        playShop?.close()
+        playShop = null
         releaseAmbiencePlayer()
         decodeExecutor.shutdownNow()
         soundPool?.release()

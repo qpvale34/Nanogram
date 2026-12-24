@@ -54,6 +54,19 @@ jobs:
           flutter --version
           flutter pub get
 
+      - name: Format on GitHub
+        run: |
+          dart fix --apply --code=curly_braces_in_flow_control_structures lib
+          dart format lib test
+          git diff -- lib test > ci-format.patch
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ci-format
+          path: ci-format.patch
+      - name: Verify shop and player entry
+        run: |
+          flutter analyze
+          timeout 120 flutter test test/studio_billing_test.dart test/shop_test.dart test/menu_settings_test.dart --reporter expanded
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .

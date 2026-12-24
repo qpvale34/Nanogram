@@ -1,3 +1,5 @@
+import '../services/studio_shop.dart';
+import '../widgets/studio_art.dart';
 import '../widgets/stage_controls.dart';
 import '../widgets/board_gesture.dart';
 // ignore_for_file: library_private_types_in_public_api
@@ -493,6 +495,10 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         return Stack(
           fit: StackFit.expand,
           children: [
+            RepaintBoundary(child: StudioScope.current(context)==Studio.classic
+              ? const DecoratedBox(decoration: BoxDecoration(gradient:RadialGradient(
+                center:Alignment(0,-.15),radius:.95,colors:[Color(0xff23283a),Color(0xff10131c)])))
+              : CustomPaint(painter:StudioArt(StudioScope.current(context)))),
             RepaintBoundary(
               child: CustomPaint(
                 size: _viewportSize,
@@ -596,17 +602,6 @@ class _VoxelBackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Rect fullRect = Offset.zero & size;
-
-    // 1. Dark Studio Radial Backdrop
-    final Paint bgPaint = Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(0, -0.15),
-        radius: 0.95,
-        colors: <Color>[Color(0xFF23283A), Color(0xFF10131C)],
-      ).createShader(fullRect);
-    canvas.drawRect(fullRect, bgPaint);
-
     // 2. Studio Contact Shadow Ellipse under 5x1 showcase plinth
     final shadowCenter = camera.project(const _Vec3(0, -2.02, 0));
     final double rx = (camera.focal * 3.15).clamp(48.0, size.width * 0.72);

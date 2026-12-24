@@ -1,3 +1,6 @@
+import '../screens/shop_screen.dart';
+import '../services/studio_shop.dart';
+import '../widgets/studio_art.dart';
 import 'dart:async';
 
 import '../widgets/stage_controls.dart';
@@ -824,6 +827,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     player: widget.player,
     solved: _runs.values.where((r) => r.won).length,
     total: blueprints.length,
+    onShop:()=>_pauseFor(()=>ShopScreen.open(context)),
     onHome: () => Navigator.of(context).maybePop(),
     trophyAction: _current != null && _hasCup
         ? IconButton(
@@ -914,6 +918,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
+                                if(!_showCup && StudioScope.current(context)!=Studio.classic)
+                                  RepaintBoundary(child:CustomPaint(painter:StudioArt(StudioScope.current(context)))),
                                 if (_showCup)
                                   GoldCup(
                                     player: widget.player,
