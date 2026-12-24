@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 
 void main() {
+  stillMenu();
   for (final hex in [false, true]) {
     testWidgets('Saved player selection and timed stage access, hex=$hex', (
       tester,

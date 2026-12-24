@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
-import '../l10n/language.dart';
-import 'package:flutter/services.dart';
-import '../services/game_feedback.dart';
 
+import '../l10n/language.dart';
+
+import 'package:flutter/services.dart';
+
+import '../services/game_feedback.dart';
 
 export 'leaderboard_screen.dart';
 
 String _normalizeName(String input, {required bool isEnglish}) {
-  final letters = isEnglish ? RegExp('[^A-Za-z]') : RegExp('[^A-PR-VYZÇĞİÖŞÜa-pr-vyzçğıöşü]');
+  final letters = isEnglish
+      ? RegExp('[^A-Za-z]')
+      : RegExp('[^A-PR-VYZÇĞİÖŞÜa-pr-vyzçğıöşü]');
   final filtered = input.replaceAll(letters, '');
-  final text = isEnglish ? filtered : filtered.replaceAll('i','İ').replaceAll('ı','I');
+  final text = isEnglish
+      ? filtered
+      : filtered.replaceAll('i', 'İ').replaceAll('ı', 'I');
   return text.toUpperCase().split('').take(5).join();
 }
 
@@ -98,7 +104,11 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.person_outline_rounded,color:cyan,size:26),
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      color: cyan,
+                      size: 26,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -147,15 +157,33 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                   enableSuggestions: false,
                   textCapitalization: TextCapitalization.characters,
                   textInputAction: TextInputAction.done,
-                  inputFormatters: [TextInputFormatter.withFunction((oldValue, next) {
-                    if (!next.composing.isCollapsed) return next;
-                    final english = context.isEnglish;
-                    String clean(String text) => _normalizeName(text, isEnglish:english);
-                    final name = clean(next.text);
-                    final cursor = next.selection.isValid ? clean(next.text.substring(0,next.selection.extentOffset)).length : name.length;
-                    return TextEditingValue(text:name,selection:TextSelection.collapsed(offset:cursor));
-                  })],
-                  onChanged:(value)=>setState(()=> _name = _normalizeName(value,isEnglish:context.isEnglish)),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction((oldValue, next) {
+                      if (!next.composing.isCollapsed) return next;
+                      final english = context.isEnglish;
+                      String clean(String text) =>
+                          _normalizeName(text, isEnglish: english);
+                      final name = clean(next.text);
+                      final cursor = next.selection.isValid
+                          ? clean(
+                              next.text.substring(
+                                0,
+                                next.selection.extentOffset,
+                              ),
+                            ).length
+                          : name.length;
+                      return TextEditingValue(
+                        text: name,
+                        selection: TextSelection.collapsed(offset: cursor),
+                      );
+                    }),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _name = _normalizeName(
+                      value,
+                      isEnglish: context.isEnglish,
+                    ),
+                  ),
                   onSubmitted: (_) => _onSubmit(),
                   style: const TextStyle(
                     color: Color(0xFFE4FCFF),
@@ -227,8 +255,8 @@ class _PlayerNameDialogState extends State<_PlayerNameDialog> {
                       backgroundColor: cyan,
                       foregroundColor: const Color(0xFF04111C),
                       disabledBackgroundColor: cyan.withValues(alpha: 0.2),
-                      disabledForegroundColor:
-                          const Color(0xFF9EDAE6).withValues(alpha: 0.5),
+                      disabledForegroundColor: const Color(0xFF9EDAE6)
+                          .withValues(alpha: 0.5),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),

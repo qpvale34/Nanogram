@@ -90,7 +90,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('player_submit')));
     await tester.pumpAndSettle();
     await tester.pump();
-    expect(find.byKey(const ValueKey('game_shop')),findsOneWidget);
+    expect(find.byKey(const ValueKey('game_shop')), findsOneWidget);
   }
 
   Future<void> tapCell(WidgetTester tester, int row, int col) async {

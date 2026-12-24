@@ -56,7 +56,6 @@ jobs:
 
       - name: Format on GitHub
         run: |
-          dart fix --apply --code=curly_braces_in_flow_control_structures lib
           dart format lib test
           git diff -- lib test > ci-format.patch
       - uses: actions/upload-artifact@v6

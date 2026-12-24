@@ -39,10 +39,10 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
       ?trophyAction,
       Text('$solved/$total ${context.tr('kupa', 'trophies')}'),
       IconButton(
-        key:const ValueKey('game_shop'),
-        tooltip:context.tr('Mağaza','Shop'),
-        icon:const Icon(Icons.storefront_rounded,color:Color(0xff83e6fd)),
-        onPressed:onShop,
+        key: const ValueKey('game_shop'),
+        tooltip: context.tr('Mağaza', 'Shop'),
+        icon: const Icon(Icons.storefront_rounded, color: Color(0xff83e6fd)),
+        onPressed: onShop,
       ),
       IconButton(
         key: const ValueKey('home_menu_button'),

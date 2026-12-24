@@ -495,10 +495,21 @@ class VoxelCanvas3DState extends State<VoxelCanvas3D>
         return Stack(
           fit: StackFit.expand,
           children: [
-            RepaintBoundary(child: StudioScope.current(context)==Studio.classic
-              ? const DecoratedBox(decoration: BoxDecoration(gradient:RadialGradient(
-                center:Alignment(0,-.15),radius:.95,colors:[Color(0xff23283a),Color(0xff10131c)])))
-              : CustomPaint(painter:StudioArt(StudioScope.current(context)))),
+            RepaintBoundary(
+              child: StudioScope.current(context) == Studio.classic
+                  ? const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0, -.15),
+                          radius: .95,
+                          colors: [Color(0xff23283a), Color(0xff10131c)],
+                        ),
+                      ),
+                    )
+                  : CustomPaint(
+                      painter: StudioArt(StudioScope.current(context)),
+                    ),
+            ),
             RepaintBoundary(
               child: CustomPaint(
                 size: _viewportSize,

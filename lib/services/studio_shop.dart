@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum Studio {
-  classic, aurora, sunset, cosmos;
+  classic,
+  aurora,
+  sunset,
+  cosmos;
 
   String get id => 'studio_$name';
 }
@@ -29,7 +32,8 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   bool _withPrices = false;
   Timer? _fallback;
   bool get busy => _running || status == 'checkout';
-  bool owns(Studio studio) => studio == Studio.classic || _owned.contains(studio.id);
+  bool owns(Studio studio) =>
+      studio == Studio.classic || _owned.contains(studio.id);
   bool pending(Studio studio) => _pending.contains(studio.id);
   String? price(Studio studio) => _prices[studio.id];
 
@@ -67,16 +71,27 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     _withPrices = false;
     try {
       final args = {'ids': _products};
-      final items = await channel.invokeMapMethod<String,dynamic>('restore', args).timeout(_limit);
+      final items = await channel
+          .invokeMapMethod<String, dynamic>('restore', args)
+          .timeout(_limit);
       if (items == null) throw const FormatException();
-      final owned = (items['owned'] as List).cast<String>().where(_products.contains).toSet();
-      final pendingIds = (items['pending'] as List).cast<String>().where(_products.contains).toSet();
+      final owned = (items['owned'] as List)
+          .cast<String>()
+          .where(_products.contains)
+          .toSet();
+      final pendingIds = (items['pending'] as List)
+          .cast<String>()
+          .where(_products.contains)
+          .toSet();
       final prefs = await SharedPreferences.getInstance();
       if (_closed) return;
       _owned = owned;
       _pending = pendingIds;
       final saved = prefs.getString(_key);
-      selected = Studio.values.firstWhere((s) => s.id == saved && owns(s),orElse:()=>Studio.classic);
+      selected = Studio.values.firstWhere(
+        (s) => s.id == saved && owns(s),
+        orElse: () => Studio.classic,
+      );
       final requested = _requested;
       if (requested != null && owns(requested)) {
         purchased = requested;
@@ -84,7 +99,11 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
         _fallback?.cancel();
       }
       if (fetch) {
-        _prices = await channel.invokeMapMethod<String,String>('prices', args).timeout(_limit) ?? {};
+        _prices =
+            await channel
+                .invokeMapMethod<String, String>('prices', args)
+                .timeout(_limit) ??
+            {};
       }
       status = _pending.isNotEmpty ? 'pending' : 'ready';
     } on MissingPluginException {
@@ -99,21 +118,33 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> buy(Studio studio, String displayedPrice) async {
-    if (_closed || busy || owns(studio) || pending(studio) ||
-        displayedPrice.isEmpty || price(studio) != displayedPrice) return;
+    if (_closed ||
+        busy ||
+        owns(studio) ||
+        pending(studio) ||
+        displayedPrice.isEmpty ||
+        price(studio) != displayedPrice) {
+      return;
+    }
     _running = true;
     _requested = studio;
     status = 'loading';
     notifyListeners();
     try {
-      final result = await channel.invokeMethod<String>('buy', {
-        'ids':[studio.id],'price':displayedPrice,
-      }).timeout(_limit);
+      final result = await channel
+          .invokeMethod<String>('buy', {
+            'ids': [studio.id],
+            'price': displayedPrice,
+          })
+          .timeout(_limit);
       if (_closed || _requested == null) return;
       if (result == 'ok') {
         status = 'checkout';
         _fallback?.cancel();
-        _fallback = Timer(const Duration(minutes: 2), () => unawaited(refresh()));
+        _fallback = Timer(
+          const Duration(minutes: 2),
+          () => unawaited(refresh()),
+        );
       } else if (result == 'owned') {
         _again = true;
       } else {
@@ -163,8 +194,14 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
 }
 
 class StudioScope extends InheritedNotifier<StudioShop> {
-  const StudioScope({super.key, required StudioShop shop, required super.child}): super(notifier:shop);
+  const StudioScope({super.key, required StudioShop shop, required super.child})
+    : super(notifier: shop);
   static Studio current(BuildContext context) =>
-    context.dependOnInheritedWidgetOfExactType<StudioScope>()?.notifier?.selected ?? Studio.classic;
-  static StudioShop read(BuildContext context) => context.getInheritedWidgetOfExactType<StudioScope>()!.notifier!;
+      context
+          .dependOnInheritedWidgetOfExactType<StudioScope>()
+          ?.notifier
+          ?.selected ??
+      Studio.classic;
+  static StudioShop read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<StudioScope>()!.notifier!;
 }

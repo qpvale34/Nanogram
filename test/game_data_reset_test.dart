@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
@@ -28,6 +29,7 @@ Map<String, Object> _seedAllPrefs() => {
 };
 
 void main() {
+  stillMenu();
   group('GameDataReset.clear', () {
     test('hex: false clears all Nanogram data and preserves Hex, language, and reward_until_ms', () async {
       SharedPreferences.setMockInitialValues(_seedAllPrefs());

@@ -1,4 +1,5 @@
 import 'services/studio_shop.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -60,77 +61,80 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   }
 
   @override
-  Widget build(BuildContext context) => StudioScope(shop:_shop,child:GameSettingsScope(
-    controller: _controller,
-    child: ValueListenableBuilder<GameSettings>(
-      valueListenable: _controller,
-      builder: (context, settings, _) => MaterialApp(
-        locale: Locale(settings.english ? 'en' : 'tr'),
-        supportedLocales: const [Locale('tr'), Locale('en')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) {
-          final media = MediaQuery.of(context);
-          return MediaQuery(
-            data: media.copyWith(
-              disableAnimations:
-                  media.disableAnimations || settings.reducedMotion,
-            ),
-            child: ListenableBuilder(
-              listenable: _pass,
-              child: child!,
-              builder: (context, navigator) {
-                final show =
-                    widget.showAds &&
-                    _pass.ready &&
-                    !_pass.active &&
-                    !_pass.renewalDue &&
-                    media.size.width - media.padding.horizontal >= 320 &&
-                    media.size.height - media.padding.vertical >= 580 &&
-                    media.viewInsets.bottom == 0;
-                return ColoredBox(
-                  color: const Color(0xff07111e),
-                  child: Column(
-                    children: [
-                      if (show)
-                        const SafeArea(bottom: false, child: SampleBanner()),
-                      Expanded(
-                        key: const ValueKey('routes'),
-                        child: MediaQuery.removePadding(
-                          context: context,
-                          removeTop: show,
-                          child: navigator!,
+  Widget build(BuildContext context) => StudioScope(
+    shop: _shop,
+    child: GameSettingsScope(
+      controller: _controller,
+      child: ValueListenableBuilder<GameSettings>(
+        valueListenable: _controller,
+        builder: (context, settings, _) => MaterialApp(
+          locale: Locale(settings.english ? 'en' : 'tr'),
+          supportedLocales: const [Locale('tr'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations:
+                    media.disableAnimations || settings.reducedMotion,
+              ),
+              child: ListenableBuilder(
+                listenable: _pass,
+                child: child!,
+                builder: (context, navigator) {
+                  final show =
+                      widget.showAds &&
+                      _pass.ready &&
+                      !_pass.active &&
+                      !_pass.renewalDue &&
+                      media.size.width - media.padding.horizontal >= 320 &&
+                      media.size.height - media.padding.vertical >= 580 &&
+                      media.viewInsets.bottom == 0;
+                  return ColoredBox(
+                    color: const Color(0xff07111e),
+                    child: Column(
+                      children: [
+                        if (show)
+                          const SafeArea(bottom: false, child: SampleBanner()),
+                        Expanded(
+                          key: const ValueKey('routes'),
+                          child: MediaQuery.removePadding(
+                            context: context,
+                            removeTop: show,
+                            child: navigator!,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          );
-        },
-        title: 'Nanogram 3D',
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.dark,
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF0E1017),
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: settings.accent.color,
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+          title: 'Nanogram 3D',
+          debugShowCheckedModeBanner: false,
+          themeMode: ThemeMode.dark,
+          darkTheme: ThemeData(
+            useMaterial3: true,
             brightness: Brightness.dark,
-            surface: const Color(0xFF141720),
+            scaffoldBackgroundColor: const Color(0xFF0E1017),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: settings.accent.color,
+              brightness: Brightness.dark,
+              surface: const Color(0xFF141720),
+            ),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF0E1017),
+              elevation: 0,
+            ),
+            navigationBarTheme: const NavigationBarThemeData(
+              backgroundColor: Color(0xFF141720),
+              indicatorColor: Color(0x28D4AF37),
+            ),
           ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF0E1017),
-            elevation: 0,
-          ),
-          navigationBarTheme: const NavigationBarThemeData(
-            backgroundColor: Color(0xFF141720),
-            indicatorColor: Color(0x28D4AF37),
-          ),
+          home: HomeShell(pass: _pass, watchAd: widget.watchAd),
         ),
-        home: HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),
-  ));
+  );
 }

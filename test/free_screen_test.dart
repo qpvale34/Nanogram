@@ -38,7 +38,7 @@ void main() {
       expect(find.text('Hekzagram 3D · TestPlayer'), findsOneWidget);
       expect(find.text('1/${blueprints.length} kupa'), findsOneWidget);
       expect(find.byKey(const ValueKey('home_menu_button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('game_shop')),findsOneWidget);
+      expect(find.byKey(const ValueKey('game_shop')), findsOneWidget);
       expect(find.byType(BackButton), findsNothing);
       final initialView = tester.widget<FreeView>(find.byType(FreeView));
       final initialModel = initialView.model;

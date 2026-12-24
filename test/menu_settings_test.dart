@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:reklam_getirisi_uygulamasi/settings/game_settings.dart';
@@ -12,6 +13,7 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
+  stillMenu();
   PremiumPass makePass() {
     final pass = PremiumPass(
       clock: () => TestWidgetsFlutterBinding.instance.clock.now(),
@@ -52,7 +54,9 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('player_name')), 'MA');
       await tester.pump();
       expect(
-        tester.widget<ElevatedButton>(find.byKey(const ValueKey('player_submit'))).onPressed,
+        tester
+            .widget<ElevatedButton>(find.byKey(const ValueKey('player_submit')))
+            .onPressed,
         isNull,
       );
       await tester.enterText(find.byKey(const ValueKey('player_name')), 'MAX');

@@ -8,9 +8,7 @@ void main() {
 
   const channel = StudioShop.channel;
 
-  void setMockChannel(
-    Future<dynamic>? Function(MethodCall call)? handler,
-  ) {
+  void setMockChannel(Future<dynamic>? Function(MethodCall call)? handler) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, handler);
   }
@@ -36,7 +34,9 @@ void main() {
     expect(shop.price(Studio.aurora), isNull);
   });
 
-  testWidgets('restore and select persistence across instances', (tester) async {
+  testWidgets('restore and select persistence across instances', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     setMockChannel((call) async {
       if (call.method == 'restore') {
@@ -67,13 +67,12 @@ void main() {
   });
 
   testWidgets('revocation falls back to classic', (tester) async {
-    SharedPreferences.setMockInitialValues({'selected_studio': 'studio_aurora'});
+    SharedPreferences.setMockInitialValues({
+      'selected_studio': 'studio_aurora',
+    });
     setMockChannel((call) async {
       if (call.method == 'restore') {
-        return {
-          'owned': <String>[],
-          'pending': <String>[],
-        };
+        return {'owned': <String>[], 'pending': <String>[]};
       }
       return null;
     });
@@ -98,10 +97,7 @@ void main() {
         };
       }
       if (call.method == 'prices') {
-        return {
-          'studio_aurora': r'$1.99',
-          'studio_sunset': r'$2.99',
-        };
+        return {'studio_aurora': r'$1.99', 'studio_sunset': r'$2.99'};
       }
       if (call.method == 'buy') {
         buyCalls++;
@@ -128,10 +124,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     setMockChannel((call) async {
       if (call.method == 'restore') {
-        return {
-          'owned': <String>[],
-          'pending': <String>[],
-        };
+        return {'owned': <String>[], 'pending': <String>[]};
       }
       if (call.method == 'prices') {
         return {'studio_aurora': r'$1.99'};
@@ -162,56 +155,52 @@ void main() {
     expect(shop.purchased, isNull);
   });
 
-  testWidgets('checkout granted only after verified owned inventory via refresh', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    var owned = <String>[];
-    setMockChannel((call) async {
-      if (call.method == 'restore') {
-        return {
-          'owned': owned,
-          'pending': <String>[],
-        };
-      }
-      if (call.method == 'prices') {
-        return {'studio_aurora': r'$1.99'};
-      }
-      if (call.method == 'buy') {
-        return 'ok';
-      }
-      return null;
-    });
+  testWidgets(
+    'checkout granted only after verified owned inventory via refresh',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var owned = <String>[];
+      setMockChannel((call) async {
+        if (call.method == 'restore') {
+          return {'owned': owned, 'pending': <String>[]};
+        }
+        if (call.method == 'prices') {
+          return {'studio_aurora': r'$1.99'};
+        }
+        if (call.method == 'buy') {
+          return 'ok';
+        }
+        return null;
+      });
 
-    final shop = StudioShop();
-    addTearDown(shop.dispose);
+      final shop = StudioShop();
+      addTearDown(shop.dispose);
 
-    await shop.refresh(prices: true);
-    await shop.buy(Studio.aurora, r'$1.99');
+      await shop.refresh(prices: true);
+      await shop.buy(Studio.aurora, r'$1.99');
 
-    expect(shop.status, 'checkout');
-    expect(shop.owns(Studio.aurora), isFalse);
-    expect(shop.purchased, isNull);
+      expect(shop.status, 'checkout');
+      expect(shop.owns(Studio.aurora), isFalse);
+      expect(shop.purchased, isNull);
 
-    owned = ['studio_aurora'];
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(const MethodCall('updated', 'ok')),
-      (_) {},
-    );
-    await tester.pump();
+      owned = ['studio_aurora'];
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('updated', 'ok')),
+        (_) {},
+      );
+      await tester.pump();
 
-    expect(shop.status, 'ready');
-    expect(shop.owns(Studio.aurora), isTrue);
-    expect(shop.purchased, Studio.aurora);
-  });
+      expect(shop.status, 'ready');
+      expect(shop.owns(Studio.aurora), isTrue);
+      expect(shop.purchased, Studio.aurora);
+    },
+  );
 
   testWidgets('unrelated premium state and inventory remain untouched', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
-      'premium_unlocked': true,
-    });
+    SharedPreferences.setMockInitialValues({'premium_unlocked': true});
     setMockChannel((call) async {
       if (call.method == 'restore') {
         return {

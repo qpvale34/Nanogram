@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
 
 void main() {
+  stillMenu();
   testWidgets('Pass expires exactly 30 minutes after reward across restarts', (
     tester,
   ) async {

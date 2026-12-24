@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/stage_controls.dart';
 
 void main() {
+  stillMenu();
   test('Missing predecessors lock later models even with a legacy win', () {
     const items = ['a', 'b', 'c', 'd', 'e', 'f'];
     for (int i = 0; i < items.length; i++) {

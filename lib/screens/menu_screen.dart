@@ -132,14 +132,22 @@ class MenuScreen extends StatelessWidget {
                             // than the heart extends above it.
                             child: FractionalTranslation(
                               translation: const Offset(0, -.15),
-                              child: IgnorePointer(child:Glb3DViewer(
-                                autoRotate: !GameSettingsScope.of(context).reducedMotion &&
-                                  !MediaQuery.disableAnimationsOf(context) &&
-                                  (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.of(context),
-                                assetPath: kBuiltInPuzzles.first.glbAssetPath,
-                                initialZoom: 1.65,
-                                materialStyle: MaterialStyle.metal,
-                              )),
+                              child: IgnorePointer(
+                                child: Glb3DViewer(
+                                  autoRotate:
+                                      !GameSettingsScope.of(context)
+                                          .reducedMotion &&
+                                      !MediaQuery.disableAnimationsOf(
+                                        context,
+                                      ) &&
+                                      (ModalRoute.isCurrentOf(context) ??
+                                          true) &&
+                                      TickerMode.valuesOf(context).enabled,
+                                  assetPath: kBuiltInPuzzles.first.glbAssetPath,
+                                  initialZoom: 1.65,
+                                  materialStyle: MaterialStyle.metal,
+                                ),
+                              ),
                             ),
                           ),
                         ),

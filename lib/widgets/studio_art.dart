@@ -120,10 +120,7 @@ class StudioArt extends CustomPainter {
       ..lineTo(w, h)
       ..close();
 
-    canvas.drawPath(
-      farPeaks,
-      Paint()..color = const Color(0xFF0D1A2D),
-    );
+    canvas.drawPath(farPeaks, Paint()..color = const Color(0xFF0D1A2D));
 
     // Foreground layered mountain peaks
     final nearPeaks = Path()
@@ -138,10 +135,7 @@ class StudioArt extends CustomPainter {
       ..lineTo(w, h)
       ..close();
 
-    canvas.drawPath(
-      nearPeaks,
-      Paint()..color = const Color(0xFF091221),
-    );
+    canvas.drawPath(nearPeaks, Paint()..color = const Color(0xFF091221));
   }
 
   void _paintSunset(Canvas canvas, Size size) {
@@ -199,10 +193,7 @@ class StudioArt extends CustomPainter {
       ..lineTo(w, h * 0.68)
       ..close();
 
-    canvas.drawPath(
-      farRidge,
-      Paint()..color = const Color(0xFF1B192A),
-    );
+    canvas.drawPath(farRidge, Paint()..color = const Color(0xFF1B192A));
 
     // Near mountain silhouette
     final nearRidge = Path()
@@ -216,21 +207,17 @@ class StudioArt extends CustomPainter {
       ..lineTo(w, h * 0.68)
       ..close();
 
-    canvas.drawPath(
-      nearRidge,
-      Paint()..color = const Color(0xFF121423),
-    );
+    canvas.drawPath(nearRidge, Paint()..color = const Color(0xFF121423));
 
     // Water plane at bottom
     final waterRect = Rect.fromLTWH(0, h * 0.68, w, h * 0.32);
     canvas.drawRect(
       waterRect,
       Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, h * 0.68),
-          Offset(0, h),
-          const [Color(0xFF0D1424), Color(0xFF070C17)],
-        ),
+        ..shader = ui.Gradient.linear(Offset(0, h * 0.68), Offset(0, h), const [
+          Color(0xFF0D1424),
+          Color(0xFF070C17),
+        ]),
     );
 
     // Soft coral-gold water reflection bands beneath sun

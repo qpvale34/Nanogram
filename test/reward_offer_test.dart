@@ -1,3 +1,4 @@
+import 'still_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/screens/home_shell.dart';
@@ -8,6 +9,7 @@ import 'package:reklam_getirisi_uygulamasi/widgets/reward_offer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  stillMenu();
   final yes = find.byKey(const ValueKey('reward_yes'));
   final no = find.byKey(const ValueKey('reward_no'));
   final renewal = find.byKey(const ValueKey('renewal_offer'));

@@ -42,13 +42,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _shopping = false;
   Future<void> _openShop() async {
     if (_shopping) return;
-    setState(()=>_shopping=true);
-    try{
+    setState(() => _shopping = true);
+    try {
       await ShopScreen.open(context);
     } finally {
-      if(mounted) setState(()=>_shopping=false);
+      if (mounted) setState(() => _shopping = false);
     }
   }
+
   bool _started = false;
   int _runNumber = 0;
   bool _appPaused = false;
@@ -546,7 +547,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solved: _solvedIds.length,
               total: kBuiltInPuzzles.length,
               onHome: () => _showGame(false),
-              onShop:_openShop,
+              onShop: _openShop,
               trophyAction: _hasCup
                   ? IconButton(
                       key: const ValueKey('nano_cup'),
@@ -588,7 +589,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
                 hard: _nanogramHard,
-                active: _inPlay && !_shopping && !_appPaused && !widget.pass.renewalDue,
+                active:
+                    _inPlay &&
+                    !_shopping &&
+                    !_appPaused &&
+                    !widget.pass.renewalDue,
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,
