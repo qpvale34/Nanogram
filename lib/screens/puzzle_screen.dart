@@ -103,8 +103,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   bool _won(NonogramPuzzle p) => widget.solvedIds?.contains(p.id) ?? false;
   bool _eligible(NonogramPuzzle p) =>
       widget.puzzle != null || canStartModel(widget._puzzles, p, _won);
-  bool _isLocked(NonogramPuzzle puzzle) =>
-      !_eligible(puzzle);
+  bool _isLocked(NonogramPuzzle puzzle) => !_eligible(puzzle);
 
   void _runClock() {
     _clock?.cancel();
@@ -232,8 +231,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       if (!widget.active) _saveCheckpoint();
       _runClock();
     }
-    if(widget.puzzle!=null && oldWidget.puzzle?.id!=widget.puzzle!.id){
-      setState(()=>_initPuzzleState(restoreCheckpoint:true));
+    if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
+      setState(() => _initPuzzleState(restoreCheckpoint: true));
     }
   }
 
@@ -358,13 +357,15 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (index == _puzzleIndex) return;
     final target = widget._puzzles[index];
     if (!_eligible(target)) return;
-    if(_asking) return;
-    if(!widget.premium && target.stage>=2 && widget.onSupport!=null){
-      _asking=true;
+    if (_asking) return;
+    if (!widget.premium && target.stage >= 2 && widget.onSupport != null) {
+      _asking = true;
       _clock?.cancel();
-      try {await widget.onSupport!();} finally {
-        _asking=false;
-        if(mounted) _runClock();
+      try {
+        await widget.onSupport!();
+      } finally {
+        _asking = false;
+        if (mounted) _runClock();
       }
     }
     if (!mounted) return;

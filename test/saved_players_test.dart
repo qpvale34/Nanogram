@@ -68,8 +68,8 @@ void main() {
         });
       }
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.containsKey(PremiumPass.key),isFalse);
-      expect(find.byKey(const ValueKey('support_dialog')),findsNothing);
+      expect(prefs.containsKey(PremiumPass.key), isFalse);
+      expect(find.byKey(const ValueKey('support_dialog')), findsNothing);
       await tap('home_menu_button');
       await resume();
       expect(find.byKey(const ValueKey('stage_offer')), findsNothing);

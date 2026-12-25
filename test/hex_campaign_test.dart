@@ -134,7 +134,10 @@ void main() {
         await store.save(previous, previous.cells.keys.toSet());
       }
       await store.select(third);
-      await tester.runAsync(()async {await FreeMesh.load(third);await FreeMesh.load(blueprints[3]);});
+      await tester.runAsync(() async {
+        await FreeMesh.load(third);
+        await FreeMesh.load(blueprints[3]);
+      });
       int requests = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -169,11 +172,14 @@ void main() {
       expect(run.won, isTrue);
       expect(run.best, isNull);
       expect(run.placed.length, third.cells.length);
-      final popup=find.byKey(const ValueKey('new_blocks_done'));
-      if(popup.evaluate().isNotEmpty){await tester.tap(popup); await tester.pumpAndSettle();}
+      final popup = find.byKey(const ValueKey('new_blocks_done'));
+      if (popup.evaluate().isNotEmpty) {
+        await tester.tap(popup);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byKey(const ValueKey('prev_puzzle')));
       await tester.pumpAndSettle();
-      expect(requests,1);
+      expect(requests, 1);
       await tester.tap(find.byKey(const ValueKey('hex_replay')));
       await tester.pumpAndSettle();
       final replay = (await store.loadRuns([third]))[third.id]!;
@@ -251,7 +257,9 @@ void main() {
           home: StatefulBuilder(
             builder: (context, update) => FreeScreen(
               player: 'ADA',
-              onSupport: () async {requests++;},
+              onSupport: () async {
+                requests++;
+              },
             ),
           ),
         ),

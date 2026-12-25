@@ -390,7 +390,11 @@ class EsdMatSurfacePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
-    final (List<Color> bgColors, Color gridColor, Color topTrim) = switch (skin) {
+    final (
+      List<Color> bgColors,
+      Color gridColor,
+      Color topTrim,
+    ) = switch (skin) {
       Studio.benchCarbon => (
         const <Color>[Color(0xFF141923), Color(0xFF0B0F17)],
         const Color(0x1894A3B8),

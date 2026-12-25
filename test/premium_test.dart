@@ -54,10 +54,7 @@ void main() {
       expect(find.text('Premium Avantajları'), findsOneWidget);
       expect(find.text('Reklamsız oyun'), findsOneWidget);
       expect(find.text('Kesintisiz ilerleme'), findsOneWidget);
-      expect(
-        find.text('Kalıcı Premium paketi'),
-        findsOneWidget,
-      );
+      expect(find.text('Kalıcı Premium paketi'), findsOneWidget);
       expect(find.byKey(const ValueKey('premium_code')), findsNothing);
       expect(
         tester

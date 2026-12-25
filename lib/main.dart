@@ -53,7 +53,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     ScoreTrash.list().ignore();
   }
 
-  void _syncShop()=>_pass.syncBundle(_shop.hasBundle);
+  void _syncShop() => _pass.syncBundle(_shop.hasBundle);
 
   @override
   void dispose() {

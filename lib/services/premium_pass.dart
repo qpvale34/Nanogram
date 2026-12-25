@@ -38,6 +38,7 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
     }
     _refresh();
   }
+
   bool get active => permanent || remaining > Duration.zero;
   Duration get remaining => _until?.difference(now()) ?? Duration.zero;
 

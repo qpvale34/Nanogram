@@ -70,8 +70,8 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   int _cupBest = 0;
   int _stageOf(Blueprint b) => blueprints.indexOf(b) ~/ 3 + 1;
   Future<void> _chooseModel(Blueprint b) async {
-    if (!_eligible(b) || b==model) return;
-    if (!widget.premium && _stageOf(b)>=2) {
+    if (!_eligible(b) || b == model) return;
+    if (!widget.premium && _stageOf(b) >= 2) {
       await widget.onSupport?.call();
       if (!mounted) return;
     }
@@ -95,11 +95,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   void _startClock() {
     _clock?.cancel();
     _clock = null;
-    if (_current == null ||
-        widget.suspended ||
-        _paused ||
-        _modal ||
-        _busy) {
+    if (_current == null || widget.suspended || _paused || _modal || _busy) {
       return;
     }
     _elapsed.value = run.seconds;
@@ -807,7 +803,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     player: widget.player,
     solved: _runs.values.where((r) => r.won).length,
     total: blueprints.length,
-    onSupport:widget.premium || widget.onSupport==null ? null : ()=>_pauseFor(widget.onSupport!),
+    onSupport: widget.premium || widget.onSupport == null
+        ? null
+        : () => _pauseFor(widget.onSupport!),
     onShop: () => _pauseFor(() => ShopScreen.open(context)),
     onHome: () => Navigator.of(context).maybePop(),
     trophyAction: _current != null && _hasCup
@@ -974,7 +972,9 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     if (!_showCup)
                       CustomPaint(
                         key: const ValueKey('workbench'),
-                        painter: EsdMatSurfacePainter(skin:StudioScope.bench(context)),
+                        painter: EsdMatSurfacePainter(
+                          skin: StudioScope.bench(context),
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,

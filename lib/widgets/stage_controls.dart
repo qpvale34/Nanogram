@@ -62,9 +62,7 @@ class StageTimer extends StatelessWidget {
       builder: (context, value, child) => Text(
         gameTime(value),
         key: const ValueKey('elapsed_time'),
-        style: skin == Studio.clockStandard
-            ? null
-            : _clockTextStyle(skin),
+        style: skin == Studio.clockStandard ? null : _clockTextStyle(skin),
       ),
     );
 

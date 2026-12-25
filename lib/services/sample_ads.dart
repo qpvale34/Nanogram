@@ -21,7 +21,19 @@ class SampleAds {
     }
   }
 
+  static bool _showing = false;
+
   static Future<RewardResult> watch() async {
+    if (_showing) return RewardResult.unavailable;
+    _showing = true;
+    try {
+      return await _playTestVideo();
+    } finally {
+      _showing = false;
+    }
+  }
+
+  static Future<RewardResult> _playTestVideo() async {
     final loaded = Completer<RewardedAd?>();
     final timeout = Timer(
       const Duration(seconds: 20),
@@ -58,16 +70,22 @@ class SampleAds {
       if (ad == null) return RewardResult.unavailable;
       final dismissed = Completer<RewardResult>();
       var earned = false;
+      void finish(RewardResult result) {
+        if (!dismissed.isCompleted) dismissed.complete(result);
+      }
       try {
         ad.fullScreenContentCallback = FullScreenContentCallback(
-          onAdDismissedFullScreenContent: (_) => dismissed.complete(
+          onAdDismissedFullScreenContent: (_) => finish(
             earned ? RewardResult.earned : RewardResult.skipped,
           ),
           onAdFailedToShowFullScreenContent: (_, _) =>
-              dismissed.complete(RewardResult.unavailable),
+              finish(RewardResult.unavailable),
         );
         await ad.show(onUserEarnedReward: (_, _) => earned = true);
-        return await dismissed.future;
+        return await dismissed.future.timeout(
+          const Duration(minutes: 5),
+          onTimeout: () => RewardResult.unavailable,
+        );
       } finally {
         await ad.dispose();
       }

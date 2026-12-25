@@ -63,6 +63,7 @@ class StudioDetailPreview extends StatelessWidget {
           child: CustomPaint(painter: EsdMatSurfacePainter(skin: item)),
         ),
       ),
+      _ => const SizedBox.shrink(),
     };
   }
 }

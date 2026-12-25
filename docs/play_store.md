@@ -6,9 +6,9 @@ Android uygulama kimliği ve ad alanı `com.nanogram3d.app`. Eski paketle aynı 
 
 `flutter run` ile debug, `flutter build apk --profile --target-platform android-arm64` ile ARM64 deneme paketi oluşturulur. GitHub test iş akışı da profile APK üretir. İndirme betiğiyle uyum için arşiv adı `android-release-apk` olarak kalır.
 
-Kalıcı Premium için Google Play butonu henüz pasif. Eski geliştirme kodu ve yerel test yetkisi geçersiz. Android'de yalnızca Google AdMob örnek uygulama kimliği ve test birimleri kullanılır. Test reklamları gelir sağlamaz.
+Kalıcı Premium ve tekli tasarımlar için [Premium Shop kurulumunu](shop.md) tamamlayın. Lisans anahtarı yokken mağaza önizleme modunda kalır. Android’de Google AdMob örnek kimliği ve test birimleri kullanılır. Test reklamları gelir sağlamaz.
 
-İlk aşama ücretsiz. Her iki oyunda aşama geçişinde, kayıtlı oyuna dönerken veya Premium ekranından kazanılan ödüllü video 30 dakika reklamsız Premium sağlar. Bu süre boyunca ilerleme sırası korunur. Süre bitince uzatma teklifini sınayın. Reddetme, atlama ve yükleme hatası Premium vermemeli. Kayıt açarken aktif Premium varsa video sorulmamalı.
+İkinci aşamadan itibaren her model değişiminde destek seçimi sunulur. Yeni oyun ve kayıt yükleme sırasında pencere açılmamalı. Hayır seçeneğiyle, video atlanınca veya yükleme başarısız olunca oyun devam etmeli. Tamamlanan video 30 dakika boyunca reklamları ve destek isteklerini kapatır. Süre bitince uzatma teklifini sınayın. Premium, model sırasını değiştirmez.
 
 Kupa kazanılınca yalnızca ilgili oyuncu ve oyunun aşamaları başa dönmeli. Skorlar ve kupa kalmalı. Yeni oyunda ad alanı boş, Devam Et ekranında o oyuna ait kayıtlar görünmeli.
 
@@ -28,5 +28,5 @@ Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlay�
 - Mağaza simgesi [icon.png](play/icon.png) 512 × 512 piksel. Özellik görselini ve gerçek cihaz ekran görüntülerini ekleyin. [Türkçe mağaza metnini](play/magaza-tr.md) yayın sürümüne göre kontrol edin.
 - Mağaza sayfası açıldığında Ayarlar → Paylaş bağlantısını `https://play.google.com/store/apps/details?id=com.nanogram3d.app` olarak güncelleyin.
 - [Gizlilik taslağını](play/gizlilik-tr.md) yayın sürümündeki SDK'lar ve ödeme akışına göre güncelleyin. Gizlilik politikası için `https://example.com/privacy-policy`, destek için `https://example.com/support` geçici adreslerini gerçek sayfalarla değiştirin. İletişim e-postasını doğrulayın.
-- Tek seferlik, tüketilmeyen ürün için geçici kimlik `premium_unlock`. Gerçek satın alma henüz bağlı değil. Play Billing, satın alma doğrulaması, onaylama ve geri yükleme tamamlanmadan ücretli içerik vaat etmeyin.
+- Tekli ürünleri, kalıcı paketi, bekleyen ödeme ve iade akışlarını Google Play lisans test hesabıyla sınayın.
 - Veri güvenliği, uygulama erişimi, reklam beyanı, içerik derecelendirmesi ve hedef kitle formlarını yayımlanan sürüme göre doldurun. Denetim için Play'in uygulama erişimi bölümünde yönerge verin.

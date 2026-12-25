@@ -397,8 +397,13 @@ class StudioArt extends CustomPainter {
     );
 
     // Diagonal underwater blue light shafts
-    void drawShaft(double topX1, double topX2, double botX1, double botX2,
-        int topAlpha) {
+    void drawShaft(
+      double topX1,
+      double topX2,
+      double botX1,
+      double botX2,
+      int topAlpha,
+    ) {
       final shaft = Path()
         ..moveTo(w * topX1, 0)
         ..lineTo(w * topX2, 0)

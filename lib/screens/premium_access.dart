@@ -1,4 +1,5 @@
 import 'shop_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/premium_pass.dart';
@@ -207,12 +208,25 @@ class _BenefitsCard extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _BenefitRow(
-          icon:Icons.favorite_rounded,
-          title:context.tr('Kesintisiz ilerleme','Uninterrupted play'),
-          text:context.tr('Premium süresince destek penceresi açılmaz.','No support prompts during Premium.'),
+          icon: Icons.favorite_rounded,
+          title: context.tr('Kesintisiz ilerleme', 'Uninterrupted play'),
+          text: context.tr(
+            'Premium süresince destek penceresi açılmaz.',
+            'No support prompts during Premium.',
+          ),
         ),
-        const SizedBox(height:10),
-        _BenefitRow(icon:Icons.diamond_rounded,title:context.tr('Kalıcı Premium paketi','Permanent Premium bundle'),text:context.tr('6 sahne, 3 masa ve 3 saat. Tasarımlar yalnızca satın alınan pakete dahildir.','6 scenes, 3 benches and 3 clocks. Designs are included only in the purchased bundle.')),
+        const SizedBox(height: 10),
+        _BenefitRow(
+          icon: Icons.diamond_rounded,
+          title: context.tr(
+            'Kalıcı Premium paketi',
+            'Permanent Premium bundle',
+          ),
+          text: context.tr(
+            '6 sahne, 3 masa ve 3 saat. Tasarımlar yalnızca satın alınan pakete dahildir.',
+            '6 scenes, 3 benches and 3 clocks. Designs are included only in the purchased bundle.',
+          ),
+        ),
       ],
     ),
   );
@@ -364,9 +378,9 @@ class _UnlockPageState extends State<_UnlockPage> {
   bool _busy = false;
   Future<void> _buy() async {
     if (_busy) return;
-    if(widget.pass.store==null){
+    if (widget.pass.store == null) {
       await ShopScreen.open(context);
-      if(mounted && widget.pass.permanent) Navigator.pop(context,false);
+      if (mounted && widget.pass.permanent) Navigator.pop(context, false);
       return;
     }
     GameFeedback.button(context);
@@ -484,7 +498,12 @@ class _UnlockPageState extends State<_UnlockPage> {
             onTap: _busy ? null : _buy,
             leading: const Icon(Icons.diamond_rounded),
             title: Text(
-              widget.pass.store==null?'Premium Shop':context.tr('Google Play ile satın al', 'Buy on Google Play'),
+              widget.pass.store == null
+                  ? 'Premium Shop'
+                  : context.tr(
+                      'Google Play ile satın al',
+                      'Buy on Google Play',
+                    ),
             ),
             subtitle: Text(
               widget.pass.store != null

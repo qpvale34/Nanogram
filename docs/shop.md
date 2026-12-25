@@ -1,16 +1,26 @@
 # Nanogram 3D mağazası
 
-Oyuncu mağazayı Ayarlar’dan veya iki oyunun üst çubuğundaki mağaza simgesinden açabilir. Oyun süresi mağazada durur. Klasik tema ücretsizdir. Diğer temalar tek seferlik satın alınır, tüketilmez ve iki oyunda da kullanılabilir. Premium, reklamlar, skorlar ve bölüm kilitleri değişmez.
+Premium Shop, Ayarlar’da ve iki oyunun üst çubuğundaki elmas simgesinde bulunur. Her tasarım iki oyunda da kullanılabilir. Klasik sahne, masa ve saat ücretsizdir. Oyuncu her kategoriyi ayrı seçer.
 
-| Play ürün kimliği | Türkçe | English |
-| --- | --- | --- |
-| `studio_aurora` | Kuzey Işıkları | Northern Lights |
-| `studio_sunset` | Gün Batımı | Sunset |
-| `studio_cosmos` | Satürn | Saturn |
+| Ürün | Google Play ürün kimlikleri |
+| --- | --- |
+| Kalıcı Premium ve tüm tasarımlar | `premium_unlock` |
+| Kuzey Işıkları, Gün Batımı, Satürn | `studio_aurora`, `studio_sunset`, `studio_cosmos` |
+| Mercan Resifi, Ay Ormanı, Lav Vadisi | `studio_reef`, `studio_forest`, `studio_volcano` |
+| Karbon, Bakır, Yeşim masalar | `bench_carbon`, `bench_copper`, `bench_jade` |
+| Neon, Altın, Buz saatleri | `clock_neon`, `clock_gold`, `clock_ice` |
+
+Tekli ürünler yalnızca ilgili tasarımı açar. Kalıcı Premium tüm tasarımları açar, reklamları ve destek isteklerini kapatır. Önceki alımlar fiyatı düşürmez. Bekleyen tekli ödeme varken paket, bekleyen paket varken tekli ödeme başlatılamaz.
+
+## Google Mobile Ads denemesi
+
+Android, Google'ın örnek uygulama kimliğini ve test birimlerini kullanır. Üst banner `ca-app-pub-3940256099942544/6300978111`, ödüllü reklam `ca-app-pub-3940256099942544/5224354917`. Test gösterimleri gelir üretmez. Yayından önce AdMob uygulama ve reklam kimliklerini, izin akışını, hedef kitleyi ve gizlilik beyanlarını gözden geçirin.
+
+Destek penceresi kalpten veya Ayarlar’dan açılır. İkinci aşamadan itibaren model değişimlerinde de görünür. Atlamak ilerlemeyi engellemez. Tamamlanan video 30 dakika boyunca reklamları ve destek isteklerini kapatır. Ödül kalıcı ürün içermez.
 
 ## Google Play kurulumu
 
-1. Play Console’da `com.nanogram3d.app` için yukarıdaki üç kimlikle tek seferlik ürünler oluşturun. Her ürün için tek satın alma seçeneği, fiyat ve bölgeleri tanımlayıp etkinleştirin.
+1. Play Console’da `com.nanogram3d.app` için yukarıdaki 13 kimlikle tek seferlik ürünler oluşturun. Her ürün için tek satın alma seçeneği, fiyat ve bölgeleri tanımlayıp etkinleştirin.
 2. Uygulamanın Play Console para kazanma ayarlarından Base64 biçimindeki **herkese açık RSA lisans anahtarını** alın. [strings.xml](../android/app/src/main/res/values/strings.xml) içindeki `play_license_key` değerine ekleyin. Özel anahtar veya servis hesabı bilgisi girmeyin. Değer boşken önizlemeler çalışır ve ödeme kapalı kalır.
 3. İmzalı AAB’yi dahili test kanalına yükleyin. Google hesabını hem kanalın test grubuna hem lisans test kullanıcılarına ekleyin. Uygulamayı bu hesapla Play Store’dan yükleyin.
 4. Google Play test kartlarıyla başarılı, iptal edilen, reddedilen ve gecikmeli ödemeleri sınayın. İki moddan da mağazayı açın. İptalde kilit kalmalı, onaydan sonra teşekkür penceresi açılmalı. Uygulamayı tekrar yükleyip aynı hesapla **Satın almaları geri yükle** seçeneğini deneyin. İade sonrası başarılı sorguda erişim kalkmalı.

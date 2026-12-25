@@ -100,40 +100,68 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (_offering || _premium || widget.pass.renewalDue || !mounted) return;
     _offering = true;
     final pause = _inPlay;
-    if(pause) setState(()=>_shopping=true);
+    if (pause) setState(() => _shopping = true);
     try {
-      final choice=await showSupportDialog(context);
-      if (!mounted || _premium || choice==SupportChoice.skip) return;
-      if(choice==SupportChoice.premium){
+      final choice = await showSupportDialog(context);
+      if (!mounted || _premium || choice == SupportChoice.skip) return;
+      if (choice == SupportChoice.premium) {
         await _requestPremium();
         return;
       }
-      final nav=Navigator.of(context);
-      final loading=DialogRoute<void>(context:context,barrierDismissible:false,builder:(c)=>PopScope(
-        canPop:false,child:AlertDialog(content:Row(children:[
-          const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)),
-          const SizedBox(width:16),Expanded(child:Text(c.tr('Reklam yükleniyor…','Loading ad…')))]))));
+      final nav = Navigator.of(context);
+      final loading = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(c.tr('Reklam yükleniyor…', 'Loading ad…')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
       unawaited(nav.push(loading));
-      var result=RewardResult.unavailable;
+      var result = RewardResult.unavailable;
       try {
-        result=await widget.watchAd?.call() ?? RewardResult.unavailable;
-        if(mounted && result==RewardResult.earned && !_premium) await widget.pass.grantReward();
-      } catch(_){
-        result=RewardResult.unavailable;
+        result = await widget.watchAd?.call() ?? RewardResult.unavailable;
+        if (mounted && result == RewardResult.earned && !_premium) {
+          await widget.pass.grantReward();
+        }
+      } catch (_) {
+        result = RewardResult.unavailable;
       } finally {
-        if(nav.mounted && loading.isActive) nav.removeRoute(loading);
+        if (nav.mounted && loading.isActive) nav.removeRoute(loading);
       }
-      if(!mounted) return;
-      if(result==RewardResult.earned && _premium){
+      if (!mounted) return;
+      if (result == RewardResult.earned && _premium) {
         await PremiumAccess.showSuccess(context);
-      }else{
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
-          result==RewardResult.skipped ? context.tr('Video tamamlanmadı.','Video incomplete.') :
-          context.tr('Reklam ödülü şu an alınamıyor. Oyuna devam edebilirsin.','Reward unavailable. You can keep playing.'))));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result == RewardResult.skipped
+                  ? context.tr('Video tamamlanmadı.', 'Video incomplete.')
+                  : context.tr(
+                      'Reklam ödülü şu an alınamıyor. Oyuna devam edebilirsin.',
+                      'Reward unavailable. You can keep playing.',
+                    ),
+            ),
+          ),
+        );
       }
     } finally {
-      _offering=false;
-      if(mounted && pause) setState(()=>_shopping=false);
+      _offering = false;
+      if (mounted && pause) setState(() => _shopping = false);
     }
   }
 
@@ -363,7 +391,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ? await _selectPlayer(true)
         : await askPlayerName(context);
     if (!mounted || player == null) return;
-    if (!mounted) return;
     await _remember(await SharedPreferences.getInstance(), true, player);
     if (!mounted) return;
     setState(() => _freeName = player);
@@ -384,7 +411,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               fresh: !resume,
               hard: _hexHard,
               premium: _premium,
-              onSupport:_support,
+              onSupport: _support,
             ),
           ),
         ),
@@ -538,7 +565,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solved: _solvedIds.length,
               total: kBuiltInPuzzles.length,
               onHome: () => _showGame(false),
-              onShop: _openShop,onSupport:_premium?null:_support,
+              onShop: _openShop,
+              onSupport: _premium ? null : _support,
               trophyAction: _hasCup
                   ? IconButton(
                       key: const ValueKey('nano_cup'),
@@ -568,7 +596,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solvedIds: _solvedIds,
               onContinue: () => _enter(false),
               pass: widget.pass,
-              onPremium: _requestPremium,onSupport:_support,
+              onPremium: _requestPremium,
+              onSupport: _support,
               onFreeContinue: () => _playFree(resume: true),
               onNewGame: () => _enter(true),
               onFreeMode: _playFree,
@@ -598,7 +627,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onRunChanged: (id, data) => _saveSlot(_name, id, data),
                 onCheckpoint: (data) => _saveCheckpoint(_name, data),
                 premium: _premium,
-                onSupport:_support,
+                onSupport: _support,
                 initialPuzzleIndex: _fresh ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,

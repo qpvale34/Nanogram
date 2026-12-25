@@ -58,7 +58,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('confirm_buy')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds:350));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(shop.selected, Studio.classic);
       await shop.refresh();
       await tester.pumpAndSettle();
