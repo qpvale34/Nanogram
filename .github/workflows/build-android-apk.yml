@@ -62,6 +62,8 @@ jobs:
         with:
           name: ci-format
           path: ci-format.patch
+      - name: Test mobile shop
+        run: flutter test test/shop_test.dart --reporter expanded
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .

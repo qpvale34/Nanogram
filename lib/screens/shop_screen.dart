@@ -122,9 +122,14 @@ class _ShopScreenState extends State<ShopScreen> {
           color: item.accent,
           size: 44,
         ),
-        title: Text(!kReleaseMode && shop.isTestItem(item)
-            ? c.tr('Test alımı tamamlandı · Ücret alınmadı','Test purchase complete · No charge')
-            : c.tr('Satın alma tamamlandı', 'Purchase complete')),
+        title: Text(
+          !kReleaseMode && shop.isTestItem(item)
+              ? c.tr(
+                  'Test alımı tamamlandı · Ücret alınmadı',
+                  'Test purchase complete · No charge',
+                )
+              : c.tr('Satın alma tamamlandı', 'Purchase complete'),
+        ),
         content: Text(
           c.tr(
             'Teşekkürler! ${item.title(c)} artık iki oyunda da kullanılabilir.',
@@ -338,7 +343,10 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           Row(
             children: [
-              const SizedBox.square(dimension:44,child:StudioCollectible(item:Studio.badgeCrown)),
+              const SizedBox.square(
+                dimension: 44,
+                child: StudioCollectible(item: Studio.badgeCrown),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -350,6 +358,8 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 ),
               ),
+              const SizedBox.square(dimension:42,child:StudioCollectible(item:Studio.buddyDragon)),
+              const SizedBox.square(dimension:42,child:StudioCollectible(item:Studio.relicCrystal)),
             ],
           ),
           const SizedBox(height: 6),
@@ -491,12 +501,35 @@ class _ShopScreenState extends State<ShopScreen> {
                         ),
                     ],
                   ),
-                  if (section == StudioKind.badge || section == StudioKind.buddy || section == StudioKind.relic)
-                    Padding(padding:const EdgeInsets.only(top:12),child:Text(
-                      section==StudioKind.badge ? context.tr('Oyuncu adının yanında görünür.','Appears beside your player name.')
-                      : context.tr('Oyun süresinin yanında görünür.','Appears beside the game timer.'),
-                      style:const TextStyle(color:Color(0xffbbe7ef)))),
-                  for (final item in items) _card(context, item),
+                  if (section == StudioKind.badge ||
+                      section == StudioKind.buddy ||
+                      section == StudioKind.relic)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        section == StudioKind.badge
+                            ? context.tr(
+                                'Oyuncu adının yanında görünür.',
+                                'Appears beside your player name.',
+                              )
+                            : context.tr(
+                                'Oyun süresinin yanında görünür.',
+                                'Appears beside the game timer.',
+                              ),
+                        style: const TextStyle(color: Color(0xffbbe7ef)),
+                      ),
+                    ),
+                  if(section == StudioKind.scene || MediaQuery.sizeOf(context).width < 320)
+                    for (final item in items) _card(context, item)
+                  else
+                    for(var i=0;i<items.length;i+=2) Row(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      children:[
+                        Expanded(child:_card(context,items[i])),
+                        const SizedBox(width:10),
+                        Expanded(child:i+1<items.length ? _card(context,items[i+1]):const SizedBox.shrink()),
+                      ],
+                    ),
                 ],
               );
             },
@@ -516,7 +549,7 @@ class _ShopScreenState extends State<ShopScreen> {
         !shop.busy &&
         (owned || (!shop.blocked(item) && (price != null || !kReleaseMode)));
     final label = active
-        ? c.tr('Seçili', 'Active')
+        ? c.tr('Uygulandı', 'Equipped')
         : owned
         ? c.tr('Kullan', 'Apply')
         : pending
@@ -541,11 +574,18 @@ class _ShopScreenState extends State<ShopScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 136,
+            height: section == StudioKind.scene ? 122 : 108,
             child: RepaintBoundary(
               child: ColoredBox(
                 color: const Color(0xff1a2031),
-                child: _preview(item),
+                child: Stack(fit:StackFit.expand,children:[
+                  _preview(item),
+                  if (active) Positioned(top:6,right:6,child:DecoratedBox(
+                    decoration:BoxDecoration(color:const Color(0xee071828),borderRadius:BorderRadius.circular(12),border:Border.all(color:item.accent)),
+                    child:Padding(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),
+                      child:Text(c.tr('Seçili','Active'),style:TextStyle(color:item.accent,fontWeight:FontWeight.bold,fontSize:12)))),
+                  ),
+                ]),
               ),
             ),
           ),
@@ -554,7 +594,7 @@ class _ShopScreenState extends State<ShopScreen> {
             child: Wrap(
               spacing: 8,
               runSpacing: 6,
-              alignment: WrapAlignment.spaceBetween,
+              alignment: section==StudioKind.scene?WrapAlignment.spaceBetween:WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
@@ -567,6 +607,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 FilledButton.icon(
                   key: ValueKey('shop_${item.name}'),
                   style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal:10,vertical:8),
                     backgroundColor: item.accent,
                     foregroundColor: const Color(0xff05121f),
                     disabledForegroundColor: active
@@ -581,7 +622,7 @@ class _ShopScreenState extends State<ShopScreen> {
                         : Icons.shopping_bag_outlined,
                     size: 18,
                   ),
-                  label: Text(label),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
                   onPressed: available
                       ? () {
                           GameFeedback.button(c);

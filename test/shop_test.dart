@@ -65,6 +65,11 @@ void main() {
       await tester.pumpAndSettle();
       await tap('shop_apply_purchase');
       expect(shop.selected, Studio.aurora);
+      final selected=find.byKey(const ValueKey('shop_aurora'));
+      await tester.ensureVisible(selected);
+      await tester.pumpAndSettle();
+      expect(shop.isSelected(Studio.aurora),isTrue);
+      expect(tester.widget<FilledButton>(selected).onPressed, isNull);
       expect(find.text('Seçili'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
