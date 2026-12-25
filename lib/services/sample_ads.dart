@@ -73,11 +73,11 @@ class SampleAds {
       void finish(RewardResult result) {
         if (!dismissed.isCompleted) dismissed.complete(result);
       }
+
       try {
         ad.fullScreenContentCallback = FullScreenContentCallback(
-          onAdDismissedFullScreenContent: (_) => finish(
-            earned ? RewardResult.earned : RewardResult.skipped,
-          ),
+          onAdDismissedFullScreenContent: (_) =>
+              finish(earned ? RewardResult.earned : RewardResult.skipped),
           onAdFailedToShowFullScreenContent: (_, _) =>
               finish(RewardResult.unavailable),
         );
