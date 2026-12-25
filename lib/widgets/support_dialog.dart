@@ -27,7 +27,7 @@ class _SupportDialog extends StatelessWidget {
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 300),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,

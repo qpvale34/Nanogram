@@ -194,7 +194,7 @@ class _ShopScreenState extends State<ShopScreen> {
     body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:540),
       child:ListenableBuilder(listenable:shop,builder:(context,_){
         final info=message(context);
-        final items=Studio.values.where((x)=>x.kind==section).toList()..sort((a,b)=>(a.free?1:0).compareTo(b.free?1:0));
+        final items=[for(final free in [false,true]) for(final item in Studio.values) if(item.kind==section && item.free==free)item];
         return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
           _bundle(context),
           if(shop.busy)const LinearProgressIndicator(minHeight:2),

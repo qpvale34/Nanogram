@@ -204,7 +204,7 @@ void main() {
     setMockChannel((call) async {
       if (call.method == 'restore') {
         return {
-          'owned': ['premium_unlock'],
+          'owned': ['premium_unrelated'],
           'pending': ['premium_other'],
         };
       }
