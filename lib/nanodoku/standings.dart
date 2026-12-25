@@ -57,8 +57,7 @@ Future<bool> requestPlayer(
             children: [
               Tabby(
                 size: 64,
-                index:
-                    journal.favorite ?? Island.of(league.save.unlocked).index,
+                index: journal.favorite ?? companionAt(league.save.unlocked),
                 charm: journal.charm,
                 wings: journal.wings,
                 mask: journal.mask,
@@ -294,9 +293,7 @@ class _StandingsState extends State<Standings> {
                                 const SizedBox(width: 8),
                                 Tabby(
                                   size: 38,
-                                  index:
-                                      journal.favorite ??
-                                      Island.of(level).index,
+                                  index: journal.favorite ?? companionAt(level),
                                   charm: journal.charm,
                                   wings: journal.wings,
                                   mask: journal.mask,

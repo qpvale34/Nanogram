@@ -171,4 +171,29 @@ void main() {
 
     expect(find.byKey(const ValueKey('nano_region_badge_0')), findsNothing);
   });
+
+  testWidgets('hides Auto X and Hint after advancing past level 1', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    expect(find.byKey(const ValueKey('nano_collection')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_records')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_premium')), findsOneWidget);
+    expect(find.text('Oto X'), findsOneWidget);
+    expect(find.text('İpucu'), findsOneWidget);
+
+    final board = NanodokuBoard.forLevel(1);
+    for (var row = 0; row < board.size; row++) {
+      final index = row * board.size + board.columns[row];
+      await doubleTapCell(tester, index);
+    }
+    await tester.tap(find.byKey(const ValueKey('nano_next')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Oto X'), findsNothing);
+    expect(find.text('İpucu'), findsNothing);
+    expect(find.byKey(const ValueKey('nano_collection')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_records')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nano_premium')), findsOneWidget);
+  });
 }

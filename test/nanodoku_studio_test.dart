@@ -70,6 +70,10 @@ void main() {
         context,
       );
       await precacheImage(
+        const AssetImage('assets/nanodoku/endless_kittens.png'),
+        context,
+      );
+      await precacheImage(
         const AssetImage('assets/nanodoku/kittens.png'),
         context,
       );
@@ -192,6 +196,8 @@ void main() {
     await tapKey('nano_premium_activate');
     await tapKey('nano_theme_2');
     await capture('premium');
+    await tapKey('nano_mask_7');
+    await capture('orchid');
     await tapKey('nano_mask_2');
     await capture('masks');
     await tapKey('nano_skin_2');
@@ -249,6 +255,17 @@ void main() {
       expect(find.byKey(ValueKey('nano_mark_$i')), findsOneWidget);
     }
     await capture('studio');
+    await tapKey('nano_records');
+    expect(find.byType(DraggableScrollableSheet), findsOneWidget);
+    await back();
+    await tapKey('nano_collection');
+    expect(find.byKey(const ValueKey('nano_pick_11')), findsOneWidget);
+    await tapKey('nano_pick_11');
+    expect(sounds.last, 'nano_voice_11');
+    await capture('new-cats');
+    await back();
+    expect(find.byKey(const ValueKey('nano_cat_0')), findsOneWidget);
+    await capture('sakura');
     await tapKey('nano_share_score');
     expect(find.byType(AwardCard), findsOneWidget);
     await back();
@@ -325,5 +342,11 @@ void main() {
     expect(find.textContaining('13200'), findsOneWidget);
     expect(find.byKey(const ValueKey('nano_trophy')), findsOneWidget);
     expect(find.byKey(const ValueKey('nano_level_48')), findsOneWidget);
+    await capture('endless-map');
+    await tapKey('nano_play');
+    expect(find.byKey(const ValueKey('nano_board_49')), findsOneWidget);
+    expect(find.byIcon(Icons.auto_fix_high_rounded), findsNothing);
+    expect(find.byIcon(Icons.lightbulb_outline_rounded), findsNothing);
+    await capture('endless');
   });
 }

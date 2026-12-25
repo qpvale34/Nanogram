@@ -137,11 +137,22 @@ void main() {
 
     // Invalid IDs while active are ignored.
     accessA.setMask(-1);
-    accessA.setMask(5);
+    accessA.setMask(8);
     accessA.setSkin(-1);
     accessA.setSkin(5);
     expect(accessA.mask, 3);
     expect(accessA.skin, 4);
+
+    // New masks 5, 6, 7 and new themes 4, 5, 6, 7 work when active.
+    for (final m in [5, 6, 7]) {
+      accessA.setMask(m);
+      expect(accessA.mask, m);
+    }
+    for (final t in [4, 5, 6, 7]) {
+      accessA.setTheme(t);
+      expect(accessA.themeIndex, t);
+    }
+    accessA.setMask(3);
 
     // Persistence across instances.
     expect(PremiumAccess(Campaign.forPlayer(prefs, 'alice')).mask, 3);

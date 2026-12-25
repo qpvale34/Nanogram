@@ -29,7 +29,7 @@ class NanoLobby extends StatelessWidget {
     final access = PremiumAccess(save);
     final journal = CatJournal(save);
     final named = save.displayName.isNotEmpty;
-    final cat = journal.favorite ?? Island.of(save.unlocked).index;
+    final cat = journal.favorite ?? companionAt(save.unlocked);
     final bg = access.themeIndex == 0
         ? const Color(0xffffd9bd)
         : Color.lerp(cream, access.accent, .44)!;
@@ -102,7 +102,8 @@ class NanoLobby extends StatelessWidget {
                         Reaction(
                           Beat.arrival,
                           child: IslandPortrait(
-                            island: islands[cat],
+                            island: islands[cat % islands.length],
+                            companion: cat,
                             height: (box.maxHeight * .30).clamp(148.0, 264.0),
                             charm: journal.charm,
                             wings: journal.wings,

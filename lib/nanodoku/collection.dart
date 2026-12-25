@@ -155,8 +155,8 @@ class _CatCollectionState extends State<CatCollection>
     final charm = journal.charm;
     final wings = journal.wings;
     final earrings = journal.earrings;
-    final previewIndex = selected ?? Island.of(journal.save.unlocked).index;
-    final previewName = islands[previewIndex].cat;
+    final previewIndex = selected ?? companionAt(journal.save.unlocked);
+    final previewName = catRoster[previewIndex].cat;
     void listen() => GameAudio.play('nano_voice_$previewIndex');
     final labels = [
       context.tr('Bir bulmaca çöz', 'Solve a puzzle'),
@@ -362,10 +362,10 @@ class _CatCollectionState extends State<CatCollection>
                   ),
                   _title(
                     context.tr('Kedilerim', 'My cats'),
-                    '${islands.where((i) => journal.owns(i.index)).length} / ${islands.length}',
+                    '${catRoster.asMap().keys.where(journal.owns).length} / ${catRoster.length}',
                   ),
-                  _grid(islands.length, (i) {
-                    final island = islands[i];
+                  _grid(catRoster.length, (i) {
+                    final island = catRoster[i];
                     final open = journal.owns(i);
                     return _tile(
                       id: 'nano_pick_$i',

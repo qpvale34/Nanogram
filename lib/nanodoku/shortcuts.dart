@@ -16,11 +16,11 @@ class NanoShortcuts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const size = 34.0;
+    const size = 29.0;
     final gold = dark ? const Color(0xffffd58a) : const Color(0xffa75b11);
     final gap = SizedBox(width: dark ? 4 : 14);
     final style = IconButton.styleFrom(
-      fixedSize: Size.square(dark ? 48 : 56),
+      fixedSize: Size.square(dark ? 48 : 52),
       padding: EdgeInsets.zero,
       foregroundColor: gold,
       backgroundColor: dark ? const Color(0x12ffd58a) : const Color(0xffffeaba),

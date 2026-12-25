@@ -93,8 +93,8 @@ class NanoRecords {
   }
 }
 
-void showNanoRecords(BuildContext context, Campaign save) {
-  showModalBottomSheet<void>(
+Future<void> showNanoRecords(BuildContext context, Campaign save) async {
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

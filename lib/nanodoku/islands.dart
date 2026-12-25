@@ -222,13 +222,17 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     final complete = current > island.last;
     final endless = complete && island == islands.last;
     final finished = (current - island.first).clamp(0, island.count);
+    final host = endless ? companionAt(current) : island.index;
+    final step = endless ? expeditionStep(current) : 0;
     final today = DateTime.now();
     final date = Campaign.day(today);
     final journal = CatJournal(save);
     final dailyDone = save.dailyWon(date);
     final streak = NanoRecords(save).streak(date);
     final premium = PremiumAccess(save);
-    final tint = premium.themeIndex == 0 ? island.tint : premium.accent;
+    final tint = premium.themeIndex == 0
+        ? catRoster[host].tint
+        : premium.accent;
     final navy = premium.background;
     return PopScope<Object?>(
       canPop: false,
@@ -380,8 +384,12 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                             ),
                             Text(
                               context.tr(
-                                'ADA ${_index + 1} / 6    ·    BÖLÜM ${island.first}–${island.last}',
-                                'ISLAND ${_index + 1} / 6    ·    LEVELS ${island.first}–${island.last}',
+                                endless
+                                    ? 'SONSUZ · TUR ${expedition(current) + 1}'
+                                    : 'ADA ${_index + 1} / 6    ·    BÖLÜM ${island.first}–${island.last}',
+                                endless
+                                    ? 'ENDLESS · ROUND ${expedition(current) + 1}'
+                                    : 'ISLAND ${_index + 1} / 6    ·    LEVELS ${island.first}–${island.last}',
                               ),
                               style: TextStyle(
                                 color: tint,
@@ -391,7 +399,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                               ),
                             ),
                             Text(
-                              island.name(context),
+                              endless
+                                  ? catRoster[host].cat
+                                  : island.name(context),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 27,
@@ -435,7 +445,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                             key: const ValueKey('nano_pet'),
                                             onTap: () {
                                               GameAudio.play(
-                                                'nano_voice_${island.index}',
+                                                'nano_voice_$host',
                                               );
                                               setState(() => _pets++);
                                             },
@@ -444,6 +454,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                               key: ValueKey(_pets),
                                               seed: _pets,
                                               child: IslandPortrait(
+                                                companion: host,
                                                 mask: locked ? 0 : journal.mask,
                                                 earrings: locked
                                                     ? 0
@@ -489,6 +500,11 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                             'Önce ${island.first - 1}. bölümü bitir',
                                             'Finish level ${island.first - 1} first',
                                           )
+                                        : endless
+                                        ? context.tr(
+                                            'Tur ilerlemesi · $step/$expeditionLength',
+                                            'Round progress · $step/$expeditionLength',
+                                          )
                                         : complete
                                         ? context.tr(
                                             '${island.cat} kurtuldu · $finished/${island.count}',
@@ -510,7 +526,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                                   size: 19,
                                 ),
                                 Text(
-                                  '$islandStars/${island.count * 3}',
+                                  endless
+                                      ? '${save.totalStars}'
+                                      : '$islandStars/${island.count * 3}',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -522,7 +540,9 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
                               key: ValueKey('meter_$_index'),
                               tween: Tween(
                                 begin: 0,
-                                end: finished / island.count,
+                                end: endless
+                                    ? step / expeditionLength
+                                    : finished / island.count,
                               ),
                               duration: quietMotion(context)
                                   ? Duration.zero

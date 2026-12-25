@@ -35,6 +35,36 @@ const islands = [
   Island(37, 48, 'Sultan', 'Altın Saray', 'Golden Palace', Color(0xffffd568)),
 ];
 
+// The trophy stays at the end of the original six islands. After it, each
+// expedition has a new companion and 12 fresh, level-seeded boards.
+const expeditionLength = 12;
+const _visitors = [
+  ('Mocha', Color(0xffecc999)),
+  ('Şimşek', Color(0xffc3f583)),
+  ('Vanilya', Color(0xff99dcff)),
+  ('Benek', Color(0xffffbe73)),
+  ('Pus', Color(0xff99cefa)),
+  ('Sakura', Color(0xffffadde)),
+];
+
+final catRoster = [
+  for (final i in islands) (cat: i.cat, first: i.first, tint: i.tint),
+  for (var i = 0; i < _visitors.length; i++)
+    (
+      cat: _visitors[i].$1,
+      first: islands.last.last + 1 + i * expeditionLength,
+      tint: _visitors[i].$2,
+    ),
+];
+
+int expedition(int level) =>
+    (level - islands.last.last - 1) ~/ expeditionLength;
+int expeditionStep(int level) =>
+    (level - islands.last.last - 1) % expeditionLength;
+int companionAt(int level) => level <= islands.last.last
+    ? Island.of(level).index
+    : islands.length + expedition(level) % _visitors.length;
+
 /// Keep the existing player's save and an independent, replaceable daily slot.
 class Campaign {
   Campaign(SharedPreferences prefs)

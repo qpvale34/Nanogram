@@ -9,6 +9,7 @@ import '../viewer/voxel_canvas_3d.dart';
 import 'campaign.dart';
 import 'board.dart';
 import 'cat.dart';
+import 'collection.dart';
 import 'records.dart';
 import 'quests.dart';
 import '../services/game_audio.dart';
@@ -17,6 +18,7 @@ import 'league.dart';
 import 'premium.dart';
 import 'options.dart';
 import 'award.dart';
+import 'shortcuts.dart';
 
 part 'tutorial.dart';
 
@@ -157,7 +159,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   int _earned = 0, _gained = 0;
   bool _personalBest = false;
   final _markClock = Stopwatch();
-  int get _companion => _journal.favorite ?? _island.index;
+  int get _companion =>
+      _journal.favorite ??
+      (widget.daily == null ? companionAt(_level) : _island.index);
   bool _tilted = true, _usedHint = false;
   bool get _single => widget.replay != null || widget.daily != null;
   Island get _island => widget.daily != null
@@ -168,6 +172,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   late NanodokuBoard _board;
   bool _ready = false, _coords = false, _auto = false;
   int _level = 1;
+  bool get _allowAssists => widget.daily == null && _level == 1;
   final _cats = <int>{}, _marks = <int>{}, _misses = <int>{};
   ({int cell, int group})? _hint;
   int? _focus;
@@ -192,7 +197,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _level = widget.daily ?? widget.replay ?? _save.unlocked;
     _board = NanodokuBoard.forLevel(_level);
     _coords = data.contains('coords');
-    _auto = data.contains('auto');
+    _auto = _allowAssists && data.contains('auto');
     _tilted = !data.contains('flat');
     if (widget.replay == null && data.firstOrNull == '$_level') {
       _usedHint = data.contains('hint');
@@ -232,7 +237,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
       if (_usedHint) 'hint',
       if (!_tilted) 'flat',
       if (_coords) 'coords',
-      if (_auto) 'auto',
+      if (_allowAssists && _auto) 'auto',
       for (final i in _cats) 'c$i',
       for (final i in _marks) 'm$i',
       for (final i in _misses) 'x$i',
@@ -288,6 +293,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _earned = 0;
     _gained = 0;
     _personalBest = false;
+    _auto = false;
     _usedHint = false;
     _focus = null;
     _hint = null;
@@ -531,7 +537,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
               });
             },
       tilted: _tilted,
-      accent: _premium.themeIndex == 0 ? _island.tint : _premium.accent,
+      accent: _premium.themeIndex == 0
+          ? catRoster[_companion].tint
+          : _premium.accent,
       tile: (index, side) => _tile(context, index, side, numbers),
     );
   }
@@ -655,26 +663,28 @@ class _NanodokuScreenState extends State<NanodokuScreen>
           context.tr('X’leri sil', 'Clear X'),
           () => _editMarks(_marks.clear),
         ),
-        _tool(
-          Icons.auto_fix_high_rounded,
-          context.tr('Oto X', 'Auto X'),
-          () => _change(() => _auto = !_auto),
-          active: _auto,
-        ),
-        _tool(
-          Icons.lightbulb_outline_rounded,
-          context.tr('İpucu', 'Hint'),
-          () => setState(() {
-            _focus = null;
-            _hint = _hint == null ? _board.hint(_cats) : null;
-            if (_hint != null) {
-              _usedHint = true;
-              GameAudio.play('nano_hint');
-              _store();
-            }
-          }),
-          active: _hint != null,
-        ),
+        if (_allowAssists) ...[
+          _tool(
+            Icons.auto_fix_high_rounded,
+            context.tr('Oto X', 'Auto X'),
+            () => _change(() => _auto = !_auto),
+            active: _auto,
+          ),
+          _tool(
+            Icons.lightbulb_outline_rounded,
+            context.tr('İpucu', 'Hint'),
+            () => setState(() {
+              _focus = null;
+              _hint = _hint == null ? _board.hint(_cats) : null;
+              if (_hint != null) {
+                _usedHint = true;
+                GameAudio.play('nano_hint');
+                _store();
+              }
+            }),
+            active: _hint != null,
+          ),
+        ],
         _tool(
           Icons.grid_4x4_rounded,
           context.tr('Koordinat', 'Coords'),
@@ -693,28 +703,27 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     return Scaffold(
       backgroundColor: backdrop,
       appBar: AppBar(
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            !_ready
-                ? 'NANODOKU'
-                : widget.daily != null
-                ? context.tr('Günün bulmacası', 'Daily puzzle')
-                : _level > 48
-                ? context.tr('Sonsuz', 'Endless')
-                : '${context.tr("Ada", "Island")} ${_island.index + 1} · ${_island.name(context)}',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
-          ),
-        ),
+        titleSpacing: 0,
+        leadingWidth: 48,
+        title: !_ready
+            ? const Text(
+                'NANODOKU',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19),
+              )
+            : NanoShortcuts(
+                dark: true,
+                collection: () => _pauseFor(
+                  () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CatCollection(_journal),
+                    ),
+                  ),
+                ),
+                records: () => _pauseFor(() => showNanoRecords(context, _save)),
+                premium: _shop,
+              ),
         actions: [
-          if (_ready)
-            IconButton(
-              key: const ValueKey('nano_premium'),
-              tooltip: 'Premium Shop',
-              onPressed: _shop,
-              iconSize: 34,
-              icon: const Icon(Icons.diamond_rounded, color: _gold),
-            ),
           if (_ready)
             IconButton(
               key: const ValueKey('game_settings'),
@@ -763,10 +772,33 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const SizedBox(height: 6),
+                              if (!_done || box.maxHeight >= 650)
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    widget.daily != null
+                                        ? context.tr(
+                                            'Günün bulmacası',
+                                            'Daily puzzle',
+                                          )
+                                        : _level > 48
+                                        ? context.tr(
+                                            'Sonsuz · Tur ${expedition(_level) + 1} · ${expeditionStep(_level) + 1}/$expeditionLength',
+                                            'Endless · Round ${expedition(_level) + 1} · ${expeditionStep(_level) + 1}/$expeditionLength',
+                                          )
+                                        : '${context.tr("Ada", "Island")} ${_island.index + 1} · ${_island.name(context)}',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 2),
                               Row(
                                 children: [
                                   Semantics(
-                                    label: islands[_companion].cat,
+                                    label: catRoster[_companion].cat,
                                     child: Tabby(
                                       size: 36,
                                       index: _companion,

@@ -162,10 +162,12 @@ class Tabby extends StatelessWidget {
                         maxHeight: size * 2,
                         alignment: Alignment(
                           index % 3 - 1.0,
-                          index < 3 ? -1 : 1,
+                          index % 6 < 3 ? -1 : 1,
                         ),
                         child: Image.asset(
-                          'assets/nanodoku/kittens.png',
+                          index < 6
+                              ? 'assets/nanodoku/kittens.png'
+                              : 'assets/nanodoku/endless_kittens.png',
                           fit: BoxFit.fill,
                           filterQuality: FilterQuality.medium,
                           excludeFromSemantics: true,
@@ -211,6 +213,7 @@ class IslandPortrait extends StatelessWidget {
   const IslandPortrait({
     super.key,
     required this.island,
+    this.companion,
     required this.height,
     required this.charm,
     this.wings = 0,
@@ -218,6 +221,7 @@ class IslandPortrait extends StatelessWidget {
     this.earrings = 0,
   });
   final Island island;
+  final int? companion;
   final double height;
   final int charm, wings, mask, earrings;
 
@@ -231,7 +235,10 @@ class IslandPortrait extends StatelessWidget {
           builder: (_, box) => Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(island.portrait, semanticLabel: island.cat),
+              Image.asset(
+                island.portrait,
+                semanticLabel: catRoster[companion ?? island.index].cat,
+              ),
               Align(
                 alignment: const Alignment(0, .51),
                 child: FractionallySizedBox(
@@ -251,7 +258,7 @@ class IslandPortrait extends StatelessWidget {
               Align(
                 alignment: const Alignment(0, -.60),
                 child: Tabby(
-                  index: island.index,
+                  index: companion ?? island.index,
                   size: box.maxHeight * .78,
                   charm: charm,
                   wings: wings,

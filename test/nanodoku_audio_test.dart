@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Every Island.index 0..5 has distinct OGG voice and place assets and MainActivity registrations', () {
+  test('Every cat 0..11 has distinct OGG voice and place assets and MainActivity registrations', () {
     final mainActivity = File(
       'android/app/src/main/kotlin/com/nanogram3d/app/MainActivity.kt',
     ).readAsStringSync();
@@ -11,7 +11,7 @@ void main() {
     final voiceHashes = <String>{};
     final placeHashes = <String>{};
 
-    for (var i = 0; i <= 5; i++) {
+    for (var i = 0; i <= 11; i++) {
       for (final prefix in ['nano_voice', 'nano_place']) {
         final name = '${prefix}_$i';
         final file = File('android/app/src/main/res/raw/$name.ogg');

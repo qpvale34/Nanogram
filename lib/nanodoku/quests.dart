@@ -52,8 +52,8 @@ class CatJournal {
 
   bool owns(int index) =>
       index >= 0 &&
-      index < islands.length &&
-      (save.unlocked >= islands[index].first || _bought('cat', index));
+      index < catRoster.length &&
+      (save.unlocked >= catRoster[index].first || _bought('cat', index));
   int? get favorite {
     final pick = save.prefs.getInt('nanodoku_journal:cat:${save.key}');
     return pick != null && owns(pick) ? pick : null;

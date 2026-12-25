@@ -4,7 +4,7 @@ Uygulama kimliği `com.nanodoku.app`. Her ücretli ürün tek seferlik, kalıcı
 
 ## 1. Ürünler
 
-[Mağaza kataloğundaki](../lib/nanodoku/shop_catalog.dart) test fiyatları aşağıdadır. Ücretsiz ürünler için Play kaydı gerekmez.
+[Mağaza kataloğundaki](../lib/nanodoku/shop_catalog.dart) test fiyatları aşağıdadır. Ücretsiz ürünler için Play kaydı gerekmez. Sonsuz mod kedileri 49, 61, 73, 85, 97 ve 109. bölümlerde ücretsiz açılır. Erken satın alma bölüm ilerlemesini değiştirmez.
 
 | Ürün ID | Türkçe Ad | Kategori | Geçici Fiyat (TRY) |
 | :--- | :--- | :--- | :---: |
@@ -14,10 +14,19 @@ Uygulama kimliği `com.nanodoku.app`. Her ücretli ürün tek seferlik, kalıcı
 | `nano_cat_3` | Boncuk | Kedi (`cat`) | 39 |
 | `nano_cat_4` | Luna | Kedi (`cat`) | 39 |
 | `nano_cat_5` | Sultan | Kedi (`cat`) | 39 |
+| `nano_cat_6` | Mocha | Kedi (`cat`) | 39 |
+| `nano_cat_7` | Şimşek | Kedi (`cat`) | 39 |
+| `nano_cat_8` | Vanilya | Kedi (`cat`) | 39 |
+| `nano_cat_9` | Benek | Kedi (`cat`) | 39 |
+| `nano_cat_10` | Pus | Kedi (`cat`) | 39 |
+| `nano_cat_11` | Sakura | Kedi (`cat`) | 39 |
 | `nano_mask_1` | Venedik | Maske (`mask`) | 29 |
 | `nano_mask_2` | Kelebek | Maske (`mask`) | 29 |
 | `nano_mask_3` | Tavus | Maske (`mask`) | 29 |
 | `nano_mask_4` | Gece | Maske (`mask`) | 29 |
+| `nano_mask_5` | Kutup | Maske (`mask`) | 29 |
+| `nano_mask_6` | Anka | Maske (`mask`) | 29 |
+| `nano_mask_7` | Orkide | Maske (`mask`) | 29 |
 | `nano_wing_2` | Altın | Kanat (`wing`) | 39 |
 | `nano_wing_3` | Ametist | Kanat (`wing`) | 39 |
 | `nano_wing_4` | Buzul | Kanat (`wing`) | 39 |
@@ -38,6 +47,10 @@ Uygulama kimliği `com.nanodoku.app`. Her ücretli ürün tek seferlik, kalıcı
 | `nano_theme_1` | Aurora Yeşili | Tema (`theme`) | 29 |
 | `nano_theme_2` | Menekşe | Tema (`theme`) | 29 |
 | `nano_theme_3` | Gün Batımı | Tema (`theme`) | 29 |
+| `nano_theme_4` | Buzul Mavisi | Tema (`theme`) | 29 |
+| `nano_theme_5` | Yakut Kırmızısı | Tema (`theme`) | 29 |
+| `nano_theme_6` | Altın Kehribar | Tema (`theme`) | 29 |
+| `nano_theme_7` | Kobalt Okyanus | Tema (`theme`) | 29 |
 | `nano_timer_1` | Süreyi gizle | Zamanlayıcı (`timer`) | 19 |
 
 ## 2. Ücretsiz deneme

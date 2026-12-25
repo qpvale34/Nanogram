@@ -21,7 +21,7 @@ class ShopPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cat = CatJournal(save).favorite ?? Island.of(save.unlocked).index;
+    final cat = CatJournal(save).favorite ?? companionAt(save.unlocked);
     final side = size.clamp(72.0, 160.0);
     final theme = premiumThemes[item.index.clamp(0, premiumThemes.length - 1)];
 

@@ -39,7 +39,7 @@ class PlayerCard extends StatelessWidget {
                 radius: edit ? 30 : 22,
                 backgroundColor: const Color(0xffffe4cb),
                 child: Tabby(
-                  index: journal.favorite ?? Island.of(save.unlocked).index,
+                  index: journal.favorite ?? companionAt(save.unlocked),
                   mask: journal.mask,
                   earrings: journal.earrings,
                   size: edit ? 54 : 40,

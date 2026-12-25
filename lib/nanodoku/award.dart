@@ -262,7 +262,7 @@ class AwardCard extends StatelessWidget {
                           filterQuality: FilterQuality.medium,
                         )
                       : Tabby(
-                          index: journal.favorite ?? Island.of(level).index,
+                          index: journal.favorite ?? companionAt(level),
                           size: 160,
                           charm: journal.charm,
                           wings: journal.wings,

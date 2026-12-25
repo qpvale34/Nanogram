@@ -57,6 +57,21 @@ class MaskPainter extends CustomPainter {
         const Color(0xff084c63),
         const Color(0xffffdf7e),
       ),
+      5 => (
+        const Color(0xff29d4ff),
+        const Color(0xff0b3b66),
+        const Color(0xffd8f8ff),
+      ),
+      6 => (
+        const Color(0xffff4122),
+        const Color(0xff6b0909),
+        const Color(0xffffd859),
+      ),
+      7 => (
+        const Color(0xfff45bb8),
+        const Color(0xff5e0d49),
+        const Color(0xffffd6ec),
+      ),
       _ => (
         const Color(0xff1d233d),
         const Color(0xff080a14),
@@ -129,6 +144,49 @@ class MaskPainter extends CustomPainter {
         p.cubicTo(0.57, 0.62, 0.67, 0.67, 0.76, 0.63);
         p.cubicTo(0.81, 0.57, 0.84, 0.47, 0.87, 0.35);
         p.cubicTo(0.71, 0.40, 0.57, 0.42, 0.505, 0.44);
+        p.close();
+      case 5:
+        // Kutup / Northern lights: faceted ice-crown with angular temple peaks
+        p.moveTo(0.505, 0.415);
+        p.lineTo(0.39, 0.41);
+        p.lineTo(0.24, 0.34);
+        p.lineTo(0.13, 0.37);
+        p.lineTo(0.19, 0.50);
+        p.lineTo(0.16, 0.60);
+        p.lineTo(0.28, 0.66);
+        p.lineTo(0.42, 0.63);
+        p.lineTo(0.505, 0.575);
+        p.lineTo(0.59, 0.63);
+        p.lineTo(0.73, 0.66);
+        p.lineTo(0.85, 0.60);
+        p.lineTo(0.82, 0.50);
+        p.lineTo(0.88, 0.37);
+        p.lineTo(0.77, 0.34);
+        p.lineTo(0.62, 0.41);
+        p.close();
+      case 6:
+        // Anka / Phoenix: sweeping flame-plume tips with scalloped cheek edges
+        p.moveTo(0.505, 0.425);
+        p.cubicTo(0.44, 0.38, 0.30, 0.34, 0.11, 0.27);
+        p.cubicTo(0.15, 0.38, 0.18, 0.46, 0.14, 0.53);
+        p.cubicTo(0.19, 0.58, 0.21, 0.65, 0.28, 0.67);
+        p.cubicTo(0.37, 0.68, 0.45, 0.62, 0.505, 0.575);
+        p.cubicTo(0.56, 0.62, 0.64, 0.68, 0.73, 0.67);
+        p.cubicTo(0.80, 0.65, 0.82, 0.58, 0.87, 0.53);
+        p.cubicTo(0.83, 0.46, 0.86, 0.38, 0.90, 0.27);
+        p.cubicTo(0.71, 0.34, 0.57, 0.38, 0.505, 0.425);
+        p.close();
+      case 7:
+        // Orkide / Orchid: organic rounded petal lobes
+        p.moveTo(0.505, 0.445);
+        p.cubicTo(0.43, 0.38, 0.28, 0.32, 0.17, 0.36);
+        p.cubicTo(0.10, 0.40, 0.12, 0.51, 0.19, 0.56);
+        p.cubicTo(0.16, 0.63, 0.23, 0.69, 0.32, 0.67);
+        p.cubicTo(0.40, 0.65, 0.46, 0.61, 0.505, 0.575);
+        p.cubicTo(0.55, 0.61, 0.61, 0.65, 0.69, 0.67);
+        p.cubicTo(0.78, 0.69, 0.85, 0.63, 0.82, 0.56);
+        p.cubicTo(0.89, 0.51, 0.91, 0.40, 0.84, 0.36);
+        p.cubicTo(0.73, 0.32, 0.58, 0.38, 0.505, 0.445);
         p.close();
       default:
         // 1: Venetian red & gold filigree
@@ -212,6 +270,68 @@ class MaskPainter extends CustomPainter {
           );
           _drawPearl(canvas, Offset(0.505 + dir * 0.22, 0.425), 0.009);
         }
+      case 5:
+        // Kutup / Northern lights: icy crystal facets + aurora gems
+        for (final dir in [-1.0, 1.0]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(0.505 + dir * 0.22, 0.43)
+              ..lineTo(0.505 + dir * 0.29, 0.38)
+              ..lineTo(0.505 + dir * 0.33, 0.43),
+            filigree,
+          );
+          _drawGem(
+            canvas,
+            Offset(0.505 + dir * 0.28, 0.415),
+            0.015,
+            const Color(0xff8af4ff),
+          );
+          _drawPearl(canvas, Offset(0.505 + dir * 0.21, 0.435), 0.008);
+        }
+      case 6:
+        // Anka / Phoenix: golden flame arcs + amber gems
+        for (final dir in [-1.0, 1.0]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(0.505 + dir * 0.22, 0.43)
+              ..quadraticBezierTo(
+                0.505 + dir * 0.29,
+                0.38,
+                0.505 + dir * 0.34,
+                0.33,
+              ),
+            filigree,
+          );
+          _drawGem(
+            canvas,
+            Offset(0.505 + dir * 0.28, 0.40),
+            0.015,
+            const Color(0xffffc83d),
+          );
+          _drawPearl(canvas, Offset(0.505 + dir * 0.21, 0.43), 0.009);
+        }
+      case 7:
+        // Orkide / Orchid: delicate petal veins + rose pearls
+        for (final dir in [-1.0, 1.0]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(0.505 + dir * 0.22, 0.43)
+              ..quadraticBezierTo(
+                0.505 + dir * 0.28,
+                0.37,
+                0.505 + dir * 0.32,
+                0.40,
+              ),
+            filigree,
+          );
+          _drawGem(
+            canvas,
+            Offset(0.505 + dir * 0.28, 0.41),
+            0.014,
+            const Color(0xffff85d0),
+          );
+          _drawPearl(canvas, Offset(0.505 + dir * 0.25, 0.61), 0.009);
+        }
       default:
         // Silver star midnight: 4-point stars + stardust
         for (final dir in [-1.0, 1.0]) {
@@ -239,6 +359,9 @@ class MaskPainter extends CustomPainter {
       1 => const Color(0xffff3b5c),
       2 => const Color(0xff6ef3ff),
       3 => const Color(0xff3cf7c8),
+      5 => const Color(0xff8af4ff),
+      6 => const Color(0xffffc83d),
+      7 => const Color(0xffff85d0),
       _ => const Color(0xffeaf2ff),
     };
     _drawGem(canvas, center, r, color);

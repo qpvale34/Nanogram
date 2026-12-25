@@ -50,6 +50,34 @@ const List<PremiumThemeMeta> premiumThemes = [
     accent: Color(0xFFFFB774),
     background: Color(0xFF36162A),
   ),
+  PremiumThemeMeta(
+    index: 4,
+    trName: 'Buzul Mavisi',
+    enName: 'Glacier Blue',
+    accent: Color(0xFF8BE9FD),
+    background: Color(0xFF09192C),
+  ),
+  PremiumThemeMeta(
+    index: 5,
+    trName: 'Yakut Kırmızısı',
+    enName: 'Ruby Crimson',
+    accent: Color(0xFFFF7A90),
+    background: Color(0xFF280B16),
+  ),
+  PremiumThemeMeta(
+    index: 6,
+    trName: 'Altın Kehribar',
+    enName: 'Golden Amber',
+    accent: Color(0xFFFFD866),
+    background: Color(0xFF201809),
+  ),
+  PremiumThemeMeta(
+    index: 7,
+    trName: 'Kobalt Okyanus',
+    enName: 'Cobalt Ocean',
+    accent: Color(0xFF8FA8FF),
+    background: Color(0xFF0B1230),
+  ),
 ];
 
 class PremiumAccess {
@@ -110,7 +138,7 @@ class PremiumAccess {
 
   int get mask {
     final raw = save.prefs.getInt(_maskKey) ?? 0;
-    if (raw < 0 || raw > 4 || !ownsMask(raw)) return 0;
+    if (raw < 0 || raw > 7 || !ownsMask(raw)) return 0;
     return raw;
   }
 
@@ -147,7 +175,7 @@ class PremiumAccess {
   }
 
   void setMask(int id) {
-    if (id < 0 || id > 4) return;
+    if (id < 0 || id > 7) return;
     if (!ownsMask(id)) return;
     save.prefs.setInt(_maskKey, id);
   }

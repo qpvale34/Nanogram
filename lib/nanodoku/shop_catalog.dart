@@ -19,7 +19,7 @@ class ShopItem {
   bool get paid => lira > 0;
   String? unlockHint(BuildContext c) {
     if (kind == ShopKind.cat && index > 0) {
-      final level = islands[index].first;
+      final level = catRoster[index].first;
       return c.tr('Bölüm $level ile ücretsiz', 'Free at level $level');
     }
     final yarn = switch (kind) {
@@ -105,18 +105,15 @@ const bundle = ShopItem(
 );
 final shopItems = <ShopItem>[
   bundle,
-  for (final island in islands)
-    ShopItem(
-      ShopKind.cat,
-      island.index,
-      island.cat,
-      island.cat,
-      island.index == 0 ? 0 : 39,
-    ),
+  for (final (index, island) in catRoster.indexed)
+    ShopItem(ShopKind.cat, index, island.cat, island.cat, index == 0 ? 0 : 39),
   const ShopItem(ShopKind.mask, 1, 'Venedik', 'Venice', 29),
   const ShopItem(ShopKind.mask, 2, 'Kelebek', 'Butterfly', 29),
   const ShopItem(ShopKind.mask, 3, 'Tavus', 'Peacock', 29),
   const ShopItem(ShopKind.mask, 4, 'Gece', 'Midnight', 29),
+  const ShopItem(ShopKind.mask, 5, 'Kutup', 'Northern lights', 29),
+  const ShopItem(ShopKind.mask, 6, 'Anka', 'Phoenix', 29),
+  const ShopItem(ShopKind.mask, 7, 'Orkide', 'Orchid', 29),
   const ShopItem(ShopKind.wing, 1, 'Melek', 'Angel', 0),
   const ShopItem(ShopKind.wing, 2, 'Altın', 'Golden', 39),
   const ShopItem(ShopKind.wing, 3, 'Ametist', 'Amethyst', 29),
