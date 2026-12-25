@@ -68,12 +68,22 @@ void main() {
       final selected = find.byKey(const ValueKey('shop_aurora'));
       // The label and chip change the card height. Scroll back to the
       // product after the purchase sheet has been dismissed.
-      expect(find.byType(ShopScreen),findsOneWidget);
-      final catalog = find.descendant(of: find.byType(ShopScreen), matching:find.byType(Scrollable)).first;
+      expect(find.byType(ShopScreen), findsOneWidget);
+      final catalog = find
+          .descendant(
+            of: find.byType(ShopScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       tester.state<ScrollableState>(catalog).position.jumpTo(0);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(selected,120,scrollable:catalog,maxScrolls:12);
-      await Scrollable.ensureVisible(tester.element(selected),alignment:0.5);
+      await tester.scrollUntilVisible(
+        selected,
+        120,
+        scrollable: catalog,
+        maxScrolls: 12,
+      );
+      await Scrollable.ensureVisible(tester.element(selected), alignment: 0.5);
       await tester.pumpAndSettle();
       expect(shop.isSelected(Studio.aurora), isTrue);
       expect(tester.widget<FilledButton>(selected).onPressed, isNull);
