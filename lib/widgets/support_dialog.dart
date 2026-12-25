@@ -58,8 +58,8 @@ class _SupportDialog extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 context.tr(
-                  'İsteğe bağlı bir Google test reklamı izleyerek 30 dakika Premium kazanabilirsin.',
-                  'Watch an optional Google test ad to earn 30 minutes of Premium.',
+                  'Ödüllü Google reklamını sonuna kadar izlersen 30 dakika Premium kazanırsın.',
+                  'Watch the full Google rewarded ad to earn 30 minutes of Premium.',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(

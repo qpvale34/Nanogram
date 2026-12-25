@@ -29,21 +29,26 @@ class SampleAds {
     now: DateTime.now,
   );
 
-  static Future<void> initialize() => _init ??= _start().onError((Object e, StackTrace stack) {
-    _init = null;
-    Error.throwWithStackTrace(e, stack);
-  });
+  static Future<void> initialize() =>
+      _init ??= _start().onError((Object e, StackTrace stack) {
+        _init = null;
+        Error.throwWithStackTrace(e, stack);
+      });
 
   static Future<void> _start() async {
     if (!demo) {
       final info = ConsentInformation.instance;
       final updated = Completer<bool>();
-      info.requestConsentInfoUpdate(ConsentRequestParameters(),
-        () => updated.complete(true), (_) => updated.complete(false));
+      info.requestConsentInfoUpdate(
+        ConsentRequestParameters(),
+        () => updated.complete(true),
+        (_) => updated.complete(false),
+      );
       if (await updated.future.timeout(const Duration(seconds: 30))) {
         await ConsentForm.loadAndShowConsentFormIfRequired((_) {});
       }
-      privacyRequired.value = await info.getPrivacyOptionsRequirementStatus() ==
+      privacyRequired.value =
+          await info.getPrivacyOptionsRequirementStatus() ==
           PrivacyOptionsRequirementStatus.required;
       if (!await info.canRequestAds()) throw StateError('Ads unavailable');
     }
@@ -53,7 +58,9 @@ class SampleAds {
   static Future<bool> privacyOptions() async {
     var success = false;
     try {
-      await ConsentForm.showPrivacyOptionsForm((error) => success = error == null);
+      await ConsentForm.showPrivacyOptionsForm(
+        (error) => success = error == null,
+      );
       if (success) {
         clearReward();
         _init = null;
@@ -104,7 +111,10 @@ class SampleAds {
     _showing = true;
     try {
       // Time out the wait, never start a fullscreen ad after the user has left.
-      if (!await preload().timeout(const Duration(seconds: 20), onTimeout: () => false)) {
+      if (!await preload().timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => false,
+      )) {
         return RewardResult.unavailable;
       }
       final ad = await _rewards.take();
@@ -152,14 +162,14 @@ class SampleBanner extends StatelessWidget {
       builder: (context, bounds) {
         final width = bounds.maxWidth.floor();
         if (width < 320) return const SizedBox.shrink();
-        return _BannerSlot(key: ValueKey((width,version)), width:width);
+        return _BannerSlot(key: ValueKey((width, version)), width: width);
       },
     ),
   );
 }
 
 class _BannerSlot extends StatefulWidget {
-  const _BannerSlot({super.key,required this.width});
+  const _BannerSlot({super.key, required this.width});
   final int width;
   @override
   State<_BannerSlot> createState() => _BannerSlotState();
@@ -181,11 +191,16 @@ class _BannerSlotState extends State<_BannerSlot> {
       await SampleAds.initialize();
       if (!mounted) return;
       SampleAds.preload().ignore();
-      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(widget.width);
+      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+        widget.width,
+      );
       if (!mounted) return;
       // Keep a compact slot on phones with little vertical space.
-      final useAdaptive = size != null && size.width <= widget.width &&
-          size.height > 0 && size.height <= MediaQuery.sizeOf(context).height * .12;
+      final useAdaptive =
+          size != null &&
+          size.width <= widget.width &&
+          size.height > 0 &&
+          size.height <= MediaQuery.sizeOf(context).height * .12;
       final ad = BannerAd(
         size: useAdaptive ? size : AdSize.banner,
         adUnitId: SampleAds.bannerId,
@@ -197,7 +212,7 @@ class _BannerSlotState extends State<_BannerSlot> {
             if (kDebugMode) debugPrint('AdMob banner loaded');
             setState(() => _ready = true);
           },
-          onAdFailedToLoad: (ad,error) {
+          onAdFailedToLoad: (ad, error) {
             if (kDebugMode) debugPrint('AdMob banner failed: $error');
             if (ad == _ad) _fail();
           },
@@ -222,7 +237,7 @@ class _BannerSlotState extends State<_BannerSlot> {
     if (_ready) setState(() => _ready = false);
     const delays = [30, 60, 120];
     if (_failures >= delays.length) return;
-    _retry = Timer(Duration(seconds:delays[_failures++]), () {
+    _retry = Timer(Duration(seconds: delays[_failures++]), () {
       _retry = null;
       if (mounted) _load();
     });
@@ -240,7 +255,7 @@ class _BannerSlotState extends State<_BannerSlot> {
     final ad = _ad;
     if (!_ready || ad == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom:8),
+      padding: const EdgeInsets.only(bottom: 8),
       child: SizedBox(
         width: ad.size.width.toDouble(),
         height: ad.size.height.toDouble(),

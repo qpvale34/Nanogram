@@ -484,8 +484,8 @@ class _UnlockPageState extends State<_UnlockPage> {
           Text(
             _error ??
                 context.tr(
-                  'Test reklamını tamamla. İki oyunda 30 dakika Premium kazan.',
-                  'Complete the test ad for 30 minutes of Premium in both games.',
+                  'Ödüllü reklamı tamamla. İki oyunda 30 dakika Premium kazan.',
+                  'Complete the rewarded ad for 30 minutes of Premium in both games.',
                 ),
             textAlign: TextAlign.center,
             style: TextStyle(color: _error == null ? Colors.white70 : _gold),

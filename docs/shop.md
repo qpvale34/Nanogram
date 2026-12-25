@@ -18,7 +18,7 @@ Android, Google Mobile Ads'in resmi örnek uygulama kimliğini (`ca-app-pub-3940
 
 Destek penceresi kalpten veya Ayarlar’dan açılır; ikinci aşamadan itibaren model değişimlerinde de görünür ve atlamak ilerlemeyi engellemez. 30 dakikalık geçici premium (reklamların ve destek isteklerinin kapanması) yalnızca ödül kazanılıp reklam kapatıldığında verilir; kalıcı ürün içermez.
 
-Yayın derlemesinde (release) üç parametrenin birlikte verilmesi gerekir: `--dart-define=ADMOB_APP_ID=... --dart-define=ADMOB_BANNER_ID=... --dart-define=ADMOB_REWARDED_ID=...`. Debug/profile derlemelerinde canlı kimlik kullanmayın. Yayından önce Play/AdMob izin (consent), gizlilik ve yaş kontrollerini gözden geçirin.
+Kimlik girilmezse yayın derlemesinde de örnek reklamlar çalışır. Canlı reklamlar için aynı yayıncıya ait üç parametreyi release derlemesine birlikte verin. `--dart-define=ADMOB_APP_ID=... --dart-define=ADMOB_BANNER_ID=... --dart-define=ADMOB_REWARDED_ID=...`. Debug ve profile her zaman test birimlerini kullanır. Canlı kimliklerle Google UMP izin denetimi devreye girer. Gereken bölgelerde Ayarlar → Hakkında Yasal ve Destek → Reklam gizliliği üzerinden izinler değiştirilebilir. Yayından önce Play/AdMob izin (consent), gizlilik ve yaş kontrollerini gözden geçirin.
 
 ## Google Play kurulumu
 

@@ -12,7 +12,7 @@ Kalıcı Premium ve tekli tasarımlar için [Premium Shop kurulumunu](shop.md) t
 
 Kupa kazanılınca yalnızca ilgili oyuncu ve oyunun aşamaları başa dönmeli. Skorlar ve kupa kalmalı. Yeni oyunda ad alanı boş, Devam Et ekranında o oyuna ait kayıtlar görünmeli.
 
-Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlayın. Gerekli kullanıcı izinlerini ve bölgesel rıza akışını reklam SDK’sını başlatmadan önce uygulayın. Hedef yaş grubuna göre reklam politikalarını, gizlilik metinlerini ve Play beyanlarını güncelleyin. Oynanabilir içerik veya video seçimini ağ yapar. Yerel zaman damgası test içindir. Canlı sürümde ödülü ve süreyi sunucuda doğrulayın.
+Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlayın. AdMob Gizlilik ve mesajlaşma bölümünde bölgesel izin formlarını yayımlayın. Canlı kimliklerle SDK başlatılmadan önce çalışan Google UMP izin akışını test edin. Hedef yaş grubuna göre reklam politikalarını, gizlilik metinlerini ve Play beyanlarını güncelleyin. Oynanabilir içerik veya video seçimini ağ yapar. Yerel zaman damgası test içindir. Canlı sürümde ödülü ve süreyi sunucuda doğrulayın.
 
 ## Mağaza paketi
 

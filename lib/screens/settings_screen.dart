@@ -591,15 +591,29 @@ class _AboutLegalSupportPage extends StatelessWidget {
                 builder: (context, required, _) => !required
                     ? const SizedBox.shrink()
                     : ListTile(
-                      leading: Icon(Icons.privacy_tip_outlined,color: accent),
-                      title: Text(context.tr('Reklam gizliliği','Ad privacy')),
-                      onTap: () async {
-                        final ok = await SampleAds.privacyOptions();
-                        if (!ok && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.tr('Gizlilik seçenekleri açılamadı.','Privacy options unavailable.'))));
-                        }
-                      },
-                    ),
+                        leading: Icon(
+                          Icons.privacy_tip_outlined,
+                          color: accent,
+                        ),
+                        title: Text(
+                          context.tr('Reklam gizliliği', 'Ad privacy'),
+                        ),
+                        onTap: () async {
+                          final ok = await SampleAds.privacyOptions();
+                          if (!ok && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.tr(
+                                    'Gizlilik seçenekleri açılamadı.',
+                                    'Privacy options unavailable.',
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
               ),
               ListTile(
                 leading: Icon(Icons.gavel_rounded, color: accent),
