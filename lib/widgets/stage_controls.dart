@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
+import '../services/studio_shop.dart';
 
 // A completed later model from an older save cannot skip a missing predecessor.
 bool canStartModel<T>(List<T> models, T target, bool Function(T) completed) {
@@ -52,21 +53,129 @@ String gameTime(int seconds) =>
 class StageTimer extends StatelessWidget {
   const StageTimer(this.elapsed, {super.key});
   final ValueNotifier<int> elapsed;
+
   @override
-  Widget build(BuildContext context) => Positioned(
-    left: 10,
-    top: 10,
-    child: IgnorePointer(
-      child: Chip(
-        avatar: const Icon(Icons.timer_outlined, size: 16),
-        label: ValueListenableBuilder<int>(
-          valueListenable: elapsed,
-          builder: (context, value, child) =>
-              Text(gameTime(value), key: const ValueKey('elapsed_time')),
-        ),
+  Widget build(BuildContext context) {
+    final skin = StudioScope.clock(context);
+    final timeText = ValueListenableBuilder<int>(
+      valueListenable: elapsed,
+      builder: (context, value, child) => Text(
+        gameTime(value),
+        key: const ValueKey('elapsed_time'),
+        style: skin == Studio.clockStandard
+            ? null
+            : _clockTextStyle(skin),
       ),
-    ),
-  );
+    );
+
+    return Positioned(
+      left: 10,
+      top: 10,
+      child: IgnorePointer(
+        child: skin == Studio.clockStandard
+            ? Chip(
+                avatar: const Icon(Icons.timer_outlined, size: 16),
+                label: timeText,
+              )
+            : StageTimerBadge(skin: skin, child: timeText),
+      ),
+    );
+  }
+}
+
+TextStyle _clockTextStyle(Studio skin) => switch (skin) {
+  Studio.clockNeon => const TextStyle(
+    color: Color(0xFF67E8F9),
+    fontWeight: FontWeight.w800,
+    fontSize: 13,
+    letterSpacing: 0.8,
+    fontFeatures: [FontFeature.tabularFigures()],
+  ),
+  Studio.clockGold => const TextStyle(
+    color: Color(0xFFFDE68A),
+    fontWeight: FontWeight.w800,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  ),
+  Studio.clockIce => const TextStyle(
+    color: Color(0xFFE0F2FE),
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    fontFeatures: [FontFeature.tabularFigures()],
+  ),
+  _ => const TextStyle(),
+};
+
+class StageTimerBadge extends StatelessWidget {
+  const StageTimerBadge({super.key, required this.skin, required this.child});
+  final Studio skin;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final (
+      List<Color> colors,
+      Color border,
+      Color iconColor,
+      IconData icon,
+      Color shadow,
+    ) = switch (skin) {
+      Studio.clockNeon => (
+        const [Color(0xE6081226), Color(0xE60F172A)],
+        const Color(0xFF22D3EE),
+        const Color(0xFF22D3EE),
+        Icons.bolt_rounded,
+        const Color(0x6622D3EE),
+      ),
+      Studio.clockGold => (
+        const [Color(0xF02B1F0B), Color(0xF01C1407)],
+        const Color(0xFFF59E0B),
+        const Color(0xFFFBBF24),
+        Icons.workspace_premium_rounded,
+        const Color(0x55F59E0B),
+      ),
+      Studio.clockIce => (
+        const [Color(0xE6102A43), Color(0xE60B1D33)],
+        const Color(0xFF93C5FD),
+        const Color(0xFFBAE6FD),
+        Icons.ac_unit_rounded,
+        const Color(0x557DD3FC),
+      ),
+      _ => (
+        const [Color(0xFF1E293B), Color(0xFF0F172A)],
+        const Color(0xFF64748B),
+        const Color(0xFFCBD5E1),
+        Icons.timer_outlined,
+        const Color(0x33000000),
+      ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border, width: 1.4),
+        boxShadow: [
+          BoxShadow(color: shadow, blurRadius: 8, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: iconColor),
+          const SizedBox(width: 6),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 class RotationButton extends StatelessWidget {

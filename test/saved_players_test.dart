@@ -14,7 +14,7 @@ import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 void main() {
   stillMenu();
   for (final hex in [false, true]) {
-    testWidgets('Saved player selection and timed stage access, hex=$hex', (
+    testWidgets('Saved player selection and direct stage access, hex=$hex', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
@@ -61,17 +61,6 @@ void main() {
       }
 
       await resume();
-      expect(find.byKey(const ValueKey('stage_offer')), findsOneWidget);
-      expect(find.textContaining('30 dakika'), findsOneWidget);
-      await tap('reward_no');
-      expect(ads, 0);
-      await resume();
-      await tester.tap(find.byKey(const ValueKey('reward_yes')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining('Teşekkür'), findsOneWidget);
-      await tap('premium_done');
-      expect(ads, 1);
       expect(find.textContaining('Stage 2 · 1/3'), findsOneWidget);
       if (hex) {
         expect(tester.widget<FreeView>(find.byType(FreeView)).placed, {
@@ -79,18 +68,13 @@ void main() {
         });
       }
       final prefs = await SharedPreferences.getInstance();
-      final end = DateTime.fromMillisecondsSinceEpoch(
-        prefs.getInt(PremiumPass.key)!,
-      );
-      expect(
-        end.difference(DateTime.now()).inSeconds,
-        inInclusiveRange(1740, 1800),
-      );
+      expect(prefs.containsKey(PremiumPass.key),isFalse);
+      expect(find.byKey(const ValueKey('support_dialog')),findsNothing);
       await tap('home_menu_button');
       await resume();
       expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
       expect(find.textContaining('Stage 2 · 1/3'), findsOneWidget);
-      expect(ads, 1);
+      expect(ads, 0);
       await tester.pumpWidget(const SizedBox());
     });
   }

@@ -4,6 +4,7 @@ import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../services/game_feedback.dart';
+import '../services/studio_shop.dart';
 import '../settings/game_settings.dart';
 import '../viewer/voxel_canvas_3d.dart';
 import 'bench_tools.dart';
@@ -202,7 +203,7 @@ class _ElectronicsWorkbenchState extends State<ElectronicsWorkbench> {
 
     return CustomPaint(
       key: const ValueKey('workbench'),
-      painter: EsdMatSurfacePainter(),
+      painter: EsdMatSurfacePainter(skin: StudioScope.bench(context)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
@@ -382,19 +383,46 @@ class MoldedOreTray extends StatelessWidget {
 }
 
 class EsdMatSurfacePainter extends CustomPainter {
+  const EsdMatSurfacePainter({this.skin = Studio.benchStandard});
+
+  final Studio skin;
+
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
+    final (List<Color> bgColors, Color gridColor, Color topTrim) = switch (skin) {
+      Studio.benchCarbon => (
+        const <Color>[Color(0xFF141923), Color(0xFF0B0F17)],
+        const Color(0x1894A3B8),
+        const Color(0xFF38BDF8),
+      ),
+      Studio.benchCopper => (
+        const <Color>[Color(0xFF4A2511), Color(0xFF2B1408)],
+        const Color(0x1AF59E0B),
+        const Color(0xFFF59E0B),
+      ),
+      Studio.benchJade => (
+        const <Color>[Color(0xFF0D3B2E), Color(0xFF07241C)],
+        const Color(0x2234D399),
+        const Color(0xFF34D399),
+      ),
+      _ => (
+        const <Color>[Color(0xFF1E75CB), Color(0xFF1560AC)],
+        const Color(0x1CFFFFFF),
+        const Color(0xFF93C5FD),
+      ),
+    };
+
     final Paint bg = Paint()
-      ..shader = const LinearGradient(
+      ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: <Color>[Color(0xFF1E75CB), Color(0xFF1560AC)],
+        colors: bgColors,
       ).createShader(rect);
     canvas.drawRect(rect, bg);
 
     final Paint grid = Paint()
-      ..color = const Color(0x1CFFFFFF)
+      ..color = gridColor
       ..strokeWidth = 0.7;
     const double step = 18;
     for (double x = 0; x <= size.width; x += step) {
@@ -404,15 +432,29 @@ class EsdMatSurfacePainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
 
+    if (skin == Studio.benchCarbon) {
+      final Paint weave = Paint()
+        ..color = const Color(0x0DFFFFFF)
+        ..strokeWidth = 1.0;
+      for (double x = -size.height; x <= size.width; x += 12) {
+        canvas.drawLine(
+          Offset(x, 0),
+          Offset(x + size.height, size.height),
+          weave,
+        );
+      }
+    }
+
     canvas.drawLine(
       Offset.zero,
       Offset(size.width, 0),
       Paint()
-        ..color = const Color(0xFF93C5FD)
+        ..color = topTrim
         ..strokeWidth = 1.6,
     );
   }
 
   @override
-  bool shouldRepaint(covariant EsdMatSurfacePainter oldDelegate) => false;
+  bool shouldRepaint(covariant EsdMatSurfacePainter oldDelegate) =>
+      oldDelegate.skin != skin;
 }

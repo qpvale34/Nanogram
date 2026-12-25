@@ -53,9 +53,9 @@ void main() {
       expect(tester.getSize(find.byType(Scaffold).last), const Size(360, 640));
       expect(find.text('Premium Avantajları'), findsOneWidget);
       expect(find.text('Reklamsız oyun'), findsOneWidget);
-      expect(find.text('2–11. aşamalarda 30 ek model.'), findsOneWidget);
+      expect(find.text('Kesintisiz ilerleme'), findsOneWidget);
       expect(
-        find.text('2–11. aşamalarda ilerledikçe 30 ek model açılır.'),
+        find.text('Kalıcı Premium paketi'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('premium_code')), findsNothing);
@@ -63,7 +63,7 @@ void main() {
         tester
             .widget<ListTile>(find.byKey(const ValueKey('premium_purchase')))
             .enabled,
-        false,
+        true,
       );
       final reward = find.byKey(const ValueKey('premium_reward'));
       for (final status in [RewardResult.unavailable, RewardResult.skipped]) {

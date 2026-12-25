@@ -4,13 +4,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum Studio {
-  classic,
-  aurora,
-  sunset,
-  cosmos;
+enum StudioKind { scene, bench, clock, bundle }
 
-  String get id => 'studio_$name';
+enum Studio {
+  classic, aurora, sunset, cosmos, reef, forest, volcano,
+  benchStandard, benchCarbon, benchCopper, benchJade,
+  clockStandard, clockNeon, clockGold, clockIce, bundle;
+
+  StudioKind get kind => switch(this) {
+    benchStandard || benchCarbon || benchCopper || benchJade=> StudioKind.bench,
+    clockStandard || clockNeon || clockGold || clockIce=>StudioKind.clock,
+    bundle=>StudioKind.bundle,
+    _=>StudioKind.scene,
+  };
+  bool get free => this==classic || this==benchStandard || this==clockStandard;
+  String get id => switch(this){
+    bundle=>'premium_unlock',
+    benchCarbon=>'bench_carbon',benchCopper=>'bench_copper',benchJade=>'bench_jade',
+    clockNeon=>'clock_neon', clockGold=>'clock_gold',clockIce=>'clock_ice',
+    _=>'studio_$name',
+  };
+  String get preference => kind==StudioKind.scene?'selected_studio':'selected_${kind.name}';
 }
 
 /// Play owns the entitlement. Only the user's choice is saved locally.
@@ -21,11 +35,18 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   }
   static const channel = MethodChannel('com.nanogram3d.app/shop');
   static const _limit = Duration(seconds: 18);
-  static const _key = 'selected_studio';
-  static final _products = Studio.values.skip(1).map((s) => s.id).toList();
+  static final _products = Studio.values.where((item)=>!item.free).map((s) => s.id).toList();
   Set<String> _owned = {}, _pending = {};
   Map<String, String> _prices = {};
-  Studio selected = Studio.classic;
+  final _selected=<StudioKind,Studio>{};
+  Studio get selected => _selected[StudioKind.scene]??Studio.classic;
+  Studio get clock => _selected[StudioKind.clock]??Studio.clockStandard;
+  Studio get bench => _selected[StudioKind.bench]??Studio.benchStandard;
+  bool isSelected(Studio item) => item==selected || item==clock || item==bench;
+  bool get hasBundle=>_owned.contains(Studio.bundle.id);
+  bool blocked(Studio item) => pending(item) || pending(Studio.bundle) || (item==Studio.bundle && _pending.isNotEmpty);
+  int get remaining => Studio.values.where((x)=> x!=Studio.bundle && !owns(x)).length;
+
   Studio? _requested, purchased;
   String status = 'idle';
   bool _running = false, _again = false, _closed = false;
@@ -50,7 +71,7 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get busy => _running || status == 'checkout';
   bool owns(Studio studio) =>
-      studio == Studio.classic || _owned.contains(studio.id);
+      studio.free || hasBundle || _owned.contains(studio.id);
   bool pending(Studio studio) => _pending.contains(studio.id);
   String? price(Studio studio) => _prices[studio.id];
 
@@ -104,13 +125,14 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
       if (_closed) return;
       _owned = owned;
       _pending = pendingIds;
-      final saved = prefs.getString(_key);
-      selected = Studio.values.firstWhere(
-        (s) => s.id == saved && owns(s),
-        orElse: () => Studio.classic,
-      );
+      _selected.clear();
+      for(final item in Studio.values){
+        if(item!=Studio.bundle && owns(item) && prefs.getString(item.preference)==item.id) {
+          _selected[item.kind]=item;
+        }
+      }
       final requested = _requested;
-      if (requested != null && owns(requested)) {
+      if (requested != null && _owned.contains(requested.id)) {
         purchased = requested;
         _requested = null;
         _fallback?.cancel();
@@ -138,7 +160,7 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     if (_closed ||
         busy ||
         owns(studio) ||
-        pending(studio) ||
+        blocked(studio) ||
         displayedPrice.isEmpty ||
         price(studio) != displayedPrice) {
       return;
@@ -192,12 +214,12 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> select(Studio studio) async {
-    if (_closed || !owns(studio)) return;
+    if (_closed || !owns(studio) || studio==Studio.bundle) return;
     final prefs = await SharedPreferences.getInstance();
-    if (_closed || !owns(studio)) return;
-    selected = studio;
+    if (_closed || !owns(studio) || studio==Studio.bundle) return;
+    _selected[studio.kind] = studio;
     notifyListeners();
-    await prefs.setString(_key, studio.id);
+    await prefs.setString(studio.preference, studio.id);
   }
 
   @override
@@ -220,6 +242,8 @@ class StudioScope extends InheritedNotifier<StudioShop> {
           ?.notifier
           ?.selected ??
       Studio.classic;
+  static Studio bench(BuildContext context)=>context.dependOnInheritedWidgetOfExactType<StudioScope>()?.notifier?.bench??Studio.benchStandard;
+  static Studio clock(BuildContext context)=>context.dependOnInheritedWidgetOfExactType<StudioScope>()?.notifier?.clock??Studio.clockStandard;
   static StudioShop read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<StudioScope>()!.notifier!;
 }

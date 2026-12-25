@@ -1,3 +1,4 @@
+import 'shop_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../services/premium_pass.dart';
@@ -23,7 +24,7 @@ class PremiumAccess {
       final granted = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass, watchAd)),
       );
-      if (granted != true) return false;
+      if (granted != true) return pass.active;
       if (!context.mounted) return true;
       await showSuccess(context, purchase: pass.permanent);
     } else {
@@ -81,12 +82,12 @@ class PremiumAccess {
                 Text(
                   purchase
                       ? ctx.tr(
-                          'Kalıcı Premium açıldı. İki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.',
-                          'Permanent Premium is active. Progress through all stages and play ad-free in both games.',
+                          'Kalıcı Premium açıldı. 12 tasarım artık senin. İki oyunda da reklamlar ve destek istekleri kapalı.',
+                          'Permanent Premium includes all 12 designs, no ads and no support prompts.',
                         )
                       : ctx.tr(
-                          'Videoyu tamamladın. 30 dakika boyunca iki oyunda da tüm aşamalara ilerleyebilir ve reklamsız oynayabilirsin.',
-                          'Video complete. Enjoy 30 minutes of ad-free play and access to stage progression in both games.',
+                          'İki oyunda da reklamlar ve destek istekleri 30 dakika kapalı.',
+                          'Enjoy 30 minutes without ads or support prompts in both games.',
                         ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
@@ -206,22 +207,12 @@ class _BenefitsCard extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _BenefitRow(
-          icon: Icons.grid_on_rounded,
-          title: 'Nanogram 3D',
-          text: context.tr(
-            '2–11. aşamalarda 30 ek model.',
-            '30 extra models across stages 2–11.',
-          ),
+          icon:Icons.favorite_rounded,
+          title:context.tr('Kesintisiz ilerleme','Uninterrupted play'),
+          text:context.tr('Premium süresince destek penceresi açılmaz.','No support prompts during Premium.'),
         ),
-        const SizedBox(height: 10),
-        _BenefitRow(
-          icon: Icons.hexagon_outlined,
-          title: 'Hekzagram 3D',
-          text: context.tr(
-            '2–11. aşamalarda ilerledikçe 30 ek model açılır.',
-            '30 extra models unlock as you progress through stages 2–11.',
-          ),
-        ),
+        const SizedBox(height:10),
+        _BenefitRow(icon:Icons.diamond_rounded,title:context.tr('Kalıcı Premium paketi','Permanent Premium bundle'),text:context.tr('6 sahne, 3 masa ve 3 saat. Tasarımlar yalnızca satın alınan pakete dahildir.','6 scenes, 3 benches and 3 clocks. Designs are included only in the purchased bundle.')),
       ],
     ),
   );
@@ -373,6 +364,11 @@ class _UnlockPageState extends State<_UnlockPage> {
   bool _busy = false;
   Future<void> _buy() async {
     if (_busy) return;
+    if(widget.pass.store==null){
+      await ShopScreen.open(context);
+      if(mounted && widget.pass.permanent) Navigator.pop(context,false);
+      return;
+    }
     GameFeedback.button(context);
     setState(() {
       _busy = true;
@@ -484,18 +480,18 @@ class _UnlockPageState extends State<_UnlockPage> {
           const Divider(),
           ListTile(
             key: const ValueKey('premium_purchase'),
-            enabled: widget.pass.store != null && !_busy,
-            onTap: widget.pass.store == null || _busy ? null : _buy,
-            leading: const Icon(Icons.shop_outlined),
+            enabled: !_busy,
+            onTap: _busy ? null : _buy,
+            leading: const Icon(Icons.diamond_rounded),
             title: Text(
-              context.tr('Google Play ile satın al', 'Buy on Google Play'),
+              widget.pass.store==null?'Premium Shop':context.tr('Google Play ile satın al', 'Buy on Google Play'),
             ),
             subtitle: Text(
               widget.pass.store != null
                   ? context.tr('Kalıcı Premium', 'Permanent Premium')
                   : context.tr(
-                      'Kalıcı Premium • Yakında',
-                      'Permanent Premium • Coming soon',
+                      'Kalıcı Premium paketini incele',
+                      'Explore the permanent Premium bundle',
                     ),
             ),
           ),

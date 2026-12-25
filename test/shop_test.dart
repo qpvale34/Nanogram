@@ -52,8 +52,13 @@ void main() {
       await tap('menu_shop');
       expect(find.textContaining('₺25,99'), findsOneWidget);
       final shop = StudioScope.read(tester.element(find.byType(ShopScreen)));
+      await tester.ensureVisible(find.byKey(const ValueKey('shop_aurora')));
       await tester.tap(find.byKey(const ValueKey('shop_aurora')));
       await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_buy')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds:350));
       expect(shop.selected, Studio.classic);
       await shop.refresh();
       await tester.pumpAndSettle();

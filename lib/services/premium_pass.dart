@@ -26,7 +26,18 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
   bool get renewalDue => _renewalDue;
   final PremiumStore? store;
   bool _permanent = false;
-  bool get permanent => _permanent;
+  bool _bundle = false;
+  bool get permanent => _permanent || _bundle;
+
+  void syncBundle(bool owned) {
+    if (_disposed || _bundle == owned) return;
+    _bundle = owned;
+    if (owned) {
+      _until = null;
+      _renewalDue = false;
+    }
+    _refresh();
+  }
   bool get active => permanent || remaining > Duration.zero;
   Duration get remaining => _until?.difference(now()) ?? Duration.zero;
 
@@ -59,7 +70,7 @@ class PremiumPass extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       final end = prefs.getInt(key);
-      if (end != null && !ready) {
+      if (end != null && !ready && !permanent) {
         _until = DateTime.fromMillisecondsSinceEpoch(end);
       }
     } catch (_) {

@@ -254,18 +254,21 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
       if (i < kBuiltInPuzzles.length - 1) {
         if (i == 2) {
-          await tester.tap(find.text('Video ile aç'));
+          await tester.tap(find.text('Sonraki Model'));
           await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('stage_offer')), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('reward_no')));
+          expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('support_skip')));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Video ile aç'));
+        } else if (i == 3) {
+          await tester.tap(find.text('Sonraki Model'));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const ValueKey('reward_yes')));
+          expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
+          await tester.tap(find.byKey(const ValueKey('support_watch')));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
-          expect(find.textContaining('Teşekkür'), findsOneWidget);
+          expect(find.byKey(const ValueKey('premium_done')), findsOneWidget);
           await tester.tap(find.byKey(const ValueKey('premium_done')));
+          await tester.pumpAndSettle();
         } else {
           await tester.tap(find.text('Sonraki Model'));
         }

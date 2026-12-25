@@ -35,7 +35,7 @@ class LegalScreen extends StatelessWidget {
                   'Android test reklamları internet kullanır. Google Mobile Ads, reklam sunumu ve '
                   'sahtekârlığı önlemek için IP adresi, cihaz tanımlayıcıları, etkileşim ve '
                   'tanılama verilerini işleyebilir. Ödüllü reklam isteğe bağlıdır. '
-                  'Premium bitiş zamanı cihazda saklanır.\n\nSahne temaları Premium’dan ayrı, tek seferlik ürünlerdir. Ödemeyi Google Play işler. Uygulama satın almayı doğrulamak için Play hesabındaki ürünleri sorgular. Kart bilgilerini almaz.',
+                  'Premium bitiş zamanı cihazda saklanır.\n\nTasarımlar tek tek veya kalıcı Premium paketiyle tek seferlik satın alınabilir. Önceki alımlar paket fiyatını değiştirmez. Ödemeyi Google Play işler. Uygulama satın almayı doğrulamak için Play hesabındaki ürünleri sorgular. Kart bilgilerini almaz.',
               'Nanogram 3D and Hekzagram 3D are played offline. Your player name, '
                   'progress, scores, trophies, and preferences are stored on your device. '
                   'Other players on the same device can see your name and scores on the '
@@ -45,7 +45,7 @@ class LegalScreen extends StatelessWidget {
                   'Score cards show the player name, score, mode and model. You choose which app receives them. Deleted scores stay in local Trash for 30 days unless you permanently delete them sooner.\n\n'
                   'Android test ads use the internet. Google Mobile Ads may process IP addresses, '
                   'device identifiers, interactions and diagnostics to serve ads and prevent fraud. '
-                  'Rewarded ads are optional. Your Premium expiry time is stored on this device.\n\nStage themes are one-time purchases separate from Premium. Google Play handles payment. The app checks Play purchases to verify ownership and does not receive card details.',
+                  'Rewarded ads are optional. Your Premium expiry time is stored on this device.\n\nDesigns are sold individually or with permanent Premium. Earlier purchases do not reduce the bundle price. Google Play handles payment. The app checks Play purchases to verify ownership and does not receive card details.',
             ),
           ),
           const SizedBox(height: 14),

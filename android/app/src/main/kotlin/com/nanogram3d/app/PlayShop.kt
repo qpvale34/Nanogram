@@ -11,7 +11,10 @@ import java.security.spec.X509EncodedKeySpec
 
 /** Non-consumable, single buy option products. Never trust product IDs from a payment callback alone. */
 internal class PlayShop(private val activity: Activity, private val channel: MethodChannel) {
-    private val allowedIds = setOf("studio_aurora", "studio_sunset", "studio_cosmos")
+    private val allowedIds = setOf("studio_aurora", "studio_sunset", "studio_cosmos",
+        "studio_reef", "studio_forest", "studio_volcano",
+        "bench_carbon", "bench_copper", "bench_jade",
+        "clock_neon", "clock_gold", "clock_ice", "premium_unlock")
     private val key = runCatching {
         val raw = activity.getString(R.string.play_license_key).trim()
         if (raw.isEmpty()) return@runCatching null

@@ -19,7 +19,7 @@ class MenuScreen extends StatelessWidget {
     super.key,
     required this.solvedIds,
     required this.onFreeContinue,
-    required this.onPremium,
+    required this.onPremium,this.onSupport,
     required this.pass,
     required this.onContinue,
     required this.onNewGame,
@@ -34,6 +34,7 @@ class MenuScreen extends StatelessWidget {
   final Set<String> solvedIds;
   final PremiumPass pass;
   final VoidCallback onPremium;
+  final VoidCallback? onSupport;
   final VoidCallback onFreeContinue;
   final bool nanogramHard;
   final bool hexHard;
@@ -191,7 +192,7 @@ class MenuScreen extends StatelessWidget {
                                     builder: (context, _) => SettingsScreen(
                                       solvedCount: solvedIds.length,
                                       premium: pass.active,
-                                      onPremium: onPremium,
+                                      onPremium: onPremium,onSupport:onSupport,
                                     ),
                                   ),
                                 ),

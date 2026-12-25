@@ -21,8 +21,7 @@ import 'menu_screen.dart';
 import 'puzzle_screen.dart';
 import '../widgets/reward_offer.dart';
 import 'saved_players_screen.dart';
-import '../models/puzzle_checkpoint.dart';
-import '../free/blueprints.dart';
+import '../widgets/support_dialog.dart';
 import '../free/free_store.dart';
 
 class HomeShell extends StatefulWidget {
@@ -97,29 +96,44 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
   }
 
-  Future<bool> _unlockStage(int stage, {required bool hex}) async {
-    if (_offering ||
-        widget.pass.renewalDue ||
-        stage < 2 ||
-        stage > (hex ? blueprints.length : kBuiltInPuzzles.length) ~/ 3) {
-      return false;
-    }
+  Future<void> _support() async {
+    if (_offering || _premium || widget.pass.renewalDue || !mounted) return;
     _offering = true;
+    final pause = _inPlay;
+    if(pause) setState(()=>_shopping=true);
     try {
-      final earned = await showRewardOffer(
-        context,
-        stage: stage,
-        game: hex ? 'Hekzagram 3D' : 'Nanogram 3D',
-        watchAd: widget.watchAd,
-        grant: widget.pass.grantReward,
-      );
-      if (earned && mounted) {
-        await PremiumAccess.showSuccess(context);
-        await WidgetsBinding.instance.endOfFrame;
+      final choice=await showSupportDialog(context);
+      if (!mounted || _premium || choice==SupportChoice.skip) return;
+      if(choice==SupportChoice.premium){
+        await _requestPremium();
+        return;
       }
-      return mounted && earned && _premium;
+      final nav=Navigator.of(context);
+      final loading=DialogRoute<void>(context:context,barrierDismissible:false,builder:(c)=>PopScope(
+        canPop:false,child:AlertDialog(content:Row(children:[
+          const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)),
+          const SizedBox(width:16),Expanded(child:Text(c.tr('Reklam yükleniyor…','Loading ad…')))]))));
+      unawaited(nav.push(loading));
+      var result=RewardResult.unavailable;
+      try {
+        result=await widget.watchAd?.call() ?? RewardResult.unavailable;
+        if(mounted && result==RewardResult.earned && !_premium) await widget.pass.grantReward();
+      } catch(_){
+        result=RewardResult.unavailable;
+      } finally {
+        if(nav.mounted && loading.isActive) nav.removeRoute(loading);
+      }
+      if(!mounted) return;
+      if(result==RewardResult.earned && _premium){
+        await PremiumAccess.showSuccess(context);
+      }else{
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+          result==RewardResult.skipped ? context.tr('Video tamamlanmadı.','Video incomplete.') :
+          context.tr('Reklam ödülü şu an alınamıyor. Oyuna devam edebilirsin.','Reward unavailable. You can keep playing.'))));
+      }
     } finally {
-      _offering = false;
+      _offering=false;
+      if(mounted && pause) setState(()=>_shopping=false);
     }
   }
 
@@ -349,12 +363,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ? await _selectPlayer(true)
         : await askPlayerName(context);
     if (!mounted || player == null) return;
-    if (resume && !_premium) {
-      final last = await FreeStore(player).lastModel();
-      if (!mounted) return;
-      final index = blueprints.indexWhere((b) => b.id == last);
-      if (index >= 3 && !await _unlockStage(index ~/ 3 + 1, hex: true)) return;
-    }
     if (!mounted) return;
     await _remember(await SharedPreferences.getInstance(), true, player);
     if (!mounted) return;
@@ -376,7 +384,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               fresh: !resume,
               hard: _hexHard,
               premium: _premium,
-              onUnlockStage: (stage) => _unlockStage(stage, hex: true),
+              onSupport:_support,
             ),
           ),
         ),
@@ -472,23 +480,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
       if (!fresh) {
         checkpoint = prefs.getString('nanogram_run:$name');
-        final savedId = PuzzleCheckpoint.extractPuzzleId(checkpoint);
-        final target =
-            kBuiltInPuzzles
-                .where(
-                  (p) =>
-                      p.id == savedId &&
-                      PuzzleCheckpoint.tryDecode(checkpoint, p) != null,
-                )
-                .firstOrNull ??
-            kBuiltInPuzzles.where((p) => !ids.contains(p.id)).firstOrNull;
-        if (!mounted) return;
-        if (target != null &&
-            target.stage > 1 &&
-            !_premium &&
-            !await _unlockStage(target.stage, hex: false)) {
-          return;
-        }
       }
       if (!prefs.containsKey(key)) await prefs.setStringList(key, ids.toList());
       await _remember(prefs, false, name);
@@ -547,7 +538,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solved: _solvedIds.length,
               total: kBuiltInPuzzles.length,
               onHome: () => _showGame(false),
-              onShop: _openShop,
+              onShop: _openShop,onSupport:_premium?null:_support,
               trophyAction: _hasCup
                   ? IconButton(
                       key: const ValueKey('nano_cup'),
@@ -577,7 +568,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               solvedIds: _solvedIds,
               onContinue: () => _enter(false),
               pass: widget.pass,
-              onPremium: _requestPremium,
+              onPremium: _requestPremium,onSupport:_support,
               onFreeContinue: () => _playFree(resume: true),
               onNewGame: () => _enter(true),
               onFreeMode: _playFree,
@@ -607,7 +598,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 onRunChanged: (id, data) => _saveSlot(_name, id, data),
                 onCheckpoint: (data) => _saveCheckpoint(_name, data),
                 premium: _premium,
-                onUnlockStage: (stage) => _unlockStage(stage, hex: false),
+                onSupport:_support,
                 initialPuzzleIndex: _fresh ? 0 : null,
                 puzzles: kBuiltInPuzzles,
                 solvedIds: _solvedIds,

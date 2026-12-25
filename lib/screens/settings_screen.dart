@@ -21,12 +21,13 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     this.solvedCount = 0,
     required this.premium,
-    required this.onPremium,
+    required this.onPremium,this.onSupport,
   });
 
   final int solvedCount;
   final bool premium;
   final VoidCallback onPremium;
+  final VoidCallback? onSupport;
 
   Future<void> _shareApp(BuildContext context) async {
     GameFeedback.button(context);
@@ -97,12 +98,16 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 16),
             NeonMenuButton(
               key: const ValueKey('menu_shop'),
-              label: context.tr('Mağaza', 'Shop'),
-              icon: Icons.storefront_rounded,
+              label:'Premium Shop',
+              icon: Icons.diamond_rounded,
               highlighted: true,
               neonColor: accent,
               onTap: () => ShopScreen.open(context),
             ),
+            if(!premium && onSupport!=null)...[
+              const SizedBox(height:16),
+              NeonMenuButton(key:const ValueKey('settings_support'),label:context.tr('Destek ol','Support us'),icon:Icons.favorite_rounded,highlighted:true,neonColor:const Color(0xffff7489),onTap:(){GameFeedback.button(context);onSupport!();}),
+            ],
             const SizedBox(height: 16),
             NeonMenuButton(
               label: context.tr('Ses ve Ortam', 'Sound & Audio'),

@@ -126,7 +126,7 @@ void main() {
   );
 
   testWidgets(
-    'Arrow requests Premium and quick solve preserves unranked progress',
+    'Stage transition offers support and quick solve preserves unranked progress',
     (tester) async {
       final store = FreeStore('ADA');
       final third = blueprints[2];
@@ -134,15 +134,14 @@ void main() {
         await store.save(previous, previous.cells.keys.toSet());
       }
       await store.select(third);
-      await tester.runAsync(() => FreeMesh.load(third));
+      await tester.runAsync(()async {await FreeMesh.load(third);await FreeMesh.load(blueprints[3]);});
       int requests = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: FreeScreen(
             player: 'ADA',
-            onUnlockStage: (stage) async {
+            onSupport: () async {
               requests++;
-              return false;
             },
           ),
         ),
@@ -170,6 +169,11 @@ void main() {
       expect(run.won, isTrue);
       expect(run.best, isNull);
       expect(run.placed.length, third.cells.length);
+      final popup=find.byKey(const ValueKey('new_blocks_done'));
+      if(popup.evaluate().isNotEmpty){await tester.tap(popup); await tester.pumpAndSettle();}
+      await tester.tap(find.byKey(const ValueKey('prev_puzzle')));
+      await tester.pumpAndSettle();
+      expect(requests,1);
       await tester.tap(find.byKey(const ValueKey('hex_replay')));
       await tester.pumpAndSettle();
       final replay = (await store.loadRuns([third]))[third.id]!;
@@ -247,14 +251,7 @@ void main() {
           home: StatefulBuilder(
             builder: (context, update) => FreeScreen(
               player: 'ADA',
-              premium: requests == 2,
-              onUnlockStage: (stage) async {
-                expect(stage, 2);
-                if (++requests != 2) return false;
-                update(() {});
-                await WidgetsBinding.instance.endOfFrame;
-                return true;
-              },
+              onSupport: () async {requests++;},
             ),
           ),
         ),
@@ -272,10 +269,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('hex_next')));
       await tester.pumpAndSettle();
       expect(requests, 1);
-      expect(tester.widget<FreeView>(find.byType(FreeView)).model, b);
-      await tester.tap(find.byKey(const ValueKey('hex_next')));
-      await tester.pumpAndSettle();
-      expect(requests, 2);
       expect(find.byKey(const ValueKey('new_blocks_popup')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('new_blocks_done')));
       await tester.pumpAndSettle();

@@ -12,6 +12,7 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.total,
     required this.onHome,
     this.trophyAction,
+    this.onSupport,
     required this.onShop,
   });
 
@@ -21,6 +22,7 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int total;
   final VoidCallback onHome;
   final VoidCallback onShop;
+  final VoidCallback? onSupport;
   final Widget? trophyAction;
 
   @override
@@ -37,22 +39,45 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     ),
     actions: [
       ?trophyAction,
-      Text('$solved/$total ${context.tr('kupa', 'trophies')}'),
+      Text(
+        '$solved/$total ${context.tr('kupa', 'trophies')}',
+        style: const TextStyle(fontSize: 13),
+      ),
+      if (onSupport != null)
+        IconButton(
+          key: const ValueKey('game_support'),
+          tooltip: context.tr('Destek ol', 'Support'),
+          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+          padding: EdgeInsets.zero,
+          iconSize: 20,
+          icon: const Icon(Icons.favorite_rounded, color: Color(0xffef4444)),
+          onPressed: () {
+            GameFeedback.button(context);
+            onSupport!();
+          },
+        ),
       IconButton(
         key: const ValueKey('game_shop'),
         tooltip: context.tr('Mağaza', 'Shop'),
-        icon: const Icon(Icons.storefront_rounded, color: Color(0xff83e6fd)),
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        icon: const Icon(Icons.diamond_rounded, color: Color(0xff83e6fd)),
         onPressed: onShop,
       ),
       IconButton(
         key: const ValueKey('home_menu_button'),
         tooltip: context.tr('Ana menü', 'Main menu'),
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
         icon: const Icon(Icons.home_rounded),
         onPressed: () {
           GameFeedback.button(context);
           onHome();
         },
       ),
+      const SizedBox(width: 4),
     ],
   );
 }

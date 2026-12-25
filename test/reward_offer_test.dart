@@ -62,7 +62,7 @@ void main() {
   });
 
   testWidgets(
-    'Declining renewal locks the current stage until its own video is earned',
+    'Declining renewal keeps the stage playable and restores optional support',
     (tester) async {
       SharedPreferences.setMockInitialValues({
         'last_player': 'ADA',
@@ -106,11 +106,11 @@ void main() {
       expect(renewal, findsOneWidget);
       await tester.tap(no);
       await tester.pumpAndSettle();
-      expect(stage, findsNothing);
+      expect(stage, findsOneWidget);
       expect(pass.active, isFalse);
-      await tester.tap(find.text('Video ile aç'));
+      await tester.tap(find.byKey(const ValueKey('game_support')));
       await tester.pumpAndSettle();
-      await tester.tap(yes);
+      await tester.tap(find.byKey(const ValueKey('support_watch')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
@@ -127,7 +127,7 @@ void main() {
       expect(renewal, findsOneWidget);
       await tester.tap(no);
       await tester.pumpAndSettle();
-      expect(stage, findsNothing);
+      expect(stage, findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -42,7 +42,7 @@ class PuzzleScreen extends StatefulWidget {
     this.onCheckpoint,
     this.savedRuns = const {},
     this.onRunChanged,
-    this.onUnlockStage,
+    this.onSupport,
     this.premium = false,
     this.hard = false,
   });
@@ -63,7 +63,7 @@ class PuzzleScreen extends StatefulWidget {
   final Map<String, String> savedRuns;
   final void Function(String id, String? data)? onRunChanged;
   final ValueChanged<String?>? onCheckpoint;
-  final Future<bool> Function(int)? onUnlockStage;
+  final Future<void> Function()? onSupport;
   final bool premium, hard;
 
   List<NonogramPuzzle> get _puzzles {
@@ -104,7 +104,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   bool _eligible(NonogramPuzzle p) =>
       widget.puzzle != null || canStartModel(widget._puzzles, p, _won);
   bool _isLocked(NonogramPuzzle puzzle) =>
-      !_eligible(puzzle) || (puzzle.stage > 1 && !widget.premium);
+      !_eligible(puzzle);
 
   void _runClock() {
     _clock?.cancel();
@@ -207,33 +207,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
     _initPuzzleState(restoreCheckpoint: true);
     _notifyNewBlocks();
-    if (_isLocked(_activePuzzle)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_requestUnlockForActivePuzzle());
-      });
-    }
-  }
-
-  Future<bool> _askStage(NonogramPuzzle puzzle) async {
-    if (_asking || !_eligible(puzzle)) return false;
-    _asking = true;
-    _clock?.cancel();
-    try {
-      final unlocked = await widget.onUnlockStage?.call(puzzle.stage) ?? false;
-      if (!mounted || !unlocked) return false;
-      return widget.premium;
-    } finally {
-      _asking = false;
-      if (mounted) _runClock();
-    }
-  }
-
-  Future<void> _requestUnlockForActivePuzzle() async {
-    final unlocked = await _askStage(_activePuzzle);
-    if (!mounted) return;
-    if (unlocked) {
-      setState(() => _initPuzzleState(restoreCheckpoint: true));
-    }
   }
 
   @override
@@ -259,16 +232,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       if (!widget.active) _saveCheckpoint();
       _runClock();
     }
-    if (oldWidget.premium != widget.premium) {
-      if (_isLocked(_activePuzzle)) _saveCheckpoint(expiring: true);
-      _runClock();
-    }
-    if (widget.puzzle != null && oldWidget.puzzle?.id != widget.puzzle!.id) {
-      if (_isLocked(widget.puzzle!)) {
-        unawaited(_requestUnlockForActivePuzzle());
-      } else {
-        setState(() => _initPuzzleState(restoreCheckpoint: true));
-      }
+    if(widget.puzzle!=null && oldWidget.puzzle?.id!=widget.puzzle!.id){
+      setState(()=>_initPuzzleState(restoreCheckpoint:true));
     }
   }
 
@@ -322,8 +287,8 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     widget.onCheckpoint?.call(data);
   }
 
-  void _saveCheckpoint({bool expiring = false}) {
-    if (_puzzleCompleted || _demo || (!expiring && _isLocked(_activePuzzle))) {
+  void _saveCheckpoint() {
+    if (_puzzleCompleted || _demo || _isLocked(_activePuzzle)) {
       return;
     }
     // A paused ticker may not finish the placement before the app is closed.
@@ -393,7 +358,15 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (index == _puzzleIndex) return;
     final target = widget._puzzles[index];
     if (!_eligible(target)) return;
-    if (_isLocked(target) && !await _askStage(target)) return;
+    if(_asking) return;
+    if(!widget.premium && target.stage>=2 && widget.onSupport!=null){
+      _asking=true;
+      _clock?.cancel();
+      try {await widget.onSupport!();} finally {
+        _asking=false;
+        if(mounted) _runClock();
+      }
+    }
     if (!mounted) return;
     _saveCheckpoint();
     setState(() {
@@ -636,11 +609,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                     'Önceki modeli tamamla',
                                     'Complete the previous model',
                                   )
-                                : locked
-                                ? context.tr(
-                                    'Video ile aç',
-                                    'Unlock with video',
-                                  )
                                 : progress,
                           ),
                           trailing: saved != null && !locked
@@ -783,24 +751,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_isLocked(_activePuzzle)) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-              onPressed: () => _askStage(_activePuzzle),
-              child: Text(context.tr('Video ile aç', 'Unlock with video')),
-            ),
-            if (widget.puzzle == null)
-              TextButton(
-                onPressed: () => _selectPuzzle(0),
-                child: Text(context.tr('İlk aşamaya dön', 'Return to Stage 1')),
-              ),
-          ],
-        ),
-      );
-    }
     final nextModel = _nextModelIndex;
     final canLift =
         _puzzleCompleted &&
@@ -895,12 +845,6 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 : null,
                             nextLabel: canLift
                                 ? context.tr('Kupayı Kaldır', 'Lift the Cup')
-                                : nextModel != null &&
-                                      _isLocked(puzzles[nextModel])
-                                ? context.tr(
-                                    'Video ile aç',
-                                    'Unlock with video',
-                                  )
                                 : nextModel == null
                                 ? context.tr('Aşamalar', 'Stages')
                                 : context.tr('Sonraki Model', 'Next model'),

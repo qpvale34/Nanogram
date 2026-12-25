@@ -47,13 +47,17 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   void initState() {
     super.initState();
     _controller.load();
+    _shop.addListener(_syncShop);
     _shop.refresh();
     _pass.restore();
     ScoreTrash.list().ignore();
   }
 
+  void _syncShop()=>_pass.syncBundle(_shop.hasBundle);
+
   @override
   void dispose() {
+    _shop.removeListener(_syncShop);
     _shop.dispose();
     _controller.dispose();
     _pass.dispose();

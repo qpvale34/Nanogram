@@ -43,10 +43,10 @@ class FreeScreen extends StatefulWidget {
     this.fresh = false,
     this.hard = false,
     this.premium = false,
-    this.onUnlockStage,
+    this.onSupport,
   });
   final bool fresh, premium, hard;
-  final Future<bool> Function(int)? onUnlockStage;
+  final Future<void> Function()? onSupport;
   final ValueChanged<int>? onStageChanged;
   final bool suspended;
   final String player;
@@ -69,29 +69,13 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   int _cupPoints = 0;
   int _cupBest = 0;
   int _stageOf(Blueprint b) => blueprints.indexOf(b) ~/ 3 + 1;
-  bool _paid(Blueprint b) => !widget.premium && _stageOf(b) > 1;
-  bool _unlocked(Blueprint b) => !_paid(b) && _eligible(b);
   Future<void> _chooseModel(Blueprint b) async {
-    if (!_eligible(b)) return;
-    if (_paid(b)) {
-      final stage = _stageOf(b);
-      _stopClock();
-      final ok = await widget.onUnlockStage?.call(stage) ?? false;
+    if (!_eligible(b) || b==model) return;
+    if (!widget.premium && _stageOf(b)>=2) {
+      await widget.onSupport?.call();
       if (!mounted) return;
-      if (!ok) {
-        _startClock();
-        return;
-      }
-      if (!widget.premium) {
-        _startClock();
-        return;
-      }
     }
-    if (b != model) {
-      _open(b);
-    } else {
-      _startClock();
-    }
+    _open(b);
   }
 
   bool _eligible(Blueprint b) =>
@@ -115,8 +99,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         widget.suspended ||
         _paused ||
         _modal ||
-        _busy ||
-        _paid(model)) {
+        _busy) {
       return;
     }
     _elapsed.value = run.seconds;
@@ -218,7 +201,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       return;
     }
     if (_current == null) return;
-    if (widget.suspended || _paid(model)) {
+    if (widget.suspended) {
       _stopClock();
     } else {
       _startClock();
@@ -263,7 +246,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         _open(first);
         _track(_save());
       } else {
-        _open(saved != null && _unlocked(saved) ? saved : blueprints.first);
+        _open(saved != null && _eligible(saved) ? saved : blueprints.first);
       }
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
@@ -295,7 +278,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
   }
 
   void _open(Blueprint next) {
-    if (!_unlocked(next)) return;
+    if (!_eligible(next)) return;
     final resuming = _current == null;
     final changed = _current != next;
     _stopClock();
@@ -569,7 +552,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     if (all) {
       _open(blueprints.first);
     } else if (target == model) {
-      _open(_unlocked(model) ? model : blueprints.first);
+      _open(_eligible(model) ? model : blueprints.first);
     }
   }
 
@@ -609,7 +592,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
               for (int i = 0; i < blueprints.length; i += 3) ...[
                 StageHeading(
                   stage: i ~/ 3 + 1,
-                  locked: !_unlocked(blueprints[i]),
+                  locked: !_eligible(blueprints[i]),
                   completed: blueprints
                       .skip(i)
                       .take(3)
@@ -625,7 +608,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     leading: SizedBox(
                       width: 52,
                       height: 52,
-                      child: !_unlocked(b)
+                      child: !_eligible(b)
                           ? const Icon(Icons.lock_outline)
                           : Builder(
                               builder: (context) => GlbMeshIcon(
@@ -647,8 +630,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                               'Önceki modeli tamamla',
                               'Complete the previous model',
                             )
-                          : _paid(b)
-                          ? context.tr('Video ile aç', 'Unlock with video')
                           : context.tr(
                               '${_runs[b.id]!.placed.length}/${b.cells.length} blok${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} puan"}',
                               '${_runs[b.id]!.placed.length}/${b.cells.length} blocks${_runs[b.id]!.best == null ? "" : " · ${_runs[b.id]!.best} pts"}',
@@ -671,7 +652,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                             color: Colors.amber,
                             size: 20,
                           ),
-                        if (_unlocked(b) && _runs[b.id]!.placed.isNotEmpty)
+                        if (_eligible(b) && _runs[b.id]!.placed.isNotEmpty)
                           IconButton(
                             tooltip: context.tr('Kaydı sil', 'Delete save'),
                             onPressed: () {
@@ -748,8 +729,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           ? context.tr('Kupayı Kaldır', 'Lift the Cup')
           : next == null
           ? context.tr('Aşamalar', 'Stages')
-          : _paid(next)
-          ? context.tr('Video ile aç', 'Unlock with video')
           : newStage
           ? context.tr('Sonraki Stage', 'Next Stage')
           : context.tr('Sonraki Model', 'Next Model'),
@@ -828,6 +807,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
     player: widget.player,
     solved: _runs.values.where((r) => r.won).length,
     total: blueprints.length,
+    onSupport:widget.premium || widget.onSupport==null ? null : ()=>_pauseFor(widget.onSupport!),
     onShop: () => _pauseFor(() => ShopScreen.open(context)),
     onHome: () => Navigator.of(context).maybePop(),
     trophyAction: _current != null && _hasCup
@@ -862,26 +842,6 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                   ),
                 )
               : const CircularProgressIndicator(),
-        ),
-      );
-    }
-    if (_paid(model)) {
-      return Scaffold(
-        appBar: _header(),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FilledButton(
-                onPressed: () => _chooseModel(model),
-                child: Text(context.tr('Video ile aç', 'Unlock with video')),
-              ),
-              TextButton(
-                onPressed: () => _chooseModel(blueprints.first),
-                child: Text(context.tr('İlk aşamaya dön', 'Return to Stage 1')),
-              ),
-            ],
-          ),
         ),
       );
     }
@@ -1014,7 +974,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
                     if (!_showCup)
                       CustomPaint(
                         key: const ValueKey('workbench'),
-                        painter: EsdMatSurfacePainter(),
+                        painter: EsdMatSurfacePainter(skin:StudioScope.bench(context)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
