@@ -73,8 +73,16 @@ jobs:
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
-          flutter analyze
-          flutter test
+          flutter analyze > analysis.log 2>&1 &
+          analyzer=$!
+          flutter test > checks.log 2>&1 &
+          tests=$!
+          result=0
+          wait $analyzer || result=1
+          cat analysis.log
+          wait $tests || result=1
+          cat checks.log
+          exit $result
 
       - name: Locate Android NDK
         run: echo "NDK_DIR=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"

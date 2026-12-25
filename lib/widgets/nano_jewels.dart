@@ -349,7 +349,7 @@ void _paintOrnateGoldCompass(Canvas canvas) {
   );
 
   // Outer ornate bezel
-  final bezelPath = Path()..addOval(const Rect.fromCircle(center: Offset(50, 54), radius: 33));
+  final bezelPath = Path()..addOval(Rect.fromCircle(center: const Offset(50, 54), radius: 33));
   _drawSoftShadow(canvas, bezelPath, const Color(0x552B1902), dy: 3.0, sigma: 3.2);
 
   canvas.drawCircle(
