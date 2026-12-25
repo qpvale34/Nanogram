@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/board.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/campaign.dart';
+import 'package:reklam_getirisi_uygulamasi/nanodoku/cat.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/premium_access.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/quests.dart';
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
@@ -48,11 +49,23 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    final profileTabby = t.getSize(
+      find.descendant(
+        of: find.byKey(const ValueKey('nano_players')),
+        matching: find.byType(Tabby),
+      ),
+    );
+    expect(profileTabby.width, greaterThanOrEqualTo(54));
+    expect(profileTabby.height, greaterThanOrEqualTo(54));
     final expected = PremiumAccess(save).active ? findsNothing : findsOneWidget;
     expect(banner, expected);
     await tap(t, 'nano_enter');
     expect(banner, expected);
     await tap(t, 'nano_play');
+    expect(
+      t.getSize(find.byKey(const ValueKey('nano_companion'))).width,
+      greaterThanOrEqualTo(48),
+    );
     expect(banner, expected);
     if (!PremiumAccess(save).active) {
       expect(
@@ -66,6 +79,15 @@ void main() {
     await t.longPress(last);
     await t.pumpAndSettle();
     if (level == 48) await tap(t, 'nano_next');
+    final cellRect = t.getRect(last);
+    final catRect = t.getRect(
+      find.byKey(ValueKey('nano_cat_${board.columns.first}')),
+    );
+    expect(catRect.width, closeTo(catRect.height, 0.1));
+    expect(catRect.width, greaterThanOrEqualTo(cellRect.width * 0.98 - 0.1));
+    expect(catRect.width, lessThanOrEqualTo(cellRect.width + 0.1));
+    expect(catRect.center.dx, closeTo(cellRect.center.dx, 0.1));
+    expect(catRect.center.dy, closeTo(cellRect.center.dy, 0.1));
     expect(find.byKey(const ValueKey('nano_share_level')), findsOneWidget);
     await tap(t, 'nano_next');
     expect(save.unlocked, level + 1);
@@ -152,10 +174,18 @@ void main() {
       await tap(t, 'nano_support_premium');
       expect(banner, findsOneWidget);
       expect(find.byKey(const ValueKey('nano_bundle_0')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('nano_bundle_0')),
+          matching: find.textContaining('Premium Ol'),
+        ),
+        findsOneWidget,
+      );
       expect(PremiumAccess(journal.save).active, isFalse);
       await tap(t, 'nano_bundle_0');
       await tap(t, 'shop_test_buy');
       expect(PremiumAccess(journal.save).active, isTrue);
+      expect(find.textContaining('Premium Ol'), findsNothing);
       expect(banner, findsNothing);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();

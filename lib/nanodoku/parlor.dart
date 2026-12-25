@@ -36,13 +36,13 @@ class PlayerCard extends StatelessWidget {
           child: Row(
             children: [
               CircleAvatar(
-                radius: edit ? 30 : 22,
+                radius: edit ? 40 : 30,
                 backgroundColor: const Color(0xffffe4cb),
                 child: Tabby(
                   index: journal.favorite ?? companionAt(save.unlocked),
                   mask: journal.mask,
                   earrings: journal.earrings,
-                  size: edit ? 54 : 40,
+                  size: edit ? 76 : 56,
                 ),
               ),
               const SizedBox(width: 10),

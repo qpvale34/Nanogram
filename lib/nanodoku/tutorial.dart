@@ -114,10 +114,13 @@ class _NanoTutorialState extends State<NanoTutorial> {
         ),
         alignment: Alignment.center,
         child: cat
-            ? Reaction(
-                Beat.rescue,
-                seed: index,
-                child: Tabby(size: side * .81, happy: finished),
+            ? _blockCat(
+                side,
+                (size) => Reaction(
+                  Beat.rescue,
+                  seed: index,
+                  child: Tabby(size: size, happy: finished),
+                ),
               )
             : active
             ? Icon(Icons.touch_app_rounded, color: _night, size: side * .55)

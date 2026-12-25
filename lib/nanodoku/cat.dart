@@ -123,6 +123,7 @@ class Tabby extends StatelessWidget {
     super.key,
     this.size = 32,
     this.happy = false,
+    this.closeUp = false,
     this.index = 0,
     this.charm = 0,
     this.wings = 0,
@@ -131,6 +132,7 @@ class Tabby extends StatelessWidget {
   });
   final double size;
   final bool happy;
+  final bool closeUp;
   final int index, charm, wings, mask, earrings;
 
   @override
@@ -142,7 +144,7 @@ class Tabby extends StatelessWidget {
         if (wings > 0) CustomPaint(painter: WingPainter(wings)),
         // Keep all accessories in the same coordinate space as the face.
         Transform.scale(
-          scale: wings > 0 ? .66 : 1,
+          scale: wings > 0 ? (closeUp ? .78 : .66) : 1,
           alignment: const Alignment(0, .25),
           child: Stack(
             fit: StackFit.expand,
@@ -240,7 +242,7 @@ class IslandPortrait extends StatelessWidget {
                 semanticLabel: catRoster[companion ?? island.index].cat,
               ),
               Align(
-                alignment: const Alignment(0, .51),
+                alignment: const Alignment(0, .64),
                 child: FractionallySizedBox(
                   widthFactor: .48,
                   heightFactor: .09,
@@ -256,10 +258,10 @@ class IslandPortrait extends StatelessWidget {
                 ),
               ),
               Align(
-                alignment: const Alignment(0, -.60),
+                alignment: Alignment.topCenter,
                 child: Tabby(
                   index: companion ?? island.index,
-                  size: box.maxHeight * .78,
+                  size: box.maxHeight * .88,
                   charm: charm,
                   wings: wings,
                   mask: mask,

@@ -56,7 +56,7 @@ Future<bool> requestPlayer(
             mainAxisSize: MainAxisSize.min,
             children: [
               Tabby(
-                size: 64,
+                size: 80,
                 index: journal.favorite ?? companionAt(league.save.unlocked),
                 charm: journal.charm,
                 wings: journal.wings,
@@ -292,7 +292,7 @@ class _StandingsState extends State<Standings> {
                                 ),
                                 const SizedBox(width: 8),
                                 Tabby(
-                                  size: 38,
+                                  size: 48,
                                   index: journal.favorite ?? companionAt(level),
                                   charm: journal.charm,
                                   wings: journal.wings,

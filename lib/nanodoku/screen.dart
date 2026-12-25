@@ -28,6 +28,20 @@ part 'tutorial.dart';
 const _aqua = Color(0xff72f6e1);
 const _gold = Color(0xffffc875);
 const _night = Color(0xff081828);
+
+// VoxelTable passes 96% of the cell width. Let the portrait use the
+// decorative inset without changing the hit target or cropping its atlas.
+Widget _blockCat(double side, Widget Function(double) buildCat) {
+  final size = side * 1.04;
+  return OverflowBox(
+    minWidth: size,
+    maxWidth: size,
+    minHeight: size,
+    maxHeight: size,
+    child: buildCat(size),
+  );
+}
+
 const _palette = [
   Color(0xff52d9ce),
   Color(0xffffab87),
@@ -456,19 +470,23 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             alignment: Alignment.center,
             children: [
               if (cat)
-                Reaction(
-                  _won ? Beat.reward : Beat.rescue,
-                  key: ValueKey('rescue_${i}_$_won'),
-                  seed: i,
-                  child: Tabby(
-                    key: ValueKey('nano_cat_$i'),
-                    size: side * .95,
-                    index: _companion,
-                    charm: _journal.charm,
-                    wings: _journal.wings,
-                    mask: _premium.mask,
-                    earrings: _journal.earrings,
-                    happy: _won,
+                _blockCat(
+                  side,
+                  (size) => Reaction(
+                    _won ? Beat.reward : Beat.rescue,
+                    key: ValueKey('rescue_${i}_$_won'),
+                    seed: i,
+                    child: Tabby(
+                      key: ValueKey('nano_cat_$i'),
+                      size: size,
+                      closeUp: true,
+                      index: _companion,
+                      charm: _journal.charm,
+                      wings: _journal.wings,
+                      mask: _premium.mask,
+                      earrings: _journal.earrings,
+                      happy: _won,
+                    ),
                   ),
                 )
               else if (hint)
@@ -519,8 +537,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                 ),
               if (numbers)
                 Positioned(
-                  right: 2,
-                  bottom: 2,
+                  right: cat ? 0 : 2,
+                  bottom: cat ? 0 : 2,
                   child: ExcludeSemantics(
                     child: Container(
                       key: ValueKey('nano_region_badge_$i'),
@@ -880,7 +898,9 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                   Semantics(
                                     label: catRoster[_companion].cat,
                                     child: Tabby(
-                                      size: 36,
+                                      key: const ValueKey('nano_companion'),
+                                      size: width >= 360 ? 56 : 52,
+                                      closeUp: true,
                                       index: _companion,
                                       charm: _journal.charm,
                                       wings: _journal.wings,

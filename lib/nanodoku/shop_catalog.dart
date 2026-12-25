@@ -96,13 +96,7 @@ class ShopItem {
   }
 }
 
-const bundle = ShopItem(
-  ShopKind.bundle,
-  0,
-  'Tüm koleksiyon',
-  'Full collection',
-  249,
-);
+const bundle = ShopItem(ShopKind.bundle, 0, 'Premium Ol', 'Go Premium', 249);
 final shopItems = <ShopItem>[
   bundle,
   for (final (index, island) in catRoster.indexed)

@@ -363,7 +363,7 @@ class _PremiumPageState extends State<PremiumPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bundle.name(context),
+                      bundleOwned ? 'Premium' : bundle.name(context),
                       style: bold.copyWith(fontSize: 21, color: Colors.white),
                     ),
                     const SizedBox(height: 3),
