@@ -16,23 +16,53 @@ void paintNanoJewel(Canvas canvas, int index) {
       break;
     case 2:
       _paintOrnateGoldCompass(canvas);
- canvas.save();canvas.translate(50,54);
- for(var i=0;i<40;i++){
-   final major=i%5==0;
-   canvas.drawLine(const Offset(0,-26.4), Offset(0,major ? -23.4 : -25.1),Paint()..strokeWidth=(major ? .82 : .36)..color=const Color(0xfffce295));
-   canvas.rotate(math.pi/20);
- }
- canvas.restore();
+      canvas.save();
+      canvas.translate(50, 54);
+      for (var i = 0; i < 40; i++) {
+        final major = i % 5 == 0;
+        canvas.drawLine(
+          const Offset(0, -26.4),
+          Offset(0, major ? -23.4 : -25.1),
+          Paint()
+            ..strokeWidth = (major ? .82 : .36)
+            ..color = const Color(0xfffce295),
+        );
+        canvas.rotate(math.pi / 20);
+      }
+      canvas.restore();
       break;
     case 3:
       _paintLuminousMoonButterfly(canvas);
- for(final direction in [-1.0,1.0]){
- canvas.save(); canvas.translate(50,50);canvas.scale(direction,1);
- final vein=Paint()..color=const Color(0x9ffff3cc)..style=PaintingStyle.stroke..strokeWidth=.52;
- canvas.drawPath(Path()..moveTo(3,0)..quadraticBezierTo(22,-7,36,-19)..moveTo(10,-3)..quadraticBezierTo(21,-11,20,-22)..moveTo(12,-4)..quadraticBezierTo(26,-4,33,-10)..moveTo(3,2)..quadraticBezierTo(9,14,14,19),vein);
- for(final pt in const [Offset(31,-23),Offset(34,-16),Offset(23,13),Offset(9,23)]){_drawSparkle(canvas,pt,1.35,const Color(0xfffffbe4));}
- canvas.restore();
- }
+      for (final direction in [-1.0, 1.0]) {
+        canvas.save();
+        canvas.translate(50, 50);
+        canvas.scale(direction, 1);
+        final vein = Paint()
+          ..color = const Color(0x9ffff3cc)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .52;
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 0)
+            ..quadraticBezierTo(22, -7, 36, -19)
+            ..moveTo(10, -3)
+            ..quadraticBezierTo(21, -11, 20, -22)
+            ..moveTo(12, -4)
+            ..quadraticBezierTo(26, -4, 33, -10)
+            ..moveTo(3, 2)
+            ..quadraticBezierTo(9, 14, 14, 19),
+          vein,
+        );
+        for (final pt in const [
+          Offset(31, -23),
+          Offset(34, -16),
+          Offset(23, 13),
+          Offset(9, 23),
+        ]) {
+          _drawSparkle(canvas, pt, 1.35, const Color(0xfffffbe4));
+        }
+        canvas.restore();
+      }
       break;
     default:
       _paintWingedRubyHeart(canvas);
@@ -640,17 +670,31 @@ void _paintLuminousMoonButterfly(Canvas canvas) {
   _drawSparkle(canvas, const Offset(50, 26), 2.8, const Color(0xFFFFF6CC));
 }
 
-
-void _cutRuby(Canvas c){
- const crown=[Offset(38,43), Offset(45,37),Offset(55,37),Offset(62,43),Offset(50,59)];
- const core=Offset(50,46);
- const facets=[0x99fffbe0,0x55fff7e7,0x40ff8c9c,0x8817003e,0x44ff2246];
- for(var i=0;i<crown.length;i++){
-   c.drawPath(Path()..addPolygon([core,crown[i],crown[(i+1)%crown.length]],true), Paint()..color=Color(facets[i]));
- }
- c.drawPath(Path()..addPolygon(crown,true),Paint()..color=const Color(0xccfff0ba)..style=PaintingStyle.stroke..strokeWidth=.56);
- _drawSparkle(c,const Offset(43,39),3.45,const Color(0xfffffce3));
- for(final x in [31.0,69.0]){
-   c.drawCircle(Offset(x,44),1.2,Paint()..color=const Color(0xffffe194));
- }
+void _cutRuby(Canvas c) {
+  const crown = [
+    Offset(38, 43),
+    Offset(45, 37),
+    Offset(55, 37),
+    Offset(62, 43),
+    Offset(50, 59),
+  ];
+  const core = Offset(50, 46);
+  const facets = [0x99fffbe0, 0x55fff7e7, 0x40ff8c9c, 0x8817003e, 0x44ff2246];
+  for (var i = 0; i < crown.length; i++) {
+    c.drawPath(
+      Path()..addPolygon([core, crown[i], crown[(i + 1) % crown.length]], true),
+      Paint()..color = Color(facets[i]),
+    );
+  }
+  c.drawPath(
+    Path()..addPolygon(crown, true),
+    Paint()
+      ..color = const Color(0xccfff0ba)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .56,
+  );
+  _drawSparkle(c, const Offset(43, 39), 3.45, const Color(0xfffffce3));
+  for (final x in [31.0, 69.0]) {
+    c.drawCircle(Offset(x, 44), 1.2, Paint()..color = const Color(0xffffe194));
+  }
 }

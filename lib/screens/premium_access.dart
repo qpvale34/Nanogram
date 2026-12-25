@@ -68,7 +68,12 @@ class PremiumAccess {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                SizedBox(height: 144, child: isHexApp ? const StudioCollectible(item: Studio.signatureBadge) : GoldenHeart(autoRotate: !reduced)),
+                SizedBox(
+                  height: 144,
+                  child: isHexApp
+                      ? const StudioCollectible(item: Studio.signatureBadge)
+                      : GoldenHeart(autoRotate: !reduced),
+                ),
                 Text(
                   test
                       ? ctx.tr('Test Premium açıldı', 'Test Premium enabled')
@@ -282,7 +287,12 @@ class _ActivePremiumPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 128, child: isHexApp ? StudioCollectible(item: Studio.signatureBadge) : GoldenHeart(autoRotate: false)),
+          const SizedBox(
+            height: 128,
+            child: isHexApp
+                ? StudioCollectible(item: Studio.signatureBadge)
+                : GoldenHeart(autoRotate: false),
+          ),
           const _BenefitsCard(),
           const SizedBox(height: 14),
           if (!kReleaseMode && shop != null && shop.testPremium)

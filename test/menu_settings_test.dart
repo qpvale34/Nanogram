@@ -434,7 +434,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pump();
       expect(premiumTaps, 1);
-      final reset=find.byKey(const ValueKey('reset_data'));
+      final reset = find.byKey(const ValueKey('reset_data'));
       await tester.ensureVisible(reset);
       await tester.tap(reset);
       await tester.pumpAndSettle();
@@ -446,7 +446,6 @@ void main() {
         find.byKey(ValueKey(isHexApp ? 'reset_nano' : 'reset_hex')),
         findsNothing,
       );
-
     },
   );
 }

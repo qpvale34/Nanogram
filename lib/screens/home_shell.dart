@@ -168,9 +168,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted || _started) return;
-      if(isHexApp){
-        setState((){
-          _freeName = _players(prefs,true).firstOrNull;
+      if (isHexApp) {
+        setState(() {
+          _freeName = _players(prefs, true).firstOrNull;
           _hexHard = prefs.getBool('difficulty.hex.hard') ?? false;
         });
         return;
