@@ -186,6 +186,7 @@ jobs:
           git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/nano"
           cd "$RUNNER_TEMP/nano"
           sed -i '/^org.gradle.java.home=/d; /^org.gradle.jvmargs=/d' android/gradle.properties
+          echo 'org.gradle.jvmargs=-Xmx3072M -XX:MaxMetaspaceSize=1024M' >> android/gradle.properties
           flutter pub get
           flutter test tool/render_edition_test.dart
           flutter build apk --debug --target-platform android-x64

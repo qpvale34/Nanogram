@@ -1,4 +1,7 @@
+import '../free/free_mesh.dart';
+import '../free/blueprints.dart';
 import '../edition.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -29,10 +32,22 @@ extension on Studio {
     Studio.benchJade => c.tr('Yeşim Masa', 'Jade Bench'),
     Studio.benchCopper => c.tr('Bakır Masa', 'Copper Bench'),
     Studio.benchCarbon => c.tr('Karbon Masa', 'Carbon Bench'),
-    Studio.signatureBadge => isHexApp ? c.tr('Turkuaz Hisar', 'Turquoise Keep') : c.tr('Kanatlı Yakut', 'Winged Ruby'),
-    Studio.signatureBuddy => isHexApp ? c.tr('Pirinç Şahin', 'Brass Falcon') : c.tr('Buz Tilkisi', 'Ice Fox'),
-    Studio.signatureRelic => isHexApp ? c.tr('Yüzen Pagoda', 'Floating Pagoda') : c.tr('Zümrüt Pusula', 'Emerald Compass'),
-    Studio.signatureTreasure => isHexApp ? c.tr('Yıldız Gözlemevi', 'Star Observatory') : c.tr('Ay Kelebeği', 'Moon Butterfly'),
+    Studio.signatureBadge =>
+      isHexApp
+          ? c.tr('Turkuaz Hisar', 'Turquoise Keep')
+          : c.tr('Kanatlı Yakut', 'Winged Ruby'),
+    Studio.signatureBuddy =>
+      isHexApp
+          ? c.tr('Pirinç Şahin', 'Brass Falcon')
+          : c.tr('Buz Tilkisi', 'Ice Fox'),
+    Studio.signatureRelic =>
+      isHexApp
+          ? c.tr('Yüzen Pagoda', 'Floating Pagoda')
+          : c.tr('Zümrüt Pusula', 'Emerald Compass'),
+    Studio.signatureTreasure =>
+      isHexApp
+          ? c.tr('Yıldız Gözlemevi', 'Star Observatory')
+          : c.tr('Ay Kelebeği', 'Moon Butterfly'),
     Studio.badgeNone => c.tr('Rozet Yok', 'No Badge'),
     Studio.badgeCrown => c.tr('Taç Rozeti', 'Crown Badge'),
     Studio.badgePhoenix => c.tr('Anka Rozeti', 'Phoenix Badge'),
@@ -59,8 +74,10 @@ extension on Studio {
     Studio.forest => const Color(0xff83efc1),
     Studio.volcano || Studio.benchCopper => const Color(0xffff9874),
     Studio.clockGold || Studio.bundle => const Color(0xffffd875),
-    Studio.signatureBadge => isHexApp ? const Color(0xff57ffe0) : const Color(0xffff7298),
-    Studio.signatureBuddy => isHexApp ? const Color(0xffffbe65) : const Color(0xff92deff),
+    Studio.signatureBadge =>
+      isHexApp ? const Color(0xff57ffe0) : const Color(0xffff7298),
+    Studio.signatureBuddy =>
+      isHexApp ? const Color(0xffffbe65) : const Color(0xff92deff),
     Studio.signatureRelic => const Color(0xff5bfac2),
     Studio.signatureTreasure => const Color(0xffcba0ff),
     Studio.badgeCrown => const Color(0xffffd875),
@@ -201,7 +218,7 @@ class _ShopScreenState extends State<ShopScreen> {
         child: Center(
           child: SizedBox.square(
             dimension: 120,
-            child: TrophyThumbnail(
+            child: isHexApp ? GlbMeshIcon(mesh: FreeMesh.load(blueprints.first).then((model)=>model.full),zoom:1.45) : TrophyThumbnail(
               assetPath: kBuiltInPuzzles.first.glbAssetPath,
             ),
           ),
@@ -213,7 +230,7 @@ class _ShopScreenState extends State<ShopScreen> {
         item.kind == StudioKind.relic) {
       return Center(
         child: SizedBox.square(
-          dimension: 88,
+          dimension: item.isSignature ? 106 : 88,
           child: item.free
               ? const Icon(Icons.block_rounded, color: Colors.white54)
               : StudioCollectible(item: item),
@@ -457,7 +474,11 @@ class _ShopScreenState extends State<ShopScreen> {
               final items = [
                 for (final free in [false, true])
                   for (final item in Studio.values)
-                    if ((section == StudioKind.bundle ? item.isSignature : item.kind == section) && item.free == free) item,
+                    if ((section == StudioKind.bundle
+                            ? item.isSignature
+                            : item.kind == section) &&
+                        item.free == free)
+                      item,
               ];
               return ListView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
@@ -490,7 +511,12 @@ class _ShopScreenState extends State<ShopScreen> {
                     children: [
                       for (final (kind, title) in [
                         (StudioKind.scene, context.tr('Sahne', 'Scene')),
-(StudioKind.bundle, isHexApp ? context.tr('Usta Mimar', 'Master Builder') : context.tr('Mücevherler', 'Jewels')),
+                        (
+                          StudioKind.bundle,
+                          isHexApp
+                              ? context.tr('Usta Mimar', 'Master Builder')
+                              : context.tr('Mücevherler', 'Jewels'),
+                        ),
                         (StudioKind.bench, context.tr('Masa', 'Bench')),
                         (StudioKind.clock, context.tr('Saat', 'Clock')),
                         (StudioKind.badge, context.tr('Rozet', 'Badge')),
@@ -598,8 +624,11 @@ class _ShopScreenState extends State<ShopScreen> {
           SizedBox(
             height: section == StudioKind.scene ? 122 : 108,
             child: RepaintBoundary(
-              child: ColoredBox(
-                color: const Color(0xff1a2031),
+              child: DecoratedBox(
+                decoration:BoxDecoration(
+                   color:const Color(0xff1a2031),
+                   gradient:item.isSignature ? RadialGradient(radius:.85, colors:[item.accent.withValues(alpha:.23), const Color(0xff091a2a)]) : null,
+                ),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [

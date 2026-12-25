@@ -10,10 +10,10 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
- TestWidgetsFlutterBinding.ensureInitialized();
- setUpAll(() async {
-   if (isHexApp) await FreeMesh.load(blueprints.first);
- });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    if (isHexApp) await FreeMesh.load(blueprints.first);
+  });
   testWidgets(
     'Home rotates, settings shop restores and applies verified purchases',
     (tester) async {

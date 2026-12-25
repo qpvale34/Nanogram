@@ -175,10 +175,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         fit: BoxFit.scaleDown,
         child: Text(
           context.tr('LİDERLİK TABLOSU', 'LEADERBOARD'),
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1),
         ),
       ),
       actions: [

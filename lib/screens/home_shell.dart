@@ -1,3 +1,4 @@
+import '../edition.dart';
 import 'shop_screen.dart';
 import '../l10n/language.dart';
 import '../free/free_screen.dart';
@@ -167,9 +168,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted || _started) return;
+      if(isHexApp){
+        setState((){
+          _freeName = _players(prefs,true).firstOrNull;
+          _hexHard = prefs.getBool('difficulty.hex.hard') ?? false;
+        });
+        return;
+      }
       _name = _players(prefs, false).firstOrNull ?? '';
-      _freeName = _players(prefs, true).firstOrNull;
-      _hexHard = prefs.getBool('difficulty.hex.hard') ?? false;
       _nanogramHard = prefs.getBool('difficulty.nano.hard') ?? false;
       final ids = prefs.getStringList(_collectionKey) ?? [];
       setState(() => _solvedIds.addAll(ids));
@@ -577,7 +583,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               onFreeMode: _playFree,
             ),
           ),
-          if (_started)
+          if (!isHexApp && _started)
             TickerMode(
               enabled: _inPlay && !_shopping,
               child: PuzzleScreen(

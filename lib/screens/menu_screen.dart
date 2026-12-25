@@ -82,15 +82,12 @@ class MenuScreen extends StatelessWidget {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final rotate = !GameSettingsScope.of(context)
-                                          .reducedMotion &&
-                                      !MediaQuery.disableAnimationsOf(
-                                        context,
-                                      ) &&
-                                      (ModalRoute.isCurrentOf(context) ??
-                                          true) &&
-                                      TickerMode.valuesOf(context).enabled;
- final compact = constraints.maxHeight < 720;
+            final rotate =
+                !GameSettingsScope.of(context).reducedMotion &&
+                !MediaQuery.disableAnimationsOf(context) &&
+                (ModalRoute.isCurrentOf(context) ?? true) &&
+                TickerMode.valuesOf(context).enabled;
+            final compact = constraints.maxHeight < 720;
             // Leave room for both controls, the legal link and the masthead.
             final heroHeight = (constraints.maxHeight - (compact ? 262 : 313))
                 .clamp(145.0, 480.0);
@@ -142,14 +139,32 @@ class MenuScreen extends StatelessWidget {
                             // The pedestal projects farther below the pivot
                             // than the heart extends above it.
                             child: FractionalTranslation(
-                              translation: const Offset(0, isHexApp ? -.04 : -.15),
+                              translation: const Offset(
+                                0,
+                                isHexApp ? -.04 : -.15,
+                              ),
                               child: IgnorePointer(
-                                child: isHexApp ? FutureBuilder<FreeMesh>(
-  future: FreeMesh.load(blueprints.first),
-  builder: (context, snapshot) => snapshot.hasData
-      ? Glb3DViewer.fromMesh(mesh:snapshot.requireData.full, autoRotate:rotate, initialZoom:1.6,materialStyle:MaterialStyle.metal)
-      : const SizedBox.shrink(),
-) : Glb3DViewer(autoRotate:rotate, assetPath:kBuiltInPuzzles.first.glbAssetPath,initialZoom:1.65,materialStyle:MaterialStyle.metal),
+                                child: isHexApp
+                                    ? FutureBuilder<FreeMesh>(
+                                        future: FreeMesh.load(blueprints.first),
+                                        builder: (context, snapshot) =>
+                                            snapshot.hasData
+                                            ? Glb3DViewer.fromMesh(
+                                                mesh: snapshot.requireData.full,
+                                                autoRotate: rotate,
+                                                initialZoom: 1.6,
+                                                materialStyle:
+                                                    MaterialStyle.metal,
+                                              )
+                                            : const SizedBox.shrink(),
+                                      )
+                                    : Glb3DViewer(
+                                        autoRotate: rotate,
+                                        assetPath:
+                                            kBuiltInPuzzles.first.glbAssetPath,
+                                        initialZoom: 1.65,
+                                        materialStyle: MaterialStyle.metal,
+                                      ),
                               ),
                             ),
                           ),
@@ -162,7 +177,11 @@ class MenuScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           NeonMenuButton(
-                            key: const ValueKey(isHexApp ? 'free_mode_button' : 'menu_new_game_button'),
+                            key: const ValueKey(
+                              isHexApp
+                                  ? 'free_mode_button'
+                                  : 'menu_new_game_button',
+                            ),
                             label: appTitle,
                             icon: Icons.play_arrow_rounded,
                             highlighted: true,
