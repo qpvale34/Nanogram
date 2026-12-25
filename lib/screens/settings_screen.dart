@@ -7,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../edition.dart';
 import '../l10n/language.dart';
-import '../models/nonogram_puzzle.dart';
 import '../services/game_data_reset.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';

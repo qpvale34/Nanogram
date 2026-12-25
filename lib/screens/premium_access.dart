@@ -1,3 +1,5 @@
+import '../edition.dart';
+import '../widgets/studio_collectible.dart';
 import 'shop_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -66,7 +68,7 @@ class PremiumAccess {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                SizedBox(height: 144, child: GoldenHeart(autoRotate: !reduced)),
+                SizedBox(height: 144, child: isHexApp ? const StudioCollectible(item: Studio.signatureBadge) : GoldenHeart(autoRotate: !reduced)),
                 Text(
                   test
                       ? ctx.tr('Test Premium açıldı', 'Test Premium enabled')
@@ -217,8 +219,8 @@ class _BenefitsCard extends StatelessWidget {
             'Permanent Premium bundle',
           ),
           text: context.tr(
-            '6 sahne, 3 masa, 3 saat, 4 rozet, 4 yoldaş ve 4 yadigâr.',
-            '6 scenes, 3 benches, 3 clocks, 4 badges, 4 buddies and 4 relics.',
+            '6 sahne, 3 masa, 3 saat, 5 rozet, ${isHexApp ? 5 : 6} yoldaş ve ${isHexApp ? 6 : 5} yadigâr.',
+            '6 scenes, 3 benches, 3 clocks, 5 badges, ${isHexApp ? 5 : 6} buddies and ${isHexApp ? 6 : 5} relics.',
           ),
         ),
       ],
@@ -280,7 +282,7 @@ class _ActivePremiumPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 128, child: GoldenHeart(autoRotate: false)),
+          const SizedBox(height: 128, child: isHexApp ? StudioCollectible(item: Studio.signatureBadge) : GoldenHeart(autoRotate: false)),
           const _BenefitsCard(),
           const SizedBox(height: 14),
           if (!kReleaseMode && shop != null && shop.testPremium)
@@ -392,7 +394,7 @@ class _UnlockPageState extends State<_UnlockPage> {
         children: [
           const SizedBox(
             height: 82,
-            child: TrophyThumbnail(assetPath: 'assets/models/crown_trophy.glb'),
+            child: StudioCollectible(item: Studio.signatureBadge),
           ),
           const SizedBox(height: 12),
           const Text(

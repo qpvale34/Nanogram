@@ -1,5 +1,6 @@
 import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
+
 import 'still_menu.dart';
 
 import 'package:reklam_getirisi_uygulamasi/edition.dart';
@@ -18,10 +19,10 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
- TestWidgetsFlutterBinding.ensureInitialized();
- setUpAll(() async {
-   if (isHexApp) await FreeMesh.load(blueprints.first);
- });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    if (isHexApp) await FreeMesh.load(blueprints.first);
+  });
   stillMenu();
   PremiumPass makePass() {
     final pass = PremiumPass();
@@ -115,105 +116,111 @@ void main() {
     testWidgets(
       'Settings persist, sound follows play, and home preserves the board',
       (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      const channel = MethodChannel('com.nanogram3d.app/game_audio');
-      final updates = <Map>[];
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'configure') updates.add(call.arguments as Map);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('AYARLAR'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.textContaining(RegExp('Ses ve Ortam', caseSensitive: false)).first,
-      );
-      await tester.pumpAndSettle();
-      final slider = tester.widget<Slider>(find.byType(Slider).first);
-      slider.onChanged!(0.25);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('player_name')), 'ADA');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('player_submit')));
-      await tester.pumpAndSettle();
-      await tester.pumpAndSettle();
-      expect(updates.last['effects'], 0.25);
-      expect(updates.last['playing'], true);
-      expect(updates.last['track'], 'game');
-      await tester.pump(const Duration(seconds: 125));
-      expect(updates.last.containsKey('speed'), isFalse);
-      final clock = find.byKey(const ValueKey('elapsed_time'));
-      final before = tester.widget<Text>(clock).data;
-      expect(before, startsWith('02:'));
-      final canvas = find.byType(VoxelCanvas3D);
-      final state = tester.state<VoxelCanvas3DState>(canvas);
-      final point = state.getPlatformCellScreenCenter(0, 2)!;
-      await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
-      await tester.pump();
-      await tester.tapAt(tester.getTopLeft(canvas) + point);
-      await tester.pumpAndSettle();
-      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
-      // Relaunch must restore the board without asking for a player again.
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_continue')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
-      await tester.tap(find.byKey(const ValueKey('home_menu_button')));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 30));
-      expect(updates.last.containsKey('speed'), isFalse);
-      expect(updates.last['playing'], true);
-      expect(updates.last['track'], 'menu');
-      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_continue')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
-      await tester.tap(find.byKey(const ValueKey('home_menu_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('player_submit')),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('player_name')), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('player_name')), 'ADA');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('player_submit')));
-      await tester.pumpAndSettle();
-      expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);
-      final preferences = await SharedPreferences.getInstance();
-      expect(preferences.getDouble('settings_effects_volume'), 0.25);
-    },
+        SharedPreferences.setMockInitialValues({});
+        const channel = MethodChannel('com.nanogram3d.app/game_audio');
+        final updates = <Map>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'configure') updates.add(call.arguments as Map);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await tester.pumpWidget(const Nanogram3DApp());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('AYARLAR'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .textContaining(RegExp('Ses ve Ortam', caseSensitive: false))
+              .first,
+        );
+        await tester.pumpAndSettle();
+        final slider = tester.widget<Slider>(find.byType(Slider).first);
+        slider.onChanged!(0.25);
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_new_game')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('player_name')),
+          'ADA',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('player_submit')));
+        await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
+        expect(updates.last['effects'], 0.25);
+        expect(updates.last['playing'], true);
+        expect(updates.last['track'], 'game');
+        await tester.pump(const Duration(seconds: 125));
+        expect(updates.last.containsKey('speed'), isFalse);
+        final clock = find.byKey(const ValueKey('elapsed_time'));
+        final before = tester.widget<Text>(clock).data;
+        expect(before, startsWith('02:'));
+        final canvas = find.byType(VoxelCanvas3D);
+        final state = tester.state<VoxelCanvas3DState>(canvas);
+        final point = state.getPlatformCellScreenCenter(0, 2)!;
+        await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+        await tester.pump();
+        await tester.tapAt(tester.getTopLeft(canvas) + point);
+        await tester.pumpAndSettle();
+        expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
+        // Relaunch must restore the board without asking for a player again.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(const Nanogram3DApp());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_continue')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
+        await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 30));
+        expect(updates.last.containsKey('speed'), isFalse);
+        expect(updates.last['playing'], true);
+        expect(updates.last['track'], 'menu');
+        await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_continue')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('saved_player_ADA')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNotNull);
+        await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_new_game')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('player_submit')),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('player_name')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const ValueKey('player_name')),
+          'ADA',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('player_submit')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<VoxelCanvas3D>(canvas).placed[0][2], isNull);
+        final preferences = await SharedPreferences.getInstance();
+        expect(preferences.getDouble('settings_effects_volume'), 0.25);
+      },
     );
   }
 
-  testWidgets('Menu labels show current edition with keys', (
-    tester,
-  ) async {
+  testWidgets('Menu labels show current edition with keys', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: MenuScreen(
@@ -248,30 +255,31 @@ void main() {
     );
   });
 
-  testWidgets('LeaderboardScreen shows current mode top 10 board without tabs', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({
-      'record:ALI:p1': 950,
-      'hex_record:VELI:house': 820,
-    });
+  testWidgets(
+    'LeaderboardScreen shows current mode top 10 board without tabs',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'record:ALI:p1': 950,
+        'hex_record:VELI:house': 820,
+      });
 
-    await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
+      await tester.pumpAndSettle();
 
-    if (isHexApp) {
-      expect(find.text('VELI'), findsOneWidget);
-      expect(find.text('Beşik Çatılı Ev'), findsOneWidget);
-      expect(find.text('820'), findsOneWidget);
-      expect(find.text('ALI'), findsNothing);
-      expect(find.text('Nanogram 3D'), findsNothing);
-    } else {
-      expect(find.text('ALI'), findsOneWidget);
-      expect(find.text('950'), findsOneWidget);
-      expect(find.text('VELI'), findsNothing);
-      expect(find.text('Hekzagram 3D'), findsNothing);
-    }
-  });
+      if (isHexApp) {
+        expect(find.text('VELI'), findsOneWidget);
+        expect(find.text('Beşik Çatılı Ev'), findsOneWidget);
+        expect(find.text('820'), findsOneWidget);
+        expect(find.text('ALI'), findsNothing);
+        expect(find.text('Nanogram 3D'), findsNothing);
+      } else {
+        expect(find.text('ALI'), findsOneWidget);
+        expect(find.text('950'), findsOneWidget);
+        expect(find.text('VELI'), findsNothing);
+        expect(find.text('Hekzagram 3D'), findsNothing);
+      }
+    },
+  );
 
   testWidgets(
     'Home has no OYUNA DEVAM ET and both mode buttons open full-screen mode route',
@@ -290,17 +298,13 @@ void main() {
       expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
       expect(
         tester
-            .widget<NeonMenuButton>(
-              find.byKey(const ValueKey('mode_continue')),
-            )
+            .widget<NeonMenuButton>(find.byKey(const ValueKey('mode_continue')))
             .enabled,
         isFalse,
       );
       expect(
         tester
-            .widget<NeonMenuButton>(
-              find.byKey(const ValueKey('mode_new_game')),
-            )
+            .widget<NeonMenuButton>(find.byKey(const ValueKey('mode_new_game')))
             .enabled,
         isTrue,
       );
@@ -377,7 +381,7 @@ void main() {
   );
 
   testWidgets(
-    'Menu has only 2 games + settings with play icons, Premium lives in Settings',
+    'Menu offers one game and Settings, with Premium and reset inside Settings',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final settings = GameSettingsController();
@@ -425,6 +429,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const ValueKey('menu_premium')), findsOneWidget);
+      expect(find.text('PREMIUM AKTİF'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('menu_premium')));
+      await tester.pump();
+      expect(premiumTaps, 1);
+      final reset=find.byKey(const ValueKey('reset_data'));
+      await tester.ensureVisible(reset);
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
       expect(
         find.byKey(ValueKey(isHexApp ? 'reset_hex' : 'reset_nano')),
         findsOneWidget,
@@ -433,11 +446,7 @@ void main() {
         find.byKey(ValueKey(isHexApp ? 'reset_nano' : 'reset_hex')),
         findsNothing,
       );
-      expect(find.byKey(const ValueKey('menu_premium')), findsOneWidget);
-      expect(find.text('PREMIUM AKTİF'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('menu_premium')));
-      await tester.pump();
-      expect(premiumTaps, 1);
+
     },
   );
 }

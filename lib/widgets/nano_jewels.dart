@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Paints one of 4 original premium Nanogram collectible jewels onto a
@@ -8,24 +9,46 @@ void paintNanoJewel(Canvas canvas, int index) {
   switch (index) {
     case 0:
       _paintWingedRubyHeart(canvas);
+      _cutRuby(canvas);
       break;
     case 1:
       _paintJeweledIceFox(canvas);
       break;
     case 2:
       _paintOrnateGoldCompass(canvas);
+ canvas.save();canvas.translate(50,54);
+ for(var i=0;i<40;i++){
+   final major=i%5==0;
+   canvas.drawLine(const Offset(0,-26.4), Offset(0,major ? -23.4 : -25.1),Paint()..strokeWidth=(major ? .82 : .36)..color=const Color(0xfffce295));
+   canvas.rotate(math.pi/20);
+ }
+ canvas.restore();
       break;
     case 3:
       _paintLuminousMoonButterfly(canvas);
+ for(final direction in [-1.0,1.0]){
+ canvas.save(); canvas.translate(50,50);canvas.scale(direction,1);
+ final vein=Paint()..color=const Color(0x9ffff3cc)..style=PaintingStyle.stroke..strokeWidth=.52;
+ canvas.drawPath(Path()..moveTo(3,0)..quadraticBezierTo(22,-7,36,-19)..moveTo(10,-3)..quadraticBezierTo(21,-11,20,-22)..moveTo(12,-4)..quadraticBezierTo(26,-4,33,-10)..moveTo(3,2)..quadraticBezierTo(9,14,14,19),vein);
+ for(final pt in const [Offset(31,-23),Offset(34,-16),Offset(23,13),Offset(9,23)]){_drawSparkle(canvas,pt,1.35,const Color(0xfffffbe4));}
+ canvas.restore();
+ }
       break;
     default:
       _paintWingedRubyHeart(canvas);
+      _cutRuby(canvas);
       break;
   }
 }
 
-void _drawSoftShadow(Canvas canvas, Path path, Color color,
-    {double dx = 0, double dy = 2.2, double sigma = 2.5}) {
+void _drawSoftShadow(
+  Canvas canvas,
+  Path path,
+  Color color, {
+  double dx = 0,
+  double dy = 2.2,
+  double sigma = 2.5,
+}) {
   canvas.save();
   canvas.translate(dx, dy);
   canvas.drawPath(
@@ -84,7 +107,8 @@ void _paintWingedRubyHeart(Canvas canvas) {
     _drawSoftShadow(canvas, wing, const Color(0x443B0612), dy: 2.0, sigma: 2.0);
     canvas.drawPath(
       wing,
-      Paint()..shader = wingGrad.createShader(const Rect.fromLTWH(6, 20, 34, 46)),
+      Paint()
+        ..shader = wingGrad.createShader(const Rect.fromLTWH(6, 20, 34, 46)),
     );
     canvas.drawPath(
       wing,
@@ -120,10 +144,17 @@ void _paintWingedRubyHeart(Canvas canvas) {
     ..cubicTo(78, 36, 76, 62, 50, 79)
     ..close();
 
-  _drawSoftShadow(canvas, heartBezel, const Color(0x553B0612), dy: 2.8, sigma: 3.0);
+  _drawSoftShadow(
+    canvas,
+    heartBezel,
+    const Color(0x553B0612),
+    dy: 2.8,
+    sigma: 3.0,
+  );
   canvas.drawPath(
     heartBezel,
-    Paint()..shader = goldGrad.createShader(const Rect.fromLTWH(24, 24, 52, 56)),
+    Paint()
+      ..shader = goldGrad.createShader(const Rect.fromLTWH(24, 24, 52, 56)),
   );
   canvas.drawPath(
     heartBezel,
@@ -214,7 +245,8 @@ void _paintJeweledIceFox(Canvas canvas) {
   _drawSoftShadow(canvas, tail, const Color(0x440D3B66), dy: 2.5, sigma: 2.6);
   canvas.drawPath(
     tail,
-    Paint()..shader = iceBodyGrad.createShader(const Rect.fromLTWH(48, 34, 36, 42)),
+    Paint()
+      ..shader = iceBodyGrad.createShader(const Rect.fromLTWH(48, 34, 36, 42)),
   );
   canvas.drawPath(
     tail,
@@ -233,7 +265,8 @@ void _paintJeweledIceFox(Canvas canvas) {
   _drawSoftShadow(canvas, body, const Color(0x440D3B66), dy: 2.5, sigma: 2.4);
   canvas.drawPath(
     body,
-    Paint()..shader = deepIceGrad.createShader(const Rect.fromLTWH(28, 48, 34, 30)),
+    Paint()
+      ..shader = deepIceGrad.createShader(const Rect.fromLTWH(28, 48, 34, 30)),
   );
 
   // Chest diamond facet
@@ -267,11 +300,13 @@ void _paintJeweledIceFox(Canvas canvas) {
 
   canvas.drawPath(
     leftEar,
-    Paint()..shader = deepIceGrad.createShader(const Rect.fromLTWH(24, 15, 16, 19)),
+    Paint()
+      ..shader = deepIceGrad.createShader(const Rect.fromLTWH(24, 15, 16, 19)),
   );
   canvas.drawPath(
     rightEar,
-    Paint()..shader = deepIceGrad.createShader(const Rect.fromLTWH(48, 15, 12, 19)),
+    Paint()
+      ..shader = deepIceGrad.createShader(const Rect.fromLTWH(48, 15, 12, 19)),
   );
 
   // Head
@@ -285,7 +320,8 @@ void _paintJeweledIceFox(Canvas canvas) {
   _drawSoftShadow(canvas, head, const Color(0x440B2E52), dy: 2.0, sigma: 2.0);
   canvas.drawPath(
     head,
-    Paint()..shader = iceBodyGrad.createShader(const Rect.fromLTWH(25, 26, 36, 26)),
+    Paint()
+      ..shader = iceBodyGrad.createShader(const Rect.fromLTWH(25, 26, 36, 26)),
   );
   canvas.drawPath(
     head,
@@ -320,9 +356,21 @@ void _paintJeweledIceFox(Canvas canvas) {
   );
 
   // Eyes & nose
-  canvas.drawCircle(const Offset(34, 37), 1.8, Paint()..color = const Color(0xFF092340));
-  canvas.drawCircle(const Offset(52, 37), 1.8, Paint()..color = const Color(0xFF092340));
-  canvas.drawCircle(const Offset(43, 49.5), 1.9, Paint()..color = const Color(0xFF092340));
+  canvas.drawCircle(
+    const Offset(34, 37),
+    1.8,
+    Paint()..color = const Color(0xFF092340),
+  );
+  canvas.drawCircle(
+    const Offset(52, 37),
+    1.8,
+    Paint()..color = const Color(0xFF092340),
+  );
+  canvas.drawCircle(
+    const Offset(43, 49.5),
+    1.9,
+    Paint()..color = const Color(0xFF092340),
+  );
 
   _drawSparkle(canvas, const Offset(73, 43), 3.2, Colors.white);
   _drawSparkle(canvas, const Offset(28, 22), 2.4, const Color(0xFFBDF5FF));
@@ -349,13 +397,21 @@ void _paintOrnateGoldCompass(Canvas canvas) {
   );
 
   // Outer ornate bezel
-  final bezelPath = Path()..addOval(Rect.fromCircle(center: const Offset(50, 54), radius: 33));
-  _drawSoftShadow(canvas, bezelPath, const Color(0x552B1902), dy: 3.0, sigma: 3.2);
+  final bezelPath = Path()
+    ..addOval(Rect.fromCircle(center: const Offset(50, 54), radius: 33));
+  _drawSoftShadow(
+    canvas,
+    bezelPath,
+    const Color(0x552B1902),
+    dy: 3.0,
+    sigma: 3.2,
+  );
 
   canvas.drawCircle(
     const Offset(50, 54),
     33,
-    Paint()..shader = goldGrad.createShader(const Rect.fromLTWH(17, 21, 66, 66)),
+    Paint()
+      ..shader = goldGrad.createShader(const Rect.fromLTWH(17, 21, 66, 66)),
   );
   canvas.drawCircle(
     const Offset(50, 54),
@@ -420,7 +476,8 @@ void _paintOrnateGoldCompass(Canvas canvas) {
 
   canvas.drawPath(
     eastWestNeedle,
-    Paint()..shader = goldGrad.createShader(const Rect.fromLTWH(29, 49, 42, 10)),
+    Paint()
+      ..shader = goldGrad.createShader(const Rect.fromLTWH(29, 49, 42, 10)),
   );
   canvas.drawPath(
     northNeedle,
@@ -445,7 +502,8 @@ void _paintOrnateGoldCompass(Canvas canvas) {
   canvas.drawCircle(
     const Offset(50, 54),
     7.2,
-    Paint()..shader = goldGrad.createShader(const Rect.fromLTWH(42, 46, 16, 16)),
+    Paint()
+      ..shader = goldGrad.createShader(const Rect.fromLTWH(42, 46, 16, 16)),
   );
   canvas.drawCircle(
     const Offset(50, 54),
@@ -494,16 +552,30 @@ void _paintLuminousMoonButterfly(Canvas canvas) {
       ..cubicTo(30, 86, 42, 74, 48, 60)
       ..close();
 
-    _drawSoftShadow(canvas, upperWing, const Color(0x441B0A47), dy: 2.2, sigma: 2.5);
-    _drawSoftShadow(canvas, lowerWing, const Color(0x441B0A47), dy: 2.2, sigma: 2.5);
+    _drawSoftShadow(
+      canvas,
+      upperWing,
+      const Color(0x441B0A47),
+      dy: 2.2,
+      sigma: 2.5,
+    );
+    _drawSoftShadow(
+      canvas,
+      lowerWing,
+      const Color(0x441B0A47),
+      dy: 2.2,
+      sigma: 2.5,
+    );
 
     canvas.drawPath(
       upperWing,
-      Paint()..shader = wingGrad.createShader(const Rect.fromLTWH(10, 16, 38, 36)),
+      Paint()
+        ..shader = wingGrad.createShader(const Rect.fromLTWH(10, 16, 38, 36)),
     );
     canvas.drawPath(
       lowerWing,
-      Paint()..shader = wingGrad.createShader(const Rect.fromLTWH(14, 52, 34, 34)),
+      Paint()
+        ..shader = wingGrad.createShader(const Rect.fromLTWH(14, 52, 34, 34)),
     );
     canvas.drawPath(upperWing, silverRim);
     canvas.drawPath(lowerWing, silverRim);
@@ -527,10 +599,12 @@ void _paintLuminousMoonButterfly(Canvas canvas) {
 
   // Body & antennae
   final body = Path()
-    ..addRRect(RRect.fromRectAndRadius(
-      const Rect.fromLTWH(47, 34, 6, 32),
-      const Radius.circular(3),
-    ));
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(47, 34, 6, 32),
+        const Radius.circular(3),
+      ),
+    );
   canvas.drawPath(
     body,
     Paint()
@@ -560,9 +634,23 @@ void _paintLuminousMoonButterfly(Canvas canvas) {
     const Offset(50, 44),
     3.2,
     Paint()
-      ..shader = const RadialGradient(
-        colors: [Colors.white, Color(0xFF88F7FF)],
-      ).createShader(const Rect.fromLTWH(46.8, 40.8, 6.4, 6.4)),
+      ..shader = const RadialGradient(colors: [Colors.white, Color(0xFF88F7FF)])
+          .createShader(const Rect.fromLTWH(46.8, 40.8, 6.4, 6.4)),
   );
   _drawSparkle(canvas, const Offset(50, 26), 2.8, const Color(0xFFFFF6CC));
+}
+
+
+void _cutRuby(Canvas c){
+ const crown=[Offset(38,43), Offset(45,37),Offset(55,37),Offset(62,43),Offset(50,59)];
+ const core=Offset(50,46);
+ const facets=[0x99fffbe0,0x55fff7e7,0x40ff8c9c,0x8817003e,0x44ff2246];
+ for(var i=0;i<crown.length;i++){
+   c.drawPath(Path()..addPolygon([core,crown[i],crown[(i+1)%crown.length]],true), Paint()..color=Color(facets[i]));
+ }
+ c.drawPath(Path()..addPolygon(crown,true),Paint()..color=const Color(0xccfff0ba)..style=PaintingStyle.stroke..strokeWidth=.56);
+ _drawSparkle(c,const Offset(43,39),3.45,const Color(0xfffffce3));
+ for(final x in [31.0,69.0]){
+   c.drawCircle(Offset(x,44),1.2,Paint()..color=const Color(0xffffe194));
+ }
 }

@@ -128,77 +128,77 @@ void main() {
     if (!isHexApp) {
       testWidgets(
         'reset_nano cancel preserves data, reset_confirm clears only Nano data',
-      (tester) async {
-        SharedPreferences.setMockInitialValues(_seedAllPrefs());
-        await openResetPage(tester);
+        (tester) async {
+          SharedPreferences.setMockInitialValues(_seedAllPrefs());
+          await openResetPage(tester);
 
-        // Tap reset_nano then cancel
-        await tester.tap(find.byKey(const ValueKey('reset_nano')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('reset_confirm')), findsOneWidget);
+          // Tap reset_nano then cancel
+          await tester.tap(find.byKey(const ValueKey('reset_nano')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('reset_confirm')), findsOneWidget);
 
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
 
-        var prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('last_player'), 'ALI');
-        expect(prefs.getInt('record:BOB:crown'), 240);
+          var prefs = await SharedPreferences.getInstance();
+          expect(prefs.getString('last_player'), 'ALI');
+          expect(prefs.getInt('record:BOB:crown'), 240);
 
-        // Tap reset_nano then confirm
-        await tester.tap(find.byKey(const ValueKey('reset_nano')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('reset_confirm')));
-        await tester.pumpAndSettle();
+          // Tap reset_nano then confirm
+          await tester.tap(find.byKey(const ValueKey('reset_nano')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('reset_confirm')));
+          await tester.pumpAndSettle();
 
-        prefs = await SharedPreferences.getInstance();
-        expect(prefs.containsKey('last_player'), isFalse);
-        expect(prefs.containsKey('record:ALI:heart'), isFalse);
-        expect(prefs.containsKey('record:BOB:crown'), isFalse);
-        expect(prefs.containsKey('nanogram_run:ALI'), isFalse);
-        expect(prefs.containsKey('blocks_seen_v1:nano:ALI'), isFalse);
-        expect(prefs.getString('free_player'), 'EVA');
-        expect(prefs.getInt('hex_record:EVA:house'), 500);
-        expect(prefs.getString('settings_language'), 'en');
-        expect(prefs.containsKey('reward_until_ms'), isFalse);
-      },
+          prefs = await SharedPreferences.getInstance();
+          expect(prefs.containsKey('last_player'), isFalse);
+          expect(prefs.containsKey('record:ALI:heart'), isFalse);
+          expect(prefs.containsKey('record:BOB:crown'), isFalse);
+          expect(prefs.containsKey('nanogram_run:ALI'), isFalse);
+          expect(prefs.containsKey('blocks_seen_v1:nano:ALI'), isFalse);
+          expect(prefs.getString('free_player'), 'EVA');
+          expect(prefs.getInt('hex_record:EVA:house'), 500);
+          expect(prefs.getString('settings_language'), 'en');
+          expect(prefs.containsKey('reward_until_ms'), isFalse);
+        },
       );
     }
 
     if (isHexApp) {
       testWidgets(
         'reset_hex cancel preserves data, reset_confirm clears only Hex data',
-      (tester) async {
-        SharedPreferences.setMockInitialValues(_seedAllPrefs());
-        await openResetPage(tester);
+        (tester) async {
+          SharedPreferences.setMockInitialValues(_seedAllPrefs());
+          await openResetPage(tester);
 
-        // Tap reset_hex then cancel
-        await tester.tap(find.byKey(const ValueKey('reset_hex')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('reset_confirm')), findsOneWidget);
+          // Tap reset_hex then cancel
+          await tester.tap(find.byKey(const ValueKey('reset_hex')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('reset_confirm')), findsOneWidget);
 
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
 
-        var prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('free_player'), 'EVA');
-        expect(prefs.getInt('hex_record:EVA:house'), 500);
+          var prefs = await SharedPreferences.getInstance();
+          expect(prefs.getString('free_player'), 'EVA');
+          expect(prefs.getInt('hex_record:EVA:house'), 500);
 
-        // Tap reset_hex then confirm
-        await tester.tap(find.byKey(const ValueKey('reset_hex')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('reset_confirm')));
-        await tester.pumpAndSettle();
+          // Tap reset_hex then confirm
+          await tester.tap(find.byKey(const ValueKey('reset_hex')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('reset_confirm')));
+          await tester.pumpAndSettle();
 
-        prefs = await SharedPreferences.getInstance();
-        expect(prefs.containsKey('free_player'), isFalse);
-        expect(prefs.containsKey('free_v1_EVA_last_model'), isFalse);
-        expect(prefs.containsKey('hex_record:EVA:house'), isFalse);
-        expect(prefs.containsKey('blocks_seen_v1:hex:EVA'), isFalse);
-        expect(prefs.getString('last_player'), 'ALI');
-        expect(prefs.getInt('record:ALI:heart'), 120);
-        expect(prefs.getString('settings_language'), 'en');
-        expect(prefs.containsKey('reward_until_ms'), isFalse);
-      },
+          prefs = await SharedPreferences.getInstance();
+          expect(prefs.containsKey('free_player'), isFalse);
+          expect(prefs.containsKey('free_v1_EVA_last_model'), isFalse);
+          expect(prefs.containsKey('hex_record:EVA:house'), isFalse);
+          expect(prefs.containsKey('blocks_seen_v1:hex:EVA'), isFalse);
+          expect(prefs.getString('last_player'), 'ALI');
+          expect(prefs.getInt('record:ALI:heart'), 120);
+          expect(prefs.getString('settings_language'), 'en');
+          expect(prefs.containsKey('reward_until_ms'), isFalse);
+        },
       );
     }
   });

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Paints one of 4 premium isometric Hekzagram collectibles on a 0..100 canvas.
@@ -7,18 +8,41 @@ void paintHexRelic(Canvas canvas, int index) {
   switch (index) {
     case 0:
       _paintHexFortress(canvas);
+      _gildGates(canvas);
       break;
     case 1:
       _paintClockworkFalcon(canvas);
       break;
     case 2:
       _paintEmeraldPagoda(canvas);
+ for(final (y,w) in [(21.0,12.5),(32.0,16.0),(44.0,20.0)]){
+ for(final side in [-1.0,1.0]){
+ final edge=Offset(50+side*w,y+9);
+ canvas.drawPath(Path()..moveTo(50,y)..lineTo(edge.dx,edge.dy)..lineTo(50,y+15)..close(), Paint()..color=Color(side<0?0x34ffffff:0x39002032));
+ canvas.drawLine(edge,edge+const Offset(0,4),Paint()..color=const Color(0xffe8b55c)..strokeWidth=.5);
+ canvas.drawOval(Rect.fromCenter(center:edge+const Offset(0,5),width:2.2,height:3),Paint()..color=const Color(0xfffc9147));
+ }
+ }
+ for(final x in [42.0,48.0,54.0]){
+ final y=73-(x-50).abs()*.48;
+ canvas.drawPath(Path()..moveTo(x,y)..lineTo(x+2,y+11)..lineTo(x+4,y)..close(),Paint()..color=const Color(0x764fdcb9));
+ }
       break;
     case 3:
       _paintCelestialObservatory(canvas);
+ final line=Paint()..style=PaintingStyle.stroke..strokeWidth=.7..color=const Color(0xffdcaf5d);
+ for(final y in [52.0,61.0]){
+ canvas.drawPath(Path()..moveTo(29,y)..quadraticBezierTo(50,y+7,71,y),line);
+ }
+ for(var x=34.0;x<=66;x+=8){
+ final y=57.5-(x-50)*(x-50)/100;
+ canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(x,y),width:3,height:5), const Radius.circular(1.5)), Paint()..color=const Color(0xffffdf8d));
+ }
+ 
       break;
     default:
       _paintHexFortress(canvas);
+      _gildGates(canvas);
       break;
   }
 }
@@ -35,8 +59,13 @@ Path _poly(List<Offset> pts) {
   return p..close();
 }
 
-void _drawGlow(Canvas canvas, Offset center, double radius, Color color,
-    [double alpha = 0.55]) {
+void _drawGlow(
+  Canvas canvas,
+  Offset center,
+  double radius,
+  Color color, [
+  double alpha = 0.55,
+]) {
   final paint = Paint()
     ..shader = RadialGradient(
       colors: [
@@ -49,8 +78,13 @@ void _drawGlow(Canvas canvas, Offset center, double radius, Color color,
   canvas.drawCircle(center, radius, paint);
 }
 
-void _drawGlint(Canvas canvas, Offset c, double r,
-    {Color color = Colors.white, double alpha = 0.9}) {
+void _drawGlint(
+  Canvas canvas,
+  Offset c,
+  double r, {
+  Color color = Colors.white,
+  double alpha = 0.9,
+}) {
   final p = Path()
     ..moveTo(c.dx, c.dy - r)
     ..quadraticBezierTo(c.dx + r * 0.14, c.dy - r * 0.14, c.dx + r, c.dy)
@@ -134,11 +168,7 @@ void _paintHexFortress(Canvas canvas) {
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFE599),
-          Color(0xFFD6A23E),
-          Color(0xFF8C621B),
-        ],
+        colors: [Color(0xFFFFE599), Color(0xFFD6A23E), Color(0xFF8C621B)],
       ).createShader(const Rect.fromLTWH(17, 23, 66, 56)),
   );
 
@@ -357,16 +387,8 @@ void _paintClockworkFalcon(Canvas canvas) {
       ..color = const Color(0xFF5A390C)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1;
-    canvas.drawLine(
-      Offset(50 + s * 14, 48),
-      Offset(50 + s * 25, 53),
-      ribPaint,
-    );
-    canvas.drawLine(
-      Offset(50 + s * 14, 56),
-      Offset(50 + s * 24, 61),
-      ribPaint,
-    );
+    canvas.drawLine(Offset(50 + s * 14, 48), Offset(50 + s * 25, 53), ribPaint);
+    canvas.drawLine(Offset(50 + s * 14, 56), Offset(50 + s * 24, 61), ribPaint);
   }
 
   drawWing(true);
@@ -380,11 +402,7 @@ void _paintClockworkFalcon(Canvas canvas) {
       ..shader = const RadialGradient(
         center: Alignment(-0.25, -0.3),
         radius: 0.85,
-        colors: [
-          Color(0xFFFFE6A3),
-          Color(0xFFD69E3B),
-          Color(0xFF7E5216),
-        ],
+        colors: [Color(0xFFFFE6A3), Color(0xFFD69E3B), Color(0xFF7E5216)],
       ).createShader(bodyRect),
   );
 
@@ -424,11 +442,7 @@ void _paintClockworkFalcon(Canvas canvas) {
       ..shader = const RadialGradient(
         center: Alignment(-0.2, -0.35),
         radius: 0.85,
-        colors: [
-          Color(0xFFFFEAA8),
-          Color(0xFFD99F3A),
-          Color(0xFF855615),
-        ],
+        colors: [Color(0xFFFFEAA8), Color(0xFFD99F3A), Color(0xFF855615)],
       ).createShader(headRect),
   );
 
@@ -464,11 +478,7 @@ void _paintClockworkFalcon(Canvas canvas) {
   drawEye(const Offset(58, 31));
 
   // Brass beak
-  final beak = _poly(const [
-    Offset(47, 34),
-    Offset(53, 34),
-    Offset(50, 41),
-  ]);
+  final beak = _poly(const [Offset(47, 34), Offset(53, 34), Offset(50, 41)]);
   canvas.drawPath(
     beak,
     Paint()
@@ -575,26 +585,32 @@ void _paintEmeraldPagoda(Canvas canvas) {
     final roof = Path()
       ..moveTo(50, yBase - wallH - 7)
       ..quadraticBezierTo(
-          50 + roofW * 0.6, yBase - wallH - 2, 50 + roofW, yBase - wallH + 2)
+        50 + roofW * 0.6,
+        yBase - wallH - 2,
+        50 + roofW,
+        yBase - wallH + 2,
+      )
       ..lineTo(50, yBase - wallH + roofW * 0.44 + 2)
       ..lineTo(50 - roofW, yBase - wallH + 2)
       ..quadraticBezierTo(
-          50 - roofW * 0.6, yBase - wallH - 2, 50, yBase - wallH - 7)
+        50 - roofW * 0.6,
+        yBase - wallH - 2,
+        50,
+        yBase - wallH - 7,
+      )
       ..close();
 
     canvas.drawPath(
       roof,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF56E39F),
-            Color(0xFF1A9E66),
-            Color(0xFF0D5C3B),
-          ],
-        ).createShader(
-            Rect.fromLTWH(50 - roofW, yBase - wallH - 7, roofW * 2, 18)),
+        ..shader =
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF56E39F), Color(0xFF1A9E66), Color(0xFF0D5C3B)],
+            ).createShader(
+              Rect.fromLTWH(50 - roofW, yBase - wallH - 7, roofW * 2, 18),
+            ),
     );
 
     // Gold eave trim
@@ -693,11 +709,7 @@ void _paintCelestialObservatory(Canvas canvas) {
       ..shader = const LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [
-          Color(0xFF28374E),
-          Color(0xFF4B648A),
-          Color(0xFF243247),
-        ],
+        colors: [Color(0xFF28374E), Color(0xFF4B648A), Color(0xFF243247)],
       ).createShader(drumRect),
   );
 
@@ -712,11 +724,7 @@ void _paintCelestialObservatory(Canvas canvas) {
       ..shader = const RadialGradient(
         center: Alignment(-0.3, -0.4),
         radius: 0.9,
-        colors: [
-          Color(0xFF8BE8FF),
-          Color(0xFF2D6BB3),
-          Color(0xFF14284B),
-        ],
+        colors: [Color(0xFF8BE8FF), Color(0xFF2D6BB3), Color(0xFF14284B)],
       ).createShader(domeRect),
   );
 
@@ -770,4 +778,22 @@ void _paintCelestialObservatory(Canvas canvas) {
   _drawGlint(canvas, const Offset(76, 20), 3.4);
   _drawGlint(canvas, const Offset(39, 28), 2.8);
   _drawGlint(canvas, const Offset(23, 27), 2.2, color: const Color(0xFFFFE699));
+}
+
+void _gildGates(Canvas c){
+ final gold=Paint()..color=const Color(0xffffcc71)..strokeWidth=.56..style=PaintingStyle.stroke;
+ c.drawPath(Path()..moveTo(50,18)..lineTo(50,39)..lineTo(46,34)..close(),Paint()..color=const Color(0x7dfff8c2));
+ for(final side in [-1.0,1.0]){
+   c.save();c.translate(50,0);c.scale(side,1);
+   c.drawPath(Path()..moveTo(0,73)..lineTo(0,51)..lineTo(22,40)..lineTo(22,48)..lineTo(0,59)..close(),Paint()..color=const Color(0x282ee7dc));
+   for(final x in [3.0, 19.0,27.0]){
+    final y=74-x*.51;
+    c.drawLine(Offset(x,y),Offset(x,y-18),gold);
+    c.drawCircle(Offset(x,y-18),.85,Paint()..color=const Color(0xfffbe8b1));
+   }
+   c.drawLine(const Offset(0,80),const Offset(32,64),gold);
+   c.drawLine(const Offset(0,82),const Offset(32,66),gold);
+   c.drawPath(Path()..moveTo(0,47)..lineTo(4,51)..lineTo(0,55)..close(),Paint()..color=Color(side<0?0xffffe8a3:0xffcd7e35));
+   c.restore();
+ }
 }

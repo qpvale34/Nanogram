@@ -78,83 +78,92 @@ void main() {
 
   if (isHexApp) {
     testWidgets('Hekzagram has no ad on placement or restore', (tester) async {
-    SharedPreferences.setMockInitialValues({'free_player': 'ADA'});
-    final store = FreeStore('ADA');
-    final model = blueprints.first;
-    final last = model.cells.entries.first;
-    await store.save(model, model.cells.keys.toSet()..remove(last.key));
-    await store.select(model);
-    await tester.runAsync(() => FreeMesh.load(model));
-    await launchOffline(tester);
-    await tap(tester, 'free_mode_button');
-    await tap(tester, 'mode_continue');
-    await tap(tester, 'saved_player_ADA');
-    await tap(tester, 'free_piece_${last.value.$1.name}_${last.value.$2.name}');
-    tester.widget<FreeView>(find.byType(FreeView)).onCell(last.key);
-    await tester.pump(const Duration(milliseconds: 450));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
-    expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
-    await tap(tester, 'home_menu_button');
-    await tap(tester, 'free_mode_button');
-    await tap(tester, 'mode_continue');
-    await tap(tester, 'saved_player_ADA');
-    expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
-    expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
-  });
+      SharedPreferences.setMockInitialValues({'free_player': 'ADA'});
+      final store = FreeStore('ADA');
+      final model = blueprints.first;
+      final last = model.cells.entries.first;
+      await store.save(model, model.cells.keys.toSet()..remove(last.key));
+      await store.select(model);
+      await tester.runAsync(() => FreeMesh.load(model));
+      await launchOffline(tester);
+      await tap(tester, 'free_mode_button');
+      await tap(tester, 'mode_continue');
+      await tap(tester, 'saved_player_ADA');
+      await tap(
+        tester,
+        'free_piece_${last.value.$1.name}_${last.value.$2.name}',
+      );
+      tester.widget<FreeView>(find.byType(FreeView)).onCell(last.key);
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
+      expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
+      await tap(tester, 'home_menu_button');
+      await tap(tester, 'free_mode_button');
+      await tap(tester, 'mode_continue');
+      await tap(tester, 'saved_player_ADA');
+      expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
+      expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
+    });
   }
 
   if (!isHexApp) {
     for (final premium in [false, true]) {
-    testWidgets('Nanogram locks, completion and ad, premium=$premium', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(360, 760));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      SharedPreferences.setMockInitialValues({
-        'last_player': 'ADA',
-        if (premium)
-          PremiumPass.key: DateTime.now()
-              .add(const Duration(minutes: 15))
-              .millisecondsSinceEpoch,
+      testWidgets('Nanogram locks, completion and ad, premium=$premium', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(360, 760));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        SharedPreferences.setMockInitialValues({
+          'last_player': 'ADA',
+          if (premium)
+            PremiumPass.key: DateTime.now()
+                .add(const Duration(minutes: 15))
+                .millisecondsSinceEpoch,
+        });
+        await launchOffline(tester);
+        await tap(tester, 'menu_new_game_button');
+        await tap(tester, 'mode_continue');
+        await tap(tester, 'saved_player_ADA');
+        final arrow = find.byKey(const ValueKey('next_puzzle'));
+        expect(tester.widget<IconButton>(arrow).onPressed, isNull);
+        await tap(tester, 'bench_tools');
+        await tester.tap(find.text('Aşamalar ve kayıtlar'));
+        await tester.pumpAndSettle();
+        final second = find.byKey(const ValueKey('nano_model_crystal'));
+        expect(tester.widget<ListTile>(second).enabled, isFalse);
+        expect(
+          find.descendant(
+            of: second,
+            matching: find.byIcon(Icons.lock_outline),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widgetList<StageHeading>(find.byType(StageHeading))
+              .first
+              .locked,
+          isFalse,
+        );
+        expect(
+          tester
+              .widgetList<StageHeading>(find.byType(StageHeading))
+              .elementAt(1)
+              .locked,
+          isTrue,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tap(tester, 'bench_tools');
+        await tester.tap(find.text('Hızlı Çöz'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
+        expect(tester.widget<IconButton>(arrow).onPressed, isNotNull);
+        await tap(tester, 'next_puzzle');
+        expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);
+        expect(tester.widget<IconButton>(arrow).onPressed, isNull);
       });
-      await launchOffline(tester);
-      await tap(tester, 'menu_new_game_button');
-      await tap(tester, 'mode_continue');
-      await tap(tester, 'saved_player_ADA');
-      final arrow = find.byKey(const ValueKey('next_puzzle'));
-      expect(tester.widget<IconButton>(arrow).onPressed, isNull);
-      await tap(tester, 'bench_tools');
-      await tester.tap(find.text('Aşamalar ve kayıtlar'));
-      await tester.pumpAndSettle();
-      final second = find.byKey(const ValueKey('nano_model_crystal'));
-      expect(tester.widget<ListTile>(second).enabled, isFalse);
-      expect(
-        find.descendant(of: second, matching: find.byIcon(Icons.lock_outline)),
-        findsOneWidget,
-      );
-      expect(
-        tester.widgetList<StageHeading>(find.byType(StageHeading)).first.locked,
-        isFalse,
-      );
-      expect(
-        tester
-            .widgetList<StageHeading>(find.byType(StageHeading))
-            .elementAt(1)
-            .locked,
-        isTrue,
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      await tap(tester, 'bench_tools');
-      await tester.tap(find.text('Hızlı Çöz'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
-      expect(tester.widget<IconButton>(arrow).onPressed, isNotNull);
-      await tap(tester, 'next_puzzle');
-      expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);
-      expect(tester.widget<IconButton>(arrow).onPressed, isNull);
-    });
     }
   }
 }
