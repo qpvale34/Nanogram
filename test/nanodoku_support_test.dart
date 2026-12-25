@@ -88,7 +88,10 @@ void main() {
     expect(catRect.width, lessThanOrEqualTo(cellRect.width + 0.1));
     expect(catRect.center.dx, closeTo(cellRect.center.dx, 0.1));
     expect(catRect.center.dy, closeTo(cellRect.center.dy, 0.1));
-    expect(find.byKey(const ValueKey('nano_share_level')), findsOneWidget);
+    for (final id in ['nano_next', 'nano_share_level']) {
+      final action = find.byKey(ValueKey(id));
+      expect(action.hitTestable(), findsOneWidget);
+    }
     await tap(t, 'nano_next');
     expect(save.unlocked, level + 1);
     return CatJournal(save);

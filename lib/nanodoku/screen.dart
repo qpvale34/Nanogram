@@ -845,18 +845,30 @@ class _NanodokuScreenState extends State<NanodokuScreen>
         backgroundColor: backdrop,
         foregroundColor: _ready ? _premium.accent : _aqua,
       ),
+      // Keep the result buttons reachable even with the banner and large text.
+      bottomNavigationBar: _ready && _done
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Center(heightFactor: 1, child: _actions()),
+              ),
+            )
+          : null,
       body: !_ready
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
               child: LayoutBuilder(
                 builder: (context, box) {
+                  final compact = _done && box.maxHeight < 590;
                   final width = math.min(
                     700.0,
                     math.min(
                       box.maxWidth - 10,
                       math.max(
                         288.0,
-                        (box.maxHeight - 268) / (_tilted ? 1.06 : 1.12),
+                        (box.maxHeight - (_done ? 208 : 268)) /
+                            (_tilted ? 1.06 : 1.12),
                       ),
                     ),
                   );
@@ -869,8 +881,8 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const SizedBox(height: 6),
-                              if (!_done || box.maxHeight >= 650)
+                              if (!compact) const SizedBox(height: 6),
+                              if (!compact)
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
@@ -947,11 +959,11 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                     ),
                                 ],
                               ),
-                              if (!_done || box.maxHeight >= 650) ...[
+                              if (!compact) ...[
                                 const SizedBox(height: 6),
                                 _rules(),
                               ],
-                              const SizedBox(height: 10),
+                              SizedBox(height: compact ? 4 : 10),
                               Stack(
                                 alignment: Alignment.center,
                                 children: [
@@ -976,7 +988,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              if (!compact) const SizedBox(height: 8),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -1081,7 +1093,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                       ),
                                   ],
                                 ),
-                              const SizedBox(height: 6),
+                              if (!compact) const SizedBox(height: 6),
                               Text(
                                 _won
                                     ? _cleared
@@ -1113,9 +1125,11 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                                   fontSize: 14,
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              _actions(),
-                              const SizedBox(height: 8),
+                              if (!_done) ...[
+                                const SizedBox(height: 8),
+                                _actions(),
+                              ],
+                              if (!compact) const SizedBox(height: 8),
                             ],
                           ),
                         ),
