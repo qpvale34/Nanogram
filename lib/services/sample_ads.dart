@@ -71,8 +71,9 @@ class SampleAds {
             }
           },
           onAdFailedToShowFullScreenContent: (_, _) {
-            if (!dismissed.isCompleted)
+            if (!dismissed.isCompleted) {
               dismissed.complete(RewardResult.unavailable);
+            }
           },
         );
         await ad.show(

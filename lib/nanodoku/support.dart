@@ -78,8 +78,9 @@ class _SupportDialogState extends State<_SupportDialog> {
       error = null;
     });
     Future<bool>? credit;
+    final journal = widget.journal;
     void grant() {
-      credit ??= widget.journal.grantSupportBonus();
+      credit ??= journal.grantSupportBonus().catchError((Object _) => false);
     }
 
     try {
@@ -97,7 +98,7 @@ class _SupportDialogState extends State<_SupportDialog> {
       if (result == RewardResult.earned || credit != null) {
         grant();
         final saved = await credit!;
-        if (!current) return;
+        if (!mounted || !current) return;
         if (saved) {
           Navigator.pop(context, _Choice.rewarded);
           return;
