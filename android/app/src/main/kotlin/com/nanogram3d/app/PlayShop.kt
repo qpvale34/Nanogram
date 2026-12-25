@@ -15,7 +15,7 @@ internal class PlayShop(private val activity: Activity, private val channel: Met
         "studio_reef", "studio_forest", "studio_volcano",
         "bench_carbon", "bench_copper", "bench_jade",
         "clock_neon", "clock_gold", "clock_ice", "premium_unlock",
-        "nano_heart", "nano_fox", "nano_compass", "nano_butterfly",
+        "hex_fortress", "hex_falcon", "hex_pagoda", "hex_observatory",
         "badge_crown", "badge_phoenix", "badge_knight", "badge_panda", "buddy_robot", "buddy_cat", "buddy_owl", "buddy_dragon", "relic_lantern", "relic_ship", "relic_crystal", "relic_planet")
     private val key = runCatching {
         val raw = activity.getString(R.string.play_license_key).trim()
