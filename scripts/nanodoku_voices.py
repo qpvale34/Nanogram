@@ -1,4 +1,4 @@
-"""Render Nanodoku's six voices and paired placement sounds. Requires numpy and ffmpeg."""
+"""Render Nanodoku's twelve voices and paired placement sounds. Requires numpy and ffmpeg."""
 from pathlib import Path
 import subprocess
 
@@ -21,17 +21,17 @@ VOICES = [
     (.78, [340, 415, 516, 580, 550, 515, 539, 443], 1.04, .08, 587, 1.67),
     # Sultan: rich, resonant purr
     (.67, [246, 290, 348, 359, 342, 313, 280, 222], .78, .20, 330, 1.50),
-    # Misket: bright, bouncy chirp
+    # Mocha: bright, bouncy chirp
     (.38, [690, 810, 740, 890, 960, 870, 780], .72, .06, 520, 1.15),
-    # Zeytin: warm, gentle trill
+    # Şimşek: warm, gentle trill
     (.56, [340, 395, 430, 410, 380, 425, 360], .86, .12, 360, 1.40),
-    # Pati: playful double-mew
+    # Vanilya: playful double-mew
     (.44, [520, 610, 480, 590, 670, 540, 490], .76, .08, 460, 1.22),
-    # Duman: sleepy, soft sigh-mew
+    # Benek: sleepy, soft sigh-mew
     (.72, [260, 310, 295, 270, 245, 220], .94, .18, 290, 1.65),
-    # Badem: sweet, melodic lilting mew
+    # Pus: sweet, melodic lilting mew
     (.52, [440, 515, 585, 620, 570, 510, 465], .80, .10, 430, 1.30),
-    # Karamel: eager, high-energy squeak
+    # Sakura: eager, high-energy squeak
     (.34, [760, 845, 920, 990, 910, 830], .68, .05, 560, 1.10),
 ]
 
