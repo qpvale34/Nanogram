@@ -115,8 +115,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       if (result == RewardResult.earned) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
-          context.tr('Desteğin için teşekkürler!', 'Thank you for your support!'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Desteğin için teşekkürler!',
+                'Thank you for your support!',
+              ),
+            ),
+          ),
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -287,10 +295,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Future<bool> _requestPremium() async {
-    return PremiumAccess.request(
-      context,
-      pass: widget.pass,
-    );
+    return PremiumAccess.request(context, pass: widget.pass);
   }
 
   Future<void> _saveCheckpoint(String player, String? value) async {
@@ -376,7 +381,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           builder: (_) => ListenableBuilder(
             listenable: widget.pass,
             builder: (_, _) => FreeScreen(
-              
               player: player,
               onStageChanged: _hexStageChanged,
               fresh: !resume,
@@ -429,7 +433,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         state == AppLifecycleState.hidden;
     if (_appPaused != paused) {
       setState(() => _appPaused = paused);
-      if (!paused) _maybeRenew();
       _syncAudio();
     }
   }
@@ -580,10 +583,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               child: PuzzleScreen(
                 key: ValueKey(_runNumber),
                 hard: _nanogramHard,
-                active:
-                    _inPlay &&
-                    !_shopping &&
-                    !_appPaused,
+                active: _inPlay && !_shopping && !_appPaused,
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/premium_pass.dart';
 import '../services/studio_shop.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -23,9 +24,9 @@ class PremiumAccess {
     required PremiumPass pass,
   }) async {
     if (!pass.active) {
-      final granted = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass)),
-      );
+      final granted = await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass)));
       if (granted != true) return pass.active;
       if (!context.mounted) return true;
       await showSuccess(context, test: StudioScope.read(context).testPremium);
@@ -67,7 +68,9 @@ class PremiumAccess {
                 ),
                 SizedBox(height: 144, child: GoldenHeart(autoRotate: !reduced)),
                 Text(
-                  test ? ctx.tr('Test Premium açıldı', 'Test Premium enabled') : ctx.tr('Satın alma başarılı!', 'Purchase successful!'),
+                  test
+                      ? ctx.tr('Test Premium açıldı', 'Test Premium enabled')
+                      : ctx.tr('Satın alma başarılı!', 'Purchase successful!'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
@@ -78,9 +81,9 @@ class PremiumAccess {
                 const SizedBox(height: 6),
                 Text(
                   ctx.tr(
-                      '24 tasarım açıldı. İki oyunda da reklamlar ve destek istekleri kapalı.',
-                      'All 24 designs unlocked. No ads or support prompts in either game.',
-                    ),
+                    '24 tasarım açıldı. İki oyunda da reklamlar ve destek istekleri kapalı.',
+                    'All 24 designs unlocked. No ads or support prompts in either game.',
+                  ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
                 ),
@@ -273,25 +276,36 @@ class _ActivePremiumPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final shop = StudioScope.maybeOf(context);
     return _PremiumScaffold(
-      title: context.tr('PREMIUM AKTİF','PREMIUM ACTIVE'),
-      child: Column(mainAxisSize: MainAxisSize.min,children:[
-        const SizedBox(height:128,child: GoldenHeart(autoRotate:false)),
-        const _BenefitsCard(),
-        const SizedBox(height:14),
-        if (!kReleaseMode && shop != null && shop.testPremium)
-          OutlinedButton.icon(
-            key: const ValueKey('test_premium_exit'),
-            icon: const Icon(Icons.logout_rounded),
-            label:Text(context.tr('Test Premium’dan çık','Exit test Premium')),
-            onPressed: () async {
-              await shop.exitTestPremium();
-              if(context.mounted) Navigator.pop(context);
-            },
+      title: context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 128, child: GoldenHeart(autoRotate: false)),
+          const _BenefitsCard(),
+          const SizedBox(height: 14),
+          if (!kReleaseMode && shop != null && shop.testPremium)
+            OutlinedButton.icon(
+              key: const ValueKey('test_premium_exit'),
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(
+                context.tr('Test Premium’dan çık', 'Exit test Premium'),
+              ),
+              onPressed: () async {
+                await shop.exitTestPremium();
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
+          NeonMenuButton(
+            key: const ValueKey('premium_done'),
+            label: context.tr('TAMAM', 'OK'),
+            icon: Icons.check_rounded,
+            neonColor: _gold,
+            highlighted: true,
+            onTap: () => Navigator.pop(context),
           ),
-        NeonMenuButton(key: const ValueKey('premium_done'),
-          label:context.tr('TAMAM','OK'),icon:Icons.check_rounded,neonColor:_gold,
-          highlighted:true,onTap:()=>Navigator.pop(context)),
-      ]));
+        ],
+      ),
+    );
   }
 }
 
@@ -354,16 +368,18 @@ class _UnlockPageState extends State<_UnlockPage> {
       shop.purchased = null;
       if (!mounted) return;
       if (shop.testPremium) {
-        Navigator.pop(context,true);
+        Navigator.pop(context, true);
         return;
       }
     } catch (_) {
       // Leave the form open for a retry.
     }
-    if (mounted) setState(() {
-      _busy = false;
-      _error = context.tr('Test açılamadı.', 'Test unavailable.');
-    });
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = context.tr('Test açılamadı.', 'Test unavailable.');
+      });
+    }
   }
 
   @override
@@ -419,18 +435,31 @@ class _UnlockPageState extends State<_UnlockPage> {
               key: const ValueKey('premium_code'),
               enabled: !_busy,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],
-              obscureText:true,
-              onChanged:(text)=>_code=text,
-              onSubmitted:(_)=>_test(),
-              decoration:InputDecoration(prefixIcon:const Icon(Icons.science_outlined),
-                labelText:context.tr('Geliştirici test kodu','Developer test code')),
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
+              obscureText: true,
+              onChanged: (text) => _code = text,
+              onSubmitted: (_) => _test(),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.science_outlined),
+                labelText: context.tr(
+                  'Geliştirici test kodu',
+                  'Developer test code',
+                ),
+              ),
             ),
-            OutlinedButton(key:const ValueKey('premium_submit'),
-              onPressed:_busy ? null : _test,
-              child:Text(context.tr('Test Premium’u aç','Enable test Premium'))),
+            OutlinedButton(
+              key: const ValueKey('premium_submit'),
+              onPressed: _busy ? null : _test,
+              child: Text(
+                context.tr('Test Premium’u aç', 'Enable test Premium'),
+              ),
+            ),
           ],
-          if (_error != null) Text(_error!,style:const TextStyle(color:_gold)),
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: _gold)),
           const SizedBox(height: 8),
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context, false),

@@ -859,12 +859,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                             onShare: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => ScorePreview(
-                                  player: '',
-                                  modelId: widget.modelId ?? '',
-                                  title: _completionTitle,
+                                  player: widget.playerName,
+                                  modelId: _activePuzzle.id,
+                                  title: _activePuzzle.title,
                                   score: _score,
                                   seconds: _seconds,
-                                  hex: widget.puzzle != null,
+                                  hex:false,
                                 ),
                               ),
                             ),

@@ -724,11 +724,10 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
       onShare: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ScorePreview(
-            player: '',
-            modelId: widget.modelId ?? '',
-            title: newStage
-                ? context.tr('Stage Tamamlandı!', 'Stage Complete!')
-                : context.tr('Yapı Tamamlandı!', 'Structure Complete!'),
+            player: widget.player,
+            hex:true,
+            modelId: model.id,
+            title: model.title,
             score: run.score,
             seconds: run.seconds,
           ),

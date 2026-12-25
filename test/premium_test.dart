@@ -8,38 +8,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('Legacy ad timestamps grant nothing, only verified Play restores', () async {
-    SharedPreferences.setMockInitialValues({PremiumPass.key: 2999999999999});
-    final store = _FakePremiumStore();
-    final pass = PremiumPass(store:store);
-    addTearDown(pass.dispose);
-    await pass.restore();
-    expect(pass.active,isFalse);
-    store.nextPurchaseResult = true;
-    expect(await pass.purchase(),isTrue);
-    final restored = PremiumPass(store:store);
-    addTearDown(restored.dispose);
-    await restored.restore();
-    expect(restored.active,isTrue);
-  });
+  test(
+    'Legacy ad timestamps grant nothing, only verified Play restores',
+    () async {
+      SharedPreferences.setMockInitialValues({PremiumPass.key: 2999999999999});
+      final store = _FakePremiumStore();
+      final pass = PremiumPass(store: store);
+      addTearDown(pass.dispose);
+      await pass.restore();
+      expect(pass.active, isFalse);
+      store.nextPurchaseResult = true;
+      expect(await pass.purchase(), isTrue);
+      final restored = PremiumPass(store: store);
+      addTearDown(restored.dispose);
+      await restored.restore();
+      expect(restored.active, isTrue);
+    },
+  );
   test('Test bundle can be revoked separately from test items', () async {
     SharedPreferences.setMockInitialValues({});
-    final shop=StudioShop();
+    final shop = StudioShop();
     addTearDown(shop.dispose);
-    expect(shop.remaining,24);
+    expect(shop.remaining, 24);
     await shop.testBuy(Studio.badgePhoenix);
     await shop.select(Studio.badgePhoenix);
     await shop.testBuy(Studio.bundle);
-    expect(shop.testPremium,isTrue);
+    expect(shop.testPremium, isTrue);
     await shop.select(Studio.buddyCat);
-    expect(shop.buddy,Studio.buddyCat);
+    expect(shop.buddy, Studio.buddyCat);
     await shop.exitTestPremium();
-    expect(shop.testPremium,isFalse);
-    expect(shop.badge,Studio.badgePhoenix);
-    expect(shop.buddy,Studio.buddyNone);
+    expect(shop.testPremium, isFalse);
+    expect(shop.badge, Studio.badgePhoenix);
+    expect(shop.buddy, Studio.buddyNone);
     await shop.clearTests();
-    expect(shop.hasTests,isFalse);
-    expect(shop.badge,Studio.badgeNone);
+    expect(shop.hasTests, isFalse);
+    expect(shop.badge, Studio.badgeNone);
   });
 
   testWidgets(
@@ -72,7 +75,7 @@ void main() {
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds:450));
+      await tester.pump(const Duration(milliseconds: 450));
 
       expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
       expect(find.text('Teşekkürler!'), findsOneWidget);

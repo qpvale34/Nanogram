@@ -8,7 +8,7 @@ Android uygulama kimliği ve ad alanı `com.nanogram3d.app`. Eski paketle aynı 
 
 Kalıcı Premium ve tekli tasarımlar için [Premium Shop kurulumunu](shop.md) tamamlayın. Lisans anahtarı yokken mağaza önizleme modunda kalır. Android’de Google AdMob örnek kimliği ve test birimleri kullanılır. Test reklamları gelir sağlamaz.
 
-İkinci aşamadan itibaren her model değişiminde destek seçimi sunulur. Yeni oyun ve kayıt yükleme sırasında pencere açılmamalı. Hayır seçeneğiyle, video atlanınca veya yükleme başarısız olunca oyun devam etmeli. Tamamlanan video 30 dakika boyunca reklamları ve destek isteklerini kapatır. Süre bitince uzatma teklifini sınayın. Premium, model sırasını değiştirmez.
+İkinci aşamadan itibaren her model değişiminde destek seçimi sunulur. Yeni oyun ve kayıt yükleme sırasında pencere açılmamalı. Hayır seçeneğiyle, video atlanınca veya yükleme başarısız olunca oyun devam etmeli. Reklam izlense bile Premium açılmamalı. Kalıcı Premium ile reklamların ve destek penceresinin görünmediğini doğrulayın. Premium, model sırasını değiştirmez.
 
 Kupa kazanılınca yalnızca ilgili oyuncu ve oyunun aşamaları başa dönmeli. Skorlar ve kupa kalmalı. Yeni oyunda ad alanı boş, Devam Et ekranında o oyuna ait kayıtlar görünmeli.
 

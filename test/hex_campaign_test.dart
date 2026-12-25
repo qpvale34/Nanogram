@@ -74,6 +74,19 @@ void main() {
       expect(find.textContaining('Senin skorun'), findsOneWidget);
       expect(find.byKey(const ValueKey('lift_cup')), findsOneWidget);
       expect(find.text('Kupayı Kaldır'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('share_model')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      final shared = tester.widget<ScorePreview>(find.byType(ScorePreview));
+      expect(shared.player,'ADA');
+      expect(shared.modelId,last.id);
+      expect(shared.hex,isTrue);
+      expect(shared.score,greaterThan(0));
+      expect(shared.seconds,isNotNull);
+      expect(find.byKey(const ValueKey('send_score')),findsOneWidget);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds:450));
       await tester.tap(find.byKey(const ValueKey('lift_cup')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -290,21 +303,4 @@ void main() {
     },
   );
 
-  testWidgets('ScorePreview renders completed hex model preview', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ScorePreview(
-          player: 'ADA',
-          modelId: blueprints.first.id,
-          title: 'Structure Complete!',
-          score: 950,
-          seconds: 30,
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byType(ScoreCard), findsOneWidget);
-    expect(find.byType(Glb3DViewer), findsOneWidget);
-    expect(find.byKey(const ValueKey('send_score')), findsOneWidget);
-  });
 }

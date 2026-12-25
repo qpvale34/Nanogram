@@ -66,9 +66,7 @@ void main() {
     },
   );
 
-  testWidgets('Support is optional and does not grant premium', (
-    tester,
-  ) async {
+  testWidgets('Support is optional and does not grant premium', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(320, 568));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -86,7 +84,7 @@ void main() {
             ++calls == 1 ? RewardResult.skipped : RewardResult.earned,
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tap('menu_settings_button');
     await tap('settings_support');
     expect(
@@ -107,7 +105,10 @@ void main() {
     expect(calls, 2);
     expect(find.byKey(const ValueKey('settings_support')), findsOneWidget);
     expect(find.byKey(const ValueKey('premium_success')), findsNothing);
-    expect((await SharedPreferences.getInstance()).getInt(PremiumPass.key), isNull);
+    expect(
+      (await SharedPreferences.getInstance()).getInt(PremiumPass.key),
+      isNull,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

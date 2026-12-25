@@ -257,7 +257,9 @@ void main() {
         await tester.pumpAndSettle();
         if (i >= 2) {
           expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
-          await tester.tap(find.byKey(ValueKey(i == 3 ? 'support_watch' : 'support_skip')));
+          await tester.tap(
+            find.byKey(ValueKey(i == 3 ? 'support_watch' : 'support_skip')),
+          );
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('premium_done')), findsNothing);
         }
@@ -329,21 +331,4 @@ void main() {
     expect(find.byType(ConfettiOverlay), findsNothing);
   });
 
-  testWidgets('ScorePreview renders completed model preview', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: ScorePreview(
-          player: 'ADA',
-          modelId: 'cat',
-          title: 'Stage Complete!',
-          score: 1200,
-          seconds: 45,
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byType(ScoreCard), findsOneWidget);
-    expect(find.byType(Glb3DViewer), findsOneWidget);
-    expect(find.byKey(const ValueKey('send_score')), findsOneWidget);
-  });
 }

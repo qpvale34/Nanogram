@@ -76,9 +76,8 @@ class ShopScreen extends StatefulWidget {
 
   static Future<void> open(BuildContext context) async {
     GameFeedback.button(context);
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ShopScreen()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ShopScreen()));
   }
 
   @override
@@ -195,7 +194,9 @@ class _ShopScreenState extends State<ShopScreen> {
       return Center(
         child: SizedBox.square(
           dimension: 88,
-          child: item.free ? const Icon(Icons.block_rounded,color:Colors.white54) : StudioCollectible(item: item),
+          child: item.free
+              ? const Icon(Icons.block_rounded, color: Colors.white54)
+              : StudioCollectible(item: item),
         ),
       );
     }
@@ -204,7 +205,12 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Future<void> _buy(Studio item, String? price) async {
     final bundle = item == Studio.bundle;
-    final priceText = price ?? context.tr('Test · ₺${bundle ? 249 : 19}', 'Test · TRY ${bundle ? 249 : 19}');
+    final priceText =
+        price ??
+        context.tr(
+          'Test · ₺${bundle ? 249 : 19}',
+          'Test · TRY ${bundle ? 249 : 19}',
+        );
     final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
@@ -272,7 +278,12 @@ class _ShopScreenState extends State<ShopScreen> {
               key: const ValueKey('shop_test_buy'),
               onPressed: () => Navigator.pop(c, 'test'),
               icon: const Icon(Icons.science_outlined, size: 18),
-              label: Text(c.tr('Test alımı · ₺${bundle ? 249 : 19}', 'Test · TRY ${bundle ? 249 : 19}')),
+              label: Text(
+                c.tr(
+                  'Test alımı · ₺${bundle ? 249 : 19}',
+                  'Test · TRY ${bundle ? 249 : 19}',
+                ),
+              ),
             ),
           if (price != null)
             FilledButton(
@@ -492,8 +503,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final available =
         !active &&
         !shop.busy &&
-        (owned ||
-            (!shop.blocked(item) && (price != null || !kReleaseMode)));
+        (owned || (!shop.blocked(item) && (price != null || !kReleaseMode)));
     final label = active
         ? c.tr('Seçili', 'Active')
         : owned

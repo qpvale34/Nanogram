@@ -1,5 +1,6 @@
 import '../services/studio_shop.dart';
 import 'studio_collectible.dart';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
@@ -37,11 +38,18 @@ class GameAppBar extends StatelessWidget implements PreferredSizeWidget {
     title: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Row(mainAxisSize:MainAxisSize.min,children:[
-        if(StudioScope.maybeOf(context)?.badge case final Studio badge when !badge.free)
-          SizedBox.square(dimension:34,child:StudioCollectible(item:badge)),
-        Text('$title · $player'),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (StudioScope.maybeOf(context)?.badge case final Studio badge
+              when !badge.free)
+            SizedBox.square(
+              dimension: 34,
+              child: StudioCollectible(item: badge),
+            ),
+          Text('$title · $player'),
+        ],
+      ),
     ),
     actions: [
       ?trophyAction,

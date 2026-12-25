@@ -1,4 +1,5 @@
 import 'studio_collectible.dart';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
@@ -72,17 +73,29 @@ class StageTimer extends StatelessWidget {
       left: 10,
       top: 10,
       child: IgnorePointer(
-        child: Row(mainAxisSize: MainAxisSize.min, children:[skin == Studio.clockStandard
-            ? Chip(
-                avatar: const Icon(Icons.timer_outlined, size: 16),
-                label: timeText,
-              )
-            : StageTimerBadge(skin: skin, child: timeText),
-          if (StudioScope.maybeOf(context)?.buddy case final Studio buddy when !buddy.free)
-            SizedBox.square(dimension:44,child:StudioCollectible(item:buddy)),
-          if (StudioScope.maybeOf(context)?.relic case final Studio relic when !relic.free)
-            SizedBox.square(dimension:38,child:StudioCollectible(item:relic)),
-        ]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            skin == Studio.clockStandard
+                ? Chip(
+                    avatar: const Icon(Icons.timer_outlined, size: 16),
+                    label: timeText,
+                  )
+                : StageTimerBadge(skin: skin, child: timeText),
+            if (StudioScope.maybeOf(context)?.buddy case final Studio buddy
+                when !buddy.free)
+              SizedBox.square(
+                dimension: 44,
+                child: StudioCollectible(item: buddy),
+              ),
+            if (StudioScope.maybeOf(context)?.relic case final Studio relic
+                when !relic.free)
+              SizedBox.square(
+                dimension: 38,
+                child: StudioCollectible(item: relic),
+              ),
+          ],
+        ),
       ),
     );
   }

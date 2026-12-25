@@ -65,7 +65,12 @@ enum Studio {
     _ => StudioKind.scene,
   };
   bool get free =>
-      this == classic || this == benchStandard || this == clockStandard || this == badgeNone || this == buddyNone || this == relicNone;
+      this == classic ||
+      this == benchStandard ||
+      this == clockStandard ||
+      this == badgeNone ||
+      this == buddyNone ||
+      this == relicNone;
   String get id => switch (this) {
     bundle => 'premium_unlock',
     benchCarbon => 'bench_carbon',
@@ -113,8 +118,13 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   Studio get badge => _selected[StudioKind.badge] ?? Studio.badgeNone;
   Studio get buddy => _selected[StudioKind.buddy] ?? Studio.buddyNone;
   Studio get relic => _selected[StudioKind.relic] ?? Studio.relicNone;
-  bool isSelected(Studio item) => item == badge || item == buddy || item == relic ||
-      item == selected || item == clock || item == bench;
+  bool isSelected(Studio item) =>
+      item == badge ||
+      item == buddy ||
+      item == relic ||
+      item == selected ||
+      item == clock ||
+      item == bench;
   bool get hasBundle => _owned.contains(Studio.bundle.id) || testPremium;
   static const _testKey = 'dev_studio_orders_v1';
   Set<String> _tests = {};
@@ -124,7 +134,8 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   void _readSelections(SharedPreferences prefs) {
     _selected.clear();
     for (final item in Studio.values) {
-      if (item != Studio.bundle && owns(item) &&
+      if (item != Studio.bundle &&
+          owns(item) &&
           prefs.getString(item.preference) == item.id) {
         _selected[item.kind] = item;
       }
@@ -135,7 +146,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     if (kReleaseMode || owns(item) || _closed || blocked(item)) return;
     await _saveTests({..._tests, item.id}, bought: item);
   }
-  Future<void> exitTestPremium() => _saveTests({..._tests}..remove(Studio.bundle.id));
+
+  Future<void> exitTestPremium() =>
+      _saveTests({..._tests}..remove(Studio.bundle.id));
   Future<void> clearTests() => _saveTests({});
   Future<void> _saveTests(Set<String> orders, {Studio? bought}) async {
     if (kReleaseMode || _closed) return;
@@ -150,6 +163,7 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
     _readSelections(prefs);
     notifyListeners();
   }
+
   bool blocked(Studio item) =>
       pending(item) ||
       pending(Studio.bundle) ||
@@ -181,7 +195,10 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get busy => _running || status == 'checkout';
   bool owns(Studio studio) =>
-      studio.free || hasBundle || (!kReleaseMode && _tests.contains(studio.id)) || _owned.contains(studio.id);
+      studio.free ||
+      hasBundle ||
+      (!kReleaseMode && _tests.contains(studio.id)) ||
+      _owned.contains(studio.id);
   bool pending(Studio studio) => _pending.contains(studio.id);
   String? price(Studio studio) => _prices[studio.id];
 
@@ -221,7 +238,9 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       if (_closed) return;
       if (!kReleaseMode) {
-        _tests = prefs.getStringList(_testKey)?.where(_products.contains).toSet() ?? {};
+        _tests =
+            prefs.getStringList(_testKey)?.where(_products.contains).toSet() ??
+            {};
         _readSelections(prefs);
         notifyListeners();
       }
