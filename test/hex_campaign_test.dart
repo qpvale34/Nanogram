@@ -78,15 +78,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final shared = tester.widget<ScorePreview>(find.byType(ScorePreview));
-      expect(shared.player,'ADA');
-      expect(shared.modelId,last.id);
-      expect(shared.hex,isTrue);
-      expect(shared.score,greaterThan(0));
-      expect(shared.seconds,isNotNull);
-      expect(find.byKey(const ValueKey('send_score')),findsOneWidget);
+      expect(shared.player, 'ADA');
+      expect(shared.modelId, last.id);
+      expect(shared.hex, isTrue);
+      expect(shared.score, greaterThan(0));
+      expect(shared.seconds, isNotNull);
+      expect(find.byKey(const ValueKey('send_score')), findsOneWidget);
       await tester.pageBack();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds:450));
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('lift_cup')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -302,5 +303,4 @@ void main() {
       expect(find.textContaining('Senin skorun'), findsNothing);
     },
   );
-
 }

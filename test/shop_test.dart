@@ -53,6 +53,7 @@ void main() {
       expect(find.textContaining('₺25,99'), findsOneWidget);
       final shop = StudioScope.read(tester.element(find.byType(ShopScreen)));
       await tester.ensureVisible(find.byKey(const ValueKey('shop_aurora')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shop_aurora')));
       await tester.pump();
       await tester.pumpAndSettle();
@@ -68,31 +69,35 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
-  testWidgets('Developer sale equips a badge and keeps Play inventory separate',(tester) async{
-    SharedPreferences.setMockInitialValues({});
-    await tester.binding.setSurfaceSize(const Size(360,640));
-    addTearDown(()=>tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const Nanogram3DApp());
-    await tester.pump();
-    Future<void> tap(String key) async {
-      final target=find.byKey(ValueKey(key));
-      await tester.ensureVisible(target);
-      await tester.tap(target);
-      await tester.pumpAndSettle();
-    }
-    await tap('menu_settings_button');
-    await tap('menu_shop');
-    final shop = StudioScope.read(tester.element(find.byType(ShopScreen)));
-    await tap('category_badge');
-    await tap('shop_badgeCrown');
-    expect(shop.hasTests,isFalse);
-    await tap('shop_test_buy');
-    await tap('shop_apply_purchase');
-    expect(shop.badge,Studio.badgeCrown);
-    expect(shop.hasBundle,isFalse);
-    await tap('shop_reset_tests');
-    expect(shop.hasTests,isFalse);
-    expect(shop.badge,Studio.badgeNone);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'Developer sale equips a badge and keeps Play inventory separate',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(const Nanogram3DApp());
+      await tester.pump();
+      Future<void> tap(String key) async {
+        final target = find.byKey(ValueKey(key));
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('menu_settings_button');
+      await tap('menu_shop');
+      final shop = StudioScope.read(tester.element(find.byType(ShopScreen)));
+      await tap('category_badge');
+      await tap('shop_badgeCrown');
+      expect(shop.hasTests, isFalse);
+      await tap('shop_test_buy');
+      await tap('shop_apply_purchase');
+      expect(shop.badge, Studio.badgeCrown);
+      expect(shop.hasBundle, isFalse);
+      await tap('shop_reset_tests');
+      expect(shop.hasTests, isFalse);
+      expect(shop.badge, Studio.badgeNone);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

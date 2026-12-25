@@ -864,7 +864,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                   title: _activePuzzle.title,
                                   score: _score,
                                   seconds: _seconds,
-                                  hex:false,
+                                  hex: false,
                                 ),
                               ),
                             ),

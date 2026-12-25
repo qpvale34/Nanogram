@@ -725,7 +725,7 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
         MaterialPageRoute(
           builder: (_) => ScorePreview(
             player: widget.player,
-            hex:true,
+            hex: true,
             modelId: model.id,
             title: model.title,
             score: run.score,

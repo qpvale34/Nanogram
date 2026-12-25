@@ -129,6 +129,7 @@ class StudioShop extends ChangeNotifier with WidgetsBindingObserver {
   static const _testKey = 'dev_studio_orders_v1';
   Set<String> _tests = {};
   bool get testPremium => !kReleaseMode && _tests.contains(Studio.bundle.id);
+  bool isTestItem(Studio item) => !kReleaseMode && _tests.contains(item.id);
   bool get hasTests => !kReleaseMode && _tests.isNotEmpty;
 
   void _readSelections(SharedPreferences prefs) {

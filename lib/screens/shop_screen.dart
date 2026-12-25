@@ -122,7 +122,9 @@ class _ShopScreenState extends State<ShopScreen> {
           color: item.accent,
           size: 44,
         ),
-        title: Text(c.tr('Satın alma tamamlandı', 'Purchase complete')),
+        title: Text(!kReleaseMode && shop.isTestItem(item)
+            ? c.tr('Test alımı tamamlandı · Ücret alınmadı','Test purchase complete · No charge')
+            : c.tr('Satın alma tamamlandı', 'Purchase complete')),
         content: Text(
           c.tr(
             'Teşekkürler! ${item.title(c)} artık iki oyunda da kullanılabilir.',
@@ -147,6 +149,10 @@ class _ShopScreenState extends State<ShopScreen> {
 
   String? message(BuildContext c) => switch (shop.status) {
     'loading' || 'idle' => null,
+    'not_configured' when !kReleaseMode => c.tr(
+      'Test mağazası · Ücret alınmaz',
+      'Test shop · No charges',
+    ),
     'not_configured' => c.tr(
       'Temaları inceleyebilirsin. Bu sürümde Google Play satışları henüz açık değil.',
       'Preview the themes here. Google Play purchases are not enabled in this build.',
@@ -332,7 +338,7 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.diamond_rounded, color: Color(0xffffdb8a)),
+              const SizedBox.square(dimension:44,child:StudioCollectible(item:Studio.badgeCrown)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -349,8 +355,8 @@ class _ShopScreenState extends State<ShopScreen> {
           const SizedBox(height: 6),
           Text(
             c.tr(
-              'Reklamsız oyun • 24 tasarım (6 sahne, 3 masa, 3 saat, 4 rozet, 4 yoldaş, 4 yadigar)',
-              'Ad-free play • 24 designs (6 scenes, 3 benches, 3 clocks, 4 badges, 4 buddies, 4 relics)',
+              'Reklamsız oyun ve 24 tasarım · Tüm koleksiyonlar',
+              'Ad-free play and 24 designs · All collections',
             ),
           ),
           const SizedBox(height: 10),
@@ -485,6 +491,11 @@ class _ShopScreenState extends State<ShopScreen> {
                         ),
                     ],
                   ),
+                  if (section == StudioKind.badge || section == StudioKind.buddy || section == StudioKind.relic)
+                    Padding(padding:const EdgeInsets.only(top:12),child:Text(
+                      section==StudioKind.badge ? context.tr('Oyuncu adının yanında görünür.','Appears beside your player name.')
+                      : context.tr('Oyun süresinin yanında görünür.','Appears beside the game timer.'),
+                      style:const TextStyle(color:Color(0xffbbe7ef)))),
                   for (final item in items) _card(context, item),
                 ],
               );

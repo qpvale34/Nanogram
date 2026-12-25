@@ -330,5 +330,29 @@ void main() {
     );
     expect(find.byType(ConfettiOverlay), findsNothing);
   });
-
+  testWidgets('Share a manually completed heart with time, nickname and score',(tester) async {
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('ore_tray_ruby')));
+    await tester.pump();
+    final heart=kBuiltInPuzzles.first;
+    for(var row=0;row<heart.height;row++) {
+      for(var col=0;col<heart.size;col++) {
+        if(heart.layers[row][0][col]==null) continue;
+        tester.widget<VoxelCanvas3D>(find.byType(VoxelCanvas3D)).onPlatformCellTap(row,col);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds:450));
+      }
+    }
+    await tester.tap(find.byKey(const ValueKey('share_model')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:500));
+    final card=tester.widget<ScorePreview>(find.byType(ScorePreview));
+    expect(card.hex,isFalse);
+    expect(card.player,'ADA');
+    expect(card.modelId,heart.id);
+    expect(card.title,heart.title);
+    expect(card.score,greaterThan(0));
+    expect(card.seconds,greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

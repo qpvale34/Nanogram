@@ -157,7 +157,7 @@ void main() {
         expect(prefs.getString('free_player'), 'EVA');
         expect(prefs.getInt('hex_record:EVA:house'), 500);
         expect(prefs.getString('settings_language'), 'en');
-        expect(prefs.getInt('reward_until_ms'), 1999999999999);
+        expect(prefs.containsKey('reward_until_ms'), isFalse);
       },
     );
 
@@ -193,7 +193,7 @@ void main() {
         expect(prefs.getString('last_player'), 'ALI');
         expect(prefs.getInt('record:ALI:heart'), 120);
         expect(prefs.getString('settings_language'), 'en');
-        expect(prefs.getInt('reward_until_ms'), 1999999999999);
+        expect(prefs.containsKey('reward_until_ms'), isFalse);
       },
     );
   });
