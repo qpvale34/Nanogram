@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../free/blueprints.dart';
 import '../free/free_store.dart';
+import '../edition.dart';
 import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_feedback.dart';
@@ -167,60 +168,43 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 2,
-    child: Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            context.tr('LİDERLİK TABLOSU', 'LEADERBOARD'),
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1,
-            ),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: _background,
+    appBar: AppBar(
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          context.tr('LİDERLİK TABLOSU', 'LEADERBOARD'),
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1,
           ),
-        ),
-        actions: [
-          IconButton(
-            key: const ValueKey('score_trash'),
-            onPressed: _trash,
-            tooltip: context.tr('Çöp kutusu', 'Trash'),
-            icon: const Icon(Icons.delete_sweep_outlined, color: _cyan),
-          ),
-        ],
-        bottom: const TabBar(
-          indicatorColor: _cyan,
-          labelColor: Colors.white,
-          unselectedLabelColor: Color(0xff8ab4c9),
-          tabs: [
-            Tab(text: 'Nanogram 3D'),
-            Tab(text: 'Hekzagram 3D'),
-          ],
         ),
       ),
-      body: SafeArea(
-        child: FutureBuilder<List<_Score>>(
-          future: _scores,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) return _Retry(onTap: _reload);
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return TabBarView(
-              children: [
-                for (final hex in [false, true])
-                  _board(
-                    snapshot.requireData
-                        .where((entry) => entry.hex == hex)
-                        .toList(),
-                    hex,
-                  ),
-              ],
-            );
-          },
+      actions: [
+        IconButton(
+          key: const ValueKey('score_trash'),
+          onPressed: _trash,
+          tooltip: context.tr('Çöp kutusu', 'Trash'),
+          icon: const Icon(Icons.delete_sweep_outlined, color: _cyan),
         ),
+      ],
+    ),
+    body: SafeArea(
+      child: FutureBuilder<List<_Score>>(
+        future: _scores,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return _Retry(onTap: _reload);
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _board(
+            snapshot.requireData
+                .where((entry) => entry.hex == isHexApp)
+                .toList(),
+            isHexApp,
+          );
+        },
       ),
     ),
   );
@@ -371,7 +355,7 @@ class _TrashScreenState extends State<_TrashScreen> {
                 key: ValueKey((entry.key, entry.deletedAt)),
                 item: item,
                 note:
-                    '${item.hex ? "Hekzagram 3D" : "Nanogram 3D"}   ·   ${context.tr("Son gün", "Expires")} $date',
+                    '$appTitle   ·   ${context.tr("Son gün", "Expires")} $date',
                 actions: [
                   IconButton(
                     key: ValueKey('restore_${item.key}'),

@@ -1,3 +1,4 @@
+import '../edition.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,7 @@ enum Studio {
   clockGold,
   clockIce,
   bundle,
+  signatureBadge, signatureBuddy, signatureRelic, signatureTreasure,
   badgeNone,
   badgeCrown,
   badgePhoenix,
@@ -47,6 +49,10 @@ enum Studio {
     benchJade => StudioKind.bench,
     clockStandard || clockNeon || clockGold || clockIce => StudioKind.clock,
     bundle => StudioKind.bundle,
+    signatureBadge => StudioKind.badge,
+    signatureBuddy => StudioKind.buddy,
+    signatureRelic => StudioKind.relic,
+    signatureTreasure => isHexApp ? StudioKind.relic : StudioKind.buddy,
     badgeNone ||
     badgeCrown ||
     badgePhoenix ||
@@ -71,7 +77,12 @@ enum Studio {
       this == badgeNone ||
       this == buddyNone ||
       this == relicNone;
+  bool get isSignature => index >= signatureBadge.index && index <= signatureTreasure.index;
   String get id => switch (this) {
+    signatureBadge => isHexApp ? 'hex_fortress' : 'nano_heart',
+    signatureBuddy => isHexApp ? 'hex_falcon' : 'nano_fox',
+    signatureRelic => isHexApp ? 'hex_pagoda' : 'nano_compass',
+    signatureTreasure => isHexApp ? 'hex_observatory' : 'nano_butterfly',
     bundle => 'premium_unlock',
     benchCarbon => 'bench_carbon',
     benchCopper => 'bench_copper',

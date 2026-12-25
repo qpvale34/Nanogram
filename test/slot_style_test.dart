@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:reklam_getirisi_uygulamasi/screens/settings_screen.dart';
@@ -81,68 +82,85 @@ void main() {
     await tester.tap(slotStyleButton);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('slots_nano')), findsOneWidget);
-    expect(find.byKey(const ValueKey('slots_hex')), findsOneWidget);
-    expect(find.byKey(const ValueKey('hex_board_shaded')), findsOneWidget);
-    expect(find.byKey(const ValueKey('hex_board_wire')), findsOneWidget);
-    expect(find.byType(SlotStyleSample), findsNWidgets(4));
-    expect(find.text('Çizgili yüzeyler'), findsNWidgets(2));
-    expect(find.text('Gölgeli yüzeyler'), findsNWidgets(2));
-
-    final nanoButton = tester.widget<NeonMenuButton>(
+    expect(
       find.byKey(const ValueKey('slots_nano')),
+      isHexApp ? findsNothing : findsOneWidget,
     );
-    final hexButton = tester.widget<NeonMenuButton>(
+    expect(
       find.byKey(const ValueKey('slots_hex')),
-    );
-    expect(nanoButton.highlighted, isTrue);
-    expect(hexButton.highlighted, isFalse);
-
-    await tester.tap(find.byKey(const ValueKey('slots_hex')));
-    await tester.pumpAndSettle();
-
-    expect(controller.value.hexSlots, isTrue);
-    expect(
-      tester
-          .widget<NeonMenuButton>(find.byKey(const ValueKey('slots_hex')))
-          .highlighted,
-      isTrue,
+      isHexApp ? findsNothing : findsOneWidget,
     );
     expect(
-      tester
-          .widget<NeonMenuButton>(find.byKey(const ValueKey('slots_nano')))
-          .highlighted,
-      isFalse,
+      find.byKey(const ValueKey('hex_board_shaded')),
+      isHexApp ? findsOneWidget : findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey('hex_board_wire')),
+      isHexApp ? findsOneWidget : findsNothing,
+    );
+    expect(find.byType(SlotStyleSample), findsNWidgets(2));
+    expect(find.text('Çizgili yüzeyler'), findsOneWidget);
+    expect(find.text('Gölgeli yüzeyler'), findsOneWidget);
+
+    if (!isHexApp) {
+      final nanoButton = tester.widget<NeonMenuButton>(
+        find.byKey(const ValueKey('slots_nano')),
+      );
+      final hexButton = tester.widget<NeonMenuButton>(
+        find.byKey(const ValueKey('slots_hex')),
+      );
+      expect(nanoButton.highlighted, isTrue);
+      expect(hexButton.highlighted, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('slots_hex')));
+      await tester.pumpAndSettle();
+
+      expect(controller.value.hexSlots, isTrue);
+      expect(
+        tester
+            .widget<NeonMenuButton>(find.byKey(const ValueKey('slots_hex')))
+            .highlighted,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<NeonMenuButton>(find.byKey(const ValueKey('slots_nano')))
+            .highlighted,
+        isFalse,
+      );
+    }
 
     controller.setEnglish(true);
     await tester.pumpAndSettle();
     expect(find.text('Empty block style'), findsOneWidget);
-    expect(find.text('Lined surfaces'), findsNWidgets(2));
-    expect(find.text('Shaded surfaces'), findsNWidgets(2));
+    expect(find.text('Lined surfaces'), findsOneWidget);
+    expect(find.text('Shaded surfaces'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('hex_board_wire')));
-    await tester.pumpAndSettle();
-    expect(controller.value.hexBoardWire, isTrue);
-    expect(controller.value.hexSlots, isTrue);
-    expect(
-      tester
-          .widget<NeonMenuButton>(find.byKey(const ValueKey('hex_board_wire')))
-          .highlighted,
-      isTrue,
-    );
-    expect(
-      tester
-          .widget<NeonMenuButton>(
-            find.byKey(const ValueKey('hex_board_shaded')),
-          )
-          .highlighted,
-      isFalse,
-    );
+    if (isHexApp) {
+      await tester.tap(find.byKey(const ValueKey('hex_board_wire')));
+      await tester.pumpAndSettle();
+      expect(controller.value.hexBoardWire, isTrue);
+      expect(
+        tester
+            .widget<NeonMenuButton>(
+              find.byKey(const ValueKey('hex_board_wire')),
+            )
+            .highlighted,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<NeonMenuButton>(
+              find.byKey(const ValueKey('hex_board_shaded')),
+            )
+            .highlighted,
+        isFalse,
+      );
 
-    await tester.tap(find.byKey(const ValueKey('hex_board_shaded')));
-    await tester.pumpAndSettle();
-    expect(controller.value.hexBoardWire, isFalse);
+      await tester.tap(find.byKey(const ValueKey('hex_board_shaded')));
+      await tester.pumpAndSettle();
+      expect(controller.value.hexBoardWire, isFalse);
+    }
     expect(tester.takeException(), isNull);
   });
 }

@@ -2,6 +2,7 @@ import 'still_menu.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
 import 'package:reklam_getirisi_uygulamasi/services/game_data_reset.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -124,8 +125,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets(
-      'reset_nano cancel preserves data, reset_confirm clears only Nano data',
+    if (!isHexApp) {
+      testWidgets(
+        'reset_nano cancel preserves data, reset_confirm clears only Nano data',
       (tester) async {
         SharedPreferences.setMockInitialValues(_seedAllPrefs());
         await openResetPage(tester);
@@ -159,10 +161,12 @@ void main() {
         expect(prefs.getString('settings_language'), 'en');
         expect(prefs.containsKey('reward_until_ms'), isFalse);
       },
-    );
+      );
+    }
 
-    testWidgets(
-      'reset_hex cancel preserves data, reset_confirm clears only Hex data',
+    if (isHexApp) {
+      testWidgets(
+        'reset_hex cancel preserves data, reset_confirm clears only Hex data',
       (tester) async {
         SharedPreferences.setMockInitialValues(_seedAllPrefs());
         await openResetPage(tester);
@@ -195,6 +199,7 @@ void main() {
         expect(prefs.getString('settings_language'), 'en');
         expect(prefs.containsKey('reward_until_ms'), isFalse);
       },
-    );
+      );
+    }
   });
 }

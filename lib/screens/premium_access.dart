@@ -81,8 +81,8 @@ class PremiumAccess {
                 const SizedBox(height: 6),
                 Text(
                   ctx.tr(
-                    '24 tasarım açıldı. İki oyunda da reklamlar ve destek istekleri kapalı.',
-                    'All 24 designs unlocked. No ads or support prompts in either game.',
+                    '28 tasarım açıldı. Reklamlar ve destek istekleri kapalı.',
+                    'All 28 designs unlocked. No ads or support prompts.',
                   ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
@@ -196,8 +196,8 @@ class _BenefitsCard extends StatelessWidget {
           icon: Icons.block_rounded,
           title: context.tr('Reklamsız oyun', 'Ad-free gameplay'),
           text: context.tr(
-            'Her iki oyunda da reklam gösterilmez.',
-            'No ads are shown in either game.',
+            'Oyun sırasında reklam gösterilmez.',
+            'No ads are shown.',
           ),
         ),
         const SizedBox(height: 10),

@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/gold_cup.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart';
@@ -71,6 +72,7 @@ void main() {
     }
   });
 
+  if (isHexApp) return;
   Future<void> start(WidgetTester tester, {bool replay = false}) async {
     SharedPreferences.setMockInitialValues({
       if (replay) 'completed_trophies:ADA': ['heart'],

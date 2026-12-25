@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../edition.dart';
 import '../l10n/language.dart';
 import '../settings/game_settings.dart';
 
@@ -25,7 +26,7 @@ class LegalScreen extends StatelessWidget {
             accent: accent,
             title: context.tr('Gizlilik Politikası', 'Privacy Policy'),
             body: context.tr(
-              'Nanogram 3D ve Hekzagram 3D çevrimdışı oynanır. Oyuncu adınız, '
+              '$appTitle çevrimdışı oynanır. Oyuncu adınız, '
                   'ilerlemeniz, puanlarınız, kupalarınız ve tercihleriniz cihazda '
                   'saklanır. Aynı cihazdaki diğer oyuncular skor tablosunda adınızı '
                   've puanlarınızı görebilir.\n\n'
@@ -36,7 +37,7 @@ class LegalScreen extends StatelessWidget {
                   'sahtekârlığı önlemek için IP adresi, cihaz tanımlayıcıları, etkileşim ve '
                   'tanılama verilerini işleyebilir. Ödüllü reklam isteğe bağlıdır. '
                   'Destek reklamları Premium sağlamaz.\n\nTasarımlar tek tek veya kalıcı Premium paketiyle tek seferlik satın alınabilir. Önceki alımlar paket fiyatını değiştirmez. Ödemeyi Google Play işler. Uygulama satın almayı doğrulamak için Play hesabındaki ürünleri sorgular. Kart bilgilerini almaz.',
-              'Nanogram 3D and Hekzagram 3D are played offline. Your player name, '
+              '$appTitle is played offline. Your player name, '
                   'progress, scores, trophies, and preferences are stored on your device. '
                   'Other players on the same device can see your name and scores on the '
                   'leaderboard.\n\n'
@@ -54,13 +55,13 @@ class LegalScreen extends StatelessWidget {
             accent: accent,
             title: context.tr('Kullanım Sözleşmesi', 'Terms of Use'),
             body: context.tr(
-              'Nanogram 3D, kişisel ve ticari olmayan eğlence amaçlı '
+              '$appTitle, kişisel ve ticari olmayan eğlence amaçlı '
                   'sunulmaktadır. Oyun içi 3B kupa modelleri, bulmaca '
                   'tasarımları ve arayüz öğeleri uygulama kapsamında sağlanır.\n\n'
                   'Uygulama "olduğu gibi" sunulmaktadır; yerel ilerleme ve '
                   'tercih verileri cihazınızdaki uygulama verileri temizlendiğinde '
                   'sıfırlanabilir.',
-              'Nanogram 3D is provided for personal, non-commercial entertainment. '
+              '$appTitle is provided for personal, non-commercial entertainment. '
                   'In-game 3D trophy models, puzzle designs, and UI elements are '
                   'provided as part of the app.\n\n'
                   'The app is provided "as is"; local progress and preference data may '

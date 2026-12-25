@@ -12,7 +12,7 @@
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobApplicationId}"/>
         <activity
-            android:name=".MainActivity"
+            android:name="com.nanogram3d.app.MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
             android:launchMode="singleTop"

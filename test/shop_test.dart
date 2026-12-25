@@ -1,3 +1,6 @@
+import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
+import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
@@ -7,6 +10,10 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+ TestWidgetsFlutterBinding.ensureInitialized();
+ setUpAll(() async {
+   if (isHexApp) await FreeMesh.load(blueprints.first);
+ });
   testWidgets(
     'Home rotates, settings shop restores and applies verified purchases',
     (tester) async {

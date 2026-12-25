@@ -1,5 +1,7 @@
 import 'still_menu.dart';
 
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,8 +15,8 @@ import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
 
 void main() {
   stillMenu();
-  for (final hex in [false, true]) {
-    testWidgets('Saved player selection and direct stage access, hex=$hex', (
+  const hex = isHexApp;
+  testWidgets('Saved player selection and direct stage access, hex=$hex', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
@@ -77,5 +79,4 @@ void main() {
       expect(ads, 0);
       await tester.pumpWidget(const SizedBox());
     });
-  }
 }

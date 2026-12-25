@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
@@ -138,11 +139,7 @@ void main() {
     }
   }
 
-  testWidgets('Nanogram tutorial flow', (tester) async {
-    await runTutorialFlow(tester, hexMode: false);
-  });
-
-  testWidgets('Hex tutorial flow', (tester) async {
-    await runTutorialFlow(tester, hexMode: true);
+  testWidgets('Edition tutorial flow', (tester) async {
+    await runTutorialFlow(tester, hexMode: isHexApp);
   });
 }

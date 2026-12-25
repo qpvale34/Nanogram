@@ -1,3 +1,4 @@
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -45,7 +46,7 @@ void main() {
     },
   );
 
-  for (final hex in [false, true]) {
+  for (final hex in [isHexApp]) {
     testWidgets('Score PNG contains only selected record, hex=$hex', (
       tester,
     ) async {
@@ -57,10 +58,6 @@ void main() {
       });
       await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
       await tester.pumpAndSettle();
-      if (hex) {
-        await tester.tap(find.text('Hekzagram 3D'));
-        await tester.pumpAndSettle();
-      }
       final context = tester.element(find.byType(LeaderboardScreen));
       await tester.runAsync(() async {
         if (hex) {

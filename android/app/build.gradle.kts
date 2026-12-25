@@ -38,7 +38,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nanogram3d.app"
+        applicationId = "com.nanogram3d.nano2"
         manifestPlaceholders["admobApplicationId"] = demoAppId
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.

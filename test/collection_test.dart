@@ -11,7 +11,7 @@ import 'still_menu.dart';
 void main() {
   stillMenu();
   testWidgets(
-    'Premium Shop bundle grants 24 items and revocation preserves individual purchases',
+    'Premium Shop bundle grants 28 items and revocation preserves individual purchases',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -37,7 +37,7 @@ void main() {
       addTearDown(pass.dispose);
       shop.addListener(() => pass.syncBundle(shop.hasBundle));
       await shop.refresh(prices: true);
-      expect(shop.remaining, 23);
+      expect(shop.remaining, 27);
       await shop.buy(Studio.bundle, '₺229');
       expect(buys, 0);
       pending = ['premium_unlock'];

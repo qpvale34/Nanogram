@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../edition.dart';
 import '../l10n/language.dart';
 import '../models/nonogram_puzzle.dart';
 import '../services/game_data_reset.dart';
@@ -33,16 +34,15 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _shareApp(BuildContext context) async {
     GameFeedback.button(context);
-    final totalCount = kBuiltInPuzzles.length;
     await SharePlus.instance.share(
       ShareParams(
         text: context.tr(
-          'Nanogram 3D ile $solvedCount/$totalCount kupa tamamladım! '
+          '$appTitle ile 3B bulmacalar çöz! '
               'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
-          'I completed $solvedCount/$totalCount trophies in Nanogram 3D! '
+          'Solve 3D puzzles in $appTitle! '
               'Build your own trophy: https://github.com/qpvale34/Nanogram',
         ),
-        subject: 'Nanogram 3D',
+        subject: appTitle,
       ),
     );
   }
@@ -374,12 +374,9 @@ class _ResetDataSettingsPage extends StatefulWidget {
 class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
   bool _clearing = false;
 
-  Future<void> _confirmAndReset(
-    BuildContext context, {
-    required bool hex,
-  }) async {
+  Future<void> _confirmAndReset(BuildContext context) async {
     GameFeedback.button(context);
-    final gameName = hex ? 'Hekzagram 3D' : 'Nanogram 3D';
+    final gameName = appTitle;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -419,7 +416,7 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
 
     setState(() => _clearing = true);
     try {
-      await GameDataReset.clear(hex: hex);
+      await GameDataReset.clear(hex: isHexApp);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -467,27 +464,15 @@ class _ResetDataSettingsState extends State<_ResetDataSettingsPage> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: <Widget>[
                   NeonMenuButton(
-                    key: const ValueKey('reset_nano'),
+                    key: ValueKey(isHexApp ? 'reset_hex' : 'reset_nano'),
                     label: context.tr(
-                      'Nanogram 3D verilerini temizle',
-                      'Clear Nanogram 3D data',
+                      '$appTitle verilerini temizle',
+                      'Clear $appTitle data',
                     ),
                     icon: Icons.delete_outline_rounded,
                     highlighted: true,
                     neonColor: accent,
-                    onTap: () => _confirmAndReset(context, hex: false),
-                  ),
-                  const SizedBox(height: 16),
-                  NeonMenuButton(
-                    key: const ValueKey('reset_hex'),
-                    label: context.tr(
-                      'Hekzagram 3D verilerini temizle',
-                      'Clear Hekzagram 3D data',
-                    ),
-                    icon: Icons.delete_outline_rounded,
-                    highlighted: true,
-                    neonColor: accent,
-                    onTap: () => _confirmAndReset(context, hex: true),
+                    onTap: () => _confirmAndReset(context),
                   ),
                 ],
               ),
@@ -867,44 +852,41 @@ class _SlotStylePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         children: <Widget>[
-          for (final hex in [false, true]) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                hex ? 'Hekzagram 3D' : 'Nanogram 3D',
-                style: TextStyle(
-                  color: accent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
-                ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              appTitle,
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
               ),
             ),
-            for (final shaded in [false, true]) ...[
-              _SlotStyleOptionRow(
-                buttonKey: ValueKey(
-                  hex
-                      ? (shaded ? 'hex_board_shaded' : 'hex_board_wire')
-                      : (shaded ? 'slots_hex' : 'slots_nano'),
-                ),
-                label: shaded
-                    ? context.tr('Gölgeli yüzeyler', 'Shaded surfaces')
-                    : context.tr('Çizgili yüzeyler', 'Lined surfaces'),
-                selected:
-                    shaded ==
-                    (hex ? !settings.hexBoardWire : settings.hexSlots),
-                accent: accent,
-                hex: shaded,
-                onTap: () {
-                  GameFeedback.button(context);
-                  if (hex) {
-                    controller.setHexBoardWire(!shaded);
-                  } else {
-                    controller.setHexSlots(shaded);
-                  }
-                },
+          ),
+          for (final shaded in [false, true]) ...[
+            _SlotStyleOptionRow(
+              buttonKey: ValueKey(
+                isHexApp
+                    ? (shaded ? 'hex_board_shaded' : 'hex_board_wire')
+                    : (shaded ? 'slots_hex' : 'slots_nano'),
               ),
-              const SizedBox(height: 10),
-            ],
+              label: shaded
+                  ? context.tr('Gölgeli yüzeyler', 'Shaded surfaces')
+                  : context.tr('Çizgili yüzeyler', 'Lined surfaces'),
+              selected:
+                  shaded ==
+                  (isHexApp ? !settings.hexBoardWire : settings.hexSlots),
+              accent: accent,
+              hex: shaded,
+              onTap: () {
+                GameFeedback.button(context);
+                if (isHexApp) {
+                  controller.setHexBoardWire(!shaded);
+                } else {
+                  controller.setHexSlots(shaded);
+                }
+              },
+            ),
             const SizedBox(height: 10),
           ],
         ],

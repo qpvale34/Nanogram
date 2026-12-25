@@ -1,4 +1,8 @@
+import 'package:reklam_getirisi_uygulamasi/free/free_mesh.dart';
+import 'package:reklam_getirisi_uygulamasi/free/blueprints.dart';
 import 'still_menu.dart';
+
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
 
 import 'package:reklam_getirisi_uygulamasi/widgets/neon_menu_button.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +18,10 @@ import 'package:reklam_getirisi_uygulamasi/viewer/voxel_canvas_3d.dart';
 import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 
 void main() {
+ TestWidgetsFlutterBinding.ensureInitialized();
+ setUpAll(() async {
+   if (isHexApp) await FreeMesh.load(blueprints.first);
+ });
   stillMenu();
   PremiumPass makePass() {
     final pass = PremiumPass();
@@ -46,7 +54,7 @@ void main() {
       await tester.pumpWidget(const Nanogram3DApp());
       await tester.pumpAndSettle();
       expect(find.text('SETTINGS'), findsOneWidget);
-      await tapKey('menu_new_game_button');
+      await tapKey(isHexApp ? 'free_mode_button' : 'menu_new_game_button');
       expect(find.text('Hard'), findsOneWidget);
       await tapKey('mode_new_game');
       expect(find.byKey(const ValueKey('player_name')), findsOneWidget);
@@ -61,7 +69,9 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('player_name')), 'MAX');
       await tester.pump();
       await tapKey('player_submit');
-      expect(find.textContaining('Ruby Heart'), findsOneWidget);
+      if (!isHexApp) {
+        expect(find.textContaining('Ruby Heart'), findsOneWidget);
+      }
       await tapKey('home_menu_button');
       await tapKey('menu_settings_button');
       await tapKey('language_settings');
@@ -86,7 +96,9 @@ void main() {
       await tester.pump();
       final hero = find.byType(Glb3DViewer);
       final start = tester.getRect(
-        find.byKey(const ValueKey('menu_new_game_button')),
+        find.byKey(
+          ValueKey(isHexApp ? 'free_mode_button' : 'menu_new_game_button'),
+        ),
       );
       final last = tester.getRect(
         find.byKey(const ValueKey('menu_settings_button')),
@@ -99,9 +111,10 @@ void main() {
     }
   });
 
-  testWidgets(
-    'Settings persist, sound follows play, and home preserves the board',
-    (tester) async {
+  if (!isHexApp) {
+    testWidgets(
+      'Settings persist, sound follows play, and home preserves the board',
+      (tester) async {
       SharedPreferences.setMockInitialValues({});
       const channel = MethodChannel('com.nanogram3d.app/game_audio');
       final updates = <Map>[];
@@ -195,9 +208,10 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       expect(preferences.getDouble('settings_effects_volume'), 0.25);
     },
-  );
+    );
+  }
 
-  testWidgets('Menu labels show Nanogram 3D and Hekzagram 3D with keys', (
+  testWidgets('Menu labels show current edition with keys', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -219,21 +233,22 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('menu_new_game_button')),
-        matching: find.text('Nanogram 3D'),
+        of: find.byKey(
+          ValueKey(isHexApp ? 'free_mode_button' : 'menu_new_game_button'),
+        ),
+        matching: find.text(isHexApp ? 'Hekzagram 3D' : 'Nanogram 3D'),
       ),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('free_mode_button')),
-        matching: find.text('Hekzagram 3D'),
+      find.byKey(
+        ValueKey(isHexApp ? 'menu_new_game_button' : 'free_mode_button'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
-  testWidgets('LeaderboardScreen shows independent per-mode top 10 boards', (
+  testWidgets('LeaderboardScreen shows current mode top 10 board without tabs', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -244,17 +259,18 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LeaderboardScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('ALI'), findsOneWidget);
-    expect(find.text('950'), findsOneWidget);
-    expect(find.text('VELI'), findsNothing);
-
-    await tester.tap(find.text('Hekzagram 3D'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('VELI'), findsOneWidget);
-    expect(find.text('Beşik Çatılı Ev'), findsOneWidget);
-    expect(find.text('820'), findsOneWidget);
-    expect(find.text('ALI'), findsNothing);
+    if (isHexApp) {
+      expect(find.text('VELI'), findsOneWidget);
+      expect(find.text('Beşik Çatılı Ev'), findsOneWidget);
+      expect(find.text('820'), findsOneWidget);
+      expect(find.text('ALI'), findsNothing);
+      expect(find.text('Nanogram 3D'), findsNothing);
+    } else {
+      expect(find.text('ALI'), findsOneWidget);
+      expect(find.text('950'), findsOneWidget);
+      expect(find.text('VELI'), findsNothing);
+      expect(find.text('Hekzagram 3D'), findsNothing);
+    }
   });
 
   testWidgets(
@@ -266,46 +282,45 @@ void main() {
 
       expect(find.text('OYUNA DEVAM ET'), findsNothing);
 
-      for (final key in ['menu_new_game_button', 'free_mode_button']) {
-        await tester.tap(find.byKey(ValueKey(key)));
-        await tester.pumpAndSettle();
-        expect(find.byType(Dialog), findsNothing);
-        expect(find.byKey(const ValueKey('mode_new_game')), findsOneWidget);
-        expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
-        expect(
-          tester
-              .widget<NeonMenuButton>(
-                find.byKey(const ValueKey('mode_continue')),
-              )
-              .enabled,
-          isFalse,
-        );
-        expect(
-          tester
-              .widget<NeonMenuButton>(
-                find.byKey(const ValueKey('mode_new_game')),
-              )
-              .enabled,
-          isTrue,
-        );
-        expect(find.byKey(const ValueKey('difficulty_easy')), findsOneWidget);
-        expect(find.byKey(const ValueKey('difficulty_hard')), findsOneWidget);
-        expect(
-          find.text('Hata yaparsan doğru blokların yerinde kalır.'),
-          findsOneWidget,
-        );
+      final key = isHexApp ? 'free_mode_button' : 'menu_new_game_button';
+      await tester.tap(find.byKey(ValueKey(key)));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byKey(const ValueKey('mode_new_game')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mode_continue')), findsOneWidget);
+      expect(
+        tester
+            .widget<NeonMenuButton>(
+              find.byKey(const ValueKey('mode_continue')),
+            )
+            .enabled,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<NeonMenuButton>(
+              find.byKey(const ValueKey('mode_new_game')),
+            )
+            .enabled,
+        isTrue,
+      );
+      expect(find.byKey(const ValueKey('difficulty_easy')), findsOneWidget);
+      expect(find.byKey(const ValueKey('difficulty_hard')), findsOneWidget);
+      expect(
+        find.text('Hata yaparsan doğru blokların yerinde kalır.'),
+        findsOneWidget,
+      );
 
-        await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Hata yaparsan bu modele baştan başlarsın.'),
-          findsOneWidget,
-        );
+      await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Hata yaparsan bu modele baştan başlarsın.'),
+        findsOneWidget,
+      );
 
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('mode_new_game')), findsNothing);
-      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('mode_new_game')), findsNothing);
     },
   );
 
@@ -333,30 +348,31 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Hata yaparsan doğru blokların yerinde kalır.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_new_game')));
-      await tester.pumpAndSettle();
-      expect(events, ['diff:false:true', 'new']);
-
-      events.clear();
-      await tester.tap(find.byKey(const ValueKey('free_mode_button')));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Hata yaparsan bu modele baştan başlarsın.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(const ValueKey('difficulty_easy')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('mode_continue')));
-      await tester.pumpAndSettle();
-      expect(events, ['diff:true:false', 'free_continue']);
+      if (!isHexApp) {
+        await tester.tap(find.byKey(const ValueKey('menu_new_game_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Hata yaparsan doğru blokların yerinde kalır.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('difficulty_hard')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_new_game')));
+        await tester.pumpAndSettle();
+        expect(events, ['diff:false:true', 'new']);
+      } else {
+        await tester.tap(find.byKey(const ValueKey('free_mode_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Hata yaparsan bu modele baştan başlarsın.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('difficulty_easy')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('mode_continue')));
+        await tester.pumpAndSettle();
+        expect(events, ['diff:true:false', 'free_continue']);
+      }
     },
   );
 
@@ -388,20 +404,35 @@ void main() {
       await tester.pump();
 
       expect(
-        find.byKey(const ValueKey('menu_new_game_button')),
+        find.byKey(
+          ValueKey(isHexApp ? 'free_mode_button' : 'menu_new_game_button'),
+        ),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('free_mode_button')), findsOneWidget);
+      expect(
+        find.byKey(
+          ValueKey(isHexApp ? 'menu_new_game_button' : 'free_mode_button'),
+        ),
+        findsNothing,
+      );
       expect(
         find.byKey(const ValueKey('menu_settings_button')),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('menu_premium')), findsNothing);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsNWidgets(2));
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
 
+      expect(
+        find.byKey(ValueKey(isHexApp ? 'reset_hex' : 'reset_nano')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ValueKey(isHexApp ? 'reset_nano' : 'reset_hex')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('menu_premium')), findsOneWidget);
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('menu_premium')));

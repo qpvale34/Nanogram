@@ -1,3 +1,6 @@
+import 'hex_relics.dart';
+import 'nano_jewels.dart';
+import '../edition.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -45,6 +48,12 @@ class _CollectiblePainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5),
     );
 
+    if(item.isSignature){
+      final index = item.index - Studio.signatureBadge.index;
+      if(isHexApp){paintHexRelic(canvas,index);}else{paintNanoJewel(canvas,index);}
+      canvas.restore();
+      return;
+    }
     switch (item) {
       case Studio.badgeCrown:
         _paintCrown(canvas);

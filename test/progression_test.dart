@@ -1,5 +1,7 @@
 import 'still_menu.dart';
 
+import 'package:reklam_getirisi_uygulamasi/edition.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,23 +64,20 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await check('menu_new_game_button', true);
-      await GameDataReset.clear(hex: false);
+      final key = isHexApp ? 'free_mode_button' : 'menu_new_game_button';
+      await check(key, true);
+      await GameDataReset.clear(hex: isHexApp);
       await tester.pumpAndSettle();
-      await check('menu_new_game_button', false);
-      await check('free_mode_button', true);
-      await GameDataReset.clear(hex: true);
-      await tester.pumpAndSettle();
-      await check('free_mode_button', false);
+      await check(key, false);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(const Nanogram3DApp());
       await tester.pumpAndSettle();
-      await check('menu_new_game_button', false);
-      await check('free_mode_button', false);
+      await check(key, false);
     },
   );
 
-  testWidgets('Hekzagram has no ad on placement or restore', (tester) async {
+  if (isHexApp) {
+    testWidgets('Hekzagram has no ad on placement or restore', (tester) async {
     SharedPreferences.setMockInitialValues({'free_player': 'ADA'});
     final store = FreeStore('ADA');
     final model = blueprints.first;
@@ -103,8 +102,10 @@ void main() {
     expect(find.byKey(const ValueKey('stage_offer')), findsNothing);
     expect(find.byKey(const ValueKey('hex_next')), findsOneWidget);
   });
+  }
 
-  for (final premium in [false, true]) {
+  if (!isHexApp) {
+    for (final premium in [false, true]) {
     testWidgets('Nanogram locks, completion and ad, premium=$premium', (
       tester,
     ) async {
@@ -154,5 +155,6 @@ void main() {
       expect(find.textContaining('Stage 1 · 2/3'), findsOneWidget);
       expect(tester.widget<IconButton>(arrow).onPressed, isNull);
     });
+    }
   }
 }

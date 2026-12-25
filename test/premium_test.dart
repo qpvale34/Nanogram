@@ -29,7 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final shop = StudioShop();
     addTearDown(shop.dispose);
-    expect(shop.remaining, 24);
+    expect(shop.remaining, 28);
     await shop.testBuy(Studio.badgePhoenix);
     await shop.select(Studio.badgePhoenix);
     await shop.testBuy(Studio.bundle);

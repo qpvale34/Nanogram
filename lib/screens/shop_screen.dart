@@ -1,3 +1,4 @@
+import '../edition.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -28,6 +29,10 @@ extension on Studio {
     Studio.benchJade => c.tr('Yeşim Masa', 'Jade Bench'),
     Studio.benchCopper => c.tr('Bakır Masa', 'Copper Bench'),
     Studio.benchCarbon => c.tr('Karbon Masa', 'Carbon Bench'),
+    Studio.signatureBadge => isHexApp ? c.tr('Turkuaz Hisar', 'Turquoise Keep') : c.tr('Kanatlı Yakut', 'Winged Ruby'),
+    Studio.signatureBuddy => isHexApp ? c.tr('Pirinç Şahin', 'Brass Falcon') : c.tr('Buz Tilkisi', 'Ice Fox'),
+    Studio.signatureRelic => isHexApp ? c.tr('Yüzen Pagoda', 'Floating Pagoda') : c.tr('Zümrüt Pusula', 'Emerald Compass'),
+    Studio.signatureTreasure => isHexApp ? c.tr('Yıldız Gözlemevi', 'Star Observatory') : c.tr('Ay Kelebeği', 'Moon Butterfly'),
     Studio.badgeNone => c.tr('Rozet Yok', 'No Badge'),
     Studio.badgeCrown => c.tr('Taç Rozeti', 'Crown Badge'),
     Studio.badgePhoenix => c.tr('Anka Rozeti', 'Phoenix Badge'),
@@ -54,6 +59,10 @@ extension on Studio {
     Studio.forest => const Color(0xff83efc1),
     Studio.volcano || Studio.benchCopper => const Color(0xffff9874),
     Studio.clockGold || Studio.bundle => const Color(0xffffd875),
+    Studio.signatureBadge => isHexApp ? const Color(0xff57ffe0) : const Color(0xffff7298),
+    Studio.signatureBuddy => isHexApp ? const Color(0xffffbe65) : const Color(0xff92deff),
+    Studio.signatureRelic => const Color(0xff5bfac2),
+    Studio.signatureTreasure => const Color(0xffcba0ff),
     Studio.badgeCrown => const Color(0xffffd875),
     Studio.badgePhoenix => const Color(0xffff8a65),
     Studio.badgeKnight => const Color(0xff90caf9),
@@ -132,8 +141,8 @@ class _ShopScreenState extends State<ShopScreen> {
         ),
         content: Text(
           c.tr(
-            'Teşekkürler! ${item.title(c)} artık iki oyunda da kullanılabilir.',
-            'Thank you! You can now use ${item.title(c)} in both games.',
+            'Teşekkürler! ${item.title(c)} artık kullanılabilir.',
+            'Thank you! You can now use ${item.title(c)}.',
           ),
         ),
         actions: [
@@ -255,12 +264,12 @@ class _ShopScreenState extends State<ShopScreen> {
               Text(
                 bundle
                     ? c.tr(
-                        'Kalıcı reklamsız oyun ve 24 tasarım. ${shop.remaining} yeni tasarım açılacak. Önceki satın alımlar paket fiyatını düşürmez.\n\nTek ödeme · $priceText',
-                        'Permanent ad-free play and 24 designs. ${shop.remaining} new designs will unlock. Earlier purchases do not reduce the price.\n\nOne-time payment · $priceText',
+                        'Kalıcı reklamsız oyun ve 28 tasarım. ${shop.remaining} yeni tasarım açılacak. Önceki satın alımlar paket fiyatını düşürmez.\n\nTek ödeme · $priceText',
+                        'Permanent ad-free play and 28 designs. ${shop.remaining} new designs will unlock. Earlier purchases do not reduce the price.\n\nOne-time payment · $priceText',
                       )
                     : c.tr(
-                        'Bu tasarımı iki oyunda da kullanabilirsin. Premium ayrıca satılır.\n\nTek ödeme · $priceText',
-                        'Use this design in both games. Premium sold separately.\n\nOne-time payment · $priceText',
+                        'Bu tasarım $appTitle için geçerlidir. Premium ayrıca satılır.\n\nTek ödeme · $priceText',
+                        'Use this design in $appTitle. Premium sold separately.\n\nOne-time payment · $priceText',
                       ),
               ),
               if (!kReleaseMode) ...[
@@ -345,7 +354,7 @@ class _ShopScreenState extends State<ShopScreen> {
             children: [
               const SizedBox.square(
                 dimension: 44,
-                child: StudioCollectible(item: Studio.badgeCrown),
+                child: StudioCollectible(item: Studio.signatureBadge),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -360,19 +369,19 @@ class _ShopScreenState extends State<ShopScreen> {
               ),
               const SizedBox.square(
                 dimension: 42,
-                child: StudioCollectible(item: Studio.buddyDragon),
+                child: StudioCollectible(item: Studio.signatureBuddy),
               ),
               const SizedBox.square(
                 dimension: 42,
-                child: StudioCollectible(item: Studio.relicCrystal),
+                child: StudioCollectible(item: Studio.signatureRelic),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             c.tr(
-              'Reklamsız oyun ve 24 tasarım · Tüm koleksiyonlar',
-              'Ad-free play and 24 designs · All collections',
+              'Reklamsız oyun ve 28 tasarım · Tüm koleksiyonlar',
+              'Ad-free play and 28 designs · All collections',
             ),
           ),
           const SizedBox(height: 10),
@@ -448,7 +457,7 @@ class _ShopScreenState extends State<ShopScreen> {
               final items = [
                 for (final free in [false, true])
                   for (final item in Studio.values)
-                    if (item.kind == section && item.free == free) item,
+                    if ((section == StudioKind.bundle ? item.isSignature : item.kind == section) && item.free == free) item,
               ];
               return ListView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
@@ -481,6 +490,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     children: [
                       for (final (kind, title) in [
                         (StudioKind.scene, context.tr('Sahne', 'Scene')),
+(StudioKind.bundle, isHexApp ? context.tr('Usta Mimar', 'Master Builder') : context.tr('Mücevherler', 'Jewels')),
                         (StudioKind.bench, context.tr('Masa', 'Bench')),
                         (StudioKind.clock, context.tr('Saat', 'Clock')),
                         (StudioKind.badge, context.tr('Rozet', 'Badge')),

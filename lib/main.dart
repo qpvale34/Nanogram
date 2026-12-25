@@ -1,3 +1,4 @@
+import 'edition.dart';
 import 'services/studio_shop.dart';
 
 import 'package:flutter/material.dart';
@@ -123,7 +124,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
               ),
             );
           },
-          title: 'Nanogram 3D',
+          title: appTitle,
           debugShowCheckedModeBanner: false,
           themeMode: ThemeMode.dark,
           darkTheme: ThemeData(

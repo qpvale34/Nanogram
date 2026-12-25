@@ -1,3 +1,4 @@
+import '../edition.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -97,7 +98,7 @@ class _ScorePreviewState extends State<ScorePreview> {
       final box = context.findRenderObject()! as RenderBox;
       await SharePlus.instance.share(
         ShareParams(
-          subject: 'Nanogram 3D',
+          subject: appTitle,
           files: [
             XFile.fromData(
               data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -106,8 +107,8 @@ class _ScorePreviewState extends State<ScorePreview> {
           ],
           fileNameOverrides: [
             widget.isCup
-                ? 'nanogram-3d-cup-${widget.score}.png'
-                : 'nanogram-3d-${widget.score}.png',
+                ? '$appSlug-cup-${widget.score}.png'
+                : '$appSlug-${widget.score}.png',
           ],
           sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
         ),
@@ -238,7 +239,7 @@ class _ScoreCard extends StatelessWidget {
                     logo,
                     const SizedBox(width: 9),
                     const Text(
-                      'NANOGRAM 3D',
+                      appMasthead,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
