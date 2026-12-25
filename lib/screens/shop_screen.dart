@@ -358,8 +358,14 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 ),
               ),
-              const SizedBox.square(dimension:42,child:StudioCollectible(item:Studio.buddyDragon)),
-              const SizedBox.square(dimension:42,child:StudioCollectible(item:Studio.relicCrystal)),
+              const SizedBox.square(
+                dimension: 42,
+                child: StudioCollectible(item: Studio.buddyDragon),
+              ),
+              const SizedBox.square(
+                dimension: 42,
+                child: StudioCollectible(item: Studio.relicCrystal),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -519,17 +525,23 @@ class _ShopScreenState extends State<ShopScreen> {
                         style: const TextStyle(color: Color(0xffbbe7ef)),
                       ),
                     ),
-                  if(section == StudioKind.scene || MediaQuery.sizeOf(context).width < 320)
+                  if (section == StudioKind.scene ||
+                      MediaQuery.sizeOf(context).width < 320)
                     for (final item in items) _card(context, item)
                   else
-                    for(var i=0;i<items.length;i+=2) Row(
-                      crossAxisAlignment:CrossAxisAlignment.start,
-                      children:[
-                        Expanded(child:_card(context,items[i])),
-                        const SizedBox(width:10),
-                        Expanded(child:i+1<items.length ? _card(context,items[i+1]):const SizedBox.shrink()),
-                      ],
-                    ),
+                    for (var i = 0; i < items.length; i += 2)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _card(context, items[i])),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: i + 1 < items.length
+                                ? _card(context, items[i + 1])
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
                 ],
               );
             },
@@ -578,14 +590,38 @@ class _ShopScreenState extends State<ShopScreen> {
             child: RepaintBoundary(
               child: ColoredBox(
                 color: const Color(0xff1a2031),
-                child: Stack(fit:StackFit.expand,children:[
-                  _preview(item),
-                  if (active) Positioned(top:6,right:6,child:DecoratedBox(
-                    decoration:BoxDecoration(color:const Color(0xee071828),borderRadius:BorderRadius.circular(12),border:Border.all(color:item.accent)),
-                    child:Padding(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),
-                      child:Text(c.tr('Seçili','Active'),style:TextStyle(color:item.accent,fontWeight:FontWeight.bold,fontSize:12)))),
-                  ),
-                ]),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _preview(item),
+                    if (active)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xee071828),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: item.accent),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              c.tr('Seçili', 'Active'),
+                              style: TextStyle(
+                                color: item.accent,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -594,7 +630,9 @@ class _ShopScreenState extends State<ShopScreen> {
             child: Wrap(
               spacing: 8,
               runSpacing: 6,
-              alignment: section==StudioKind.scene?WrapAlignment.spaceBetween:WrapAlignment.center,
+              alignment: section == StudioKind.scene
+                  ? WrapAlignment.spaceBetween
+                  : WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
@@ -607,7 +645,10 @@ class _ShopScreenState extends State<ShopScreen> {
                 FilledButton.icon(
                   key: ValueKey('shop_${item.name}'),
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal:10,vertical:8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     backgroundColor: item.accent,
                     foregroundColor: const Color(0xff05121f),
                     disabledForegroundColor: active
