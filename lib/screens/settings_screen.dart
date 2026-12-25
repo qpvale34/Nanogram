@@ -12,6 +12,7 @@ import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import '../viewer/slot_style.dart';
 import '../widgets/neon_menu_button.dart';
+import '../services/sample_ads.dart';
 import 'legal_screen.dart';
 
 const String _kRepoIssuesUrl = 'https://github.com/qpvale34/Nanogram/issues';
@@ -585,6 +586,21 @@ class _AboutLegalSupportPage extends StatelessWidget {
             title: context.tr('Bilgi ve Yasal', 'Info & Legal'),
             accent: accent,
             children: <Widget>[
+              ValueListenableBuilder(
+                valueListenable: SampleAds.privacyRequired,
+                builder: (context, required, _) => !required
+                    ? const SizedBox.shrink()
+                    : ListTile(
+                      leading: Icon(Icons.privacy_tip_outlined,color: accent),
+                      title: Text(context.tr('Reklam gizliliği','Ad privacy')),
+                      onTap: () async {
+                        final ok = await SampleAds.privacyOptions();
+                        if (!ok && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.tr('Gizlilik seçenekleri açılamadı.','Privacy options unavailable.'))));
+                        }
+                      },
+                    ),
+              ),
               ListTile(
                 leading: Icon(Icons.gavel_rounded, color: accent),
                 title: Text(

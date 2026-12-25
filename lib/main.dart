@@ -49,8 +49,13 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     _controller.load();
     _shop.addListener(_syncShop);
     _shop.refresh();
+    if (widget.showAds) _pass.addListener(_syncAds);
     _pass.restore();
     ScoreTrash.list().ignore();
+  }
+
+  void _syncAds() {
+    if (_pass.active) SampleAds.clearReward();
   }
 
   void _syncShop() => _pass.syncBundle(_shop.hasBundle);
@@ -60,6 +65,10 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     _shop.removeListener(_syncShop);
     _shop.dispose();
     _controller.dispose();
+    if (widget.showAds) {
+      _pass.removeListener(_syncAds);
+      SampleAds.clearReward();
+    }
     _pass.dispose();
     super.dispose();
   }

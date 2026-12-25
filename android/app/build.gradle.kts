@@ -1,10 +1,30 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Flutter forwards --dart-define values as Base64 key=value entries.
+val adKeys = listOf("ADMOB_APP_ID", "ADMOB_BANNER_ID", "ADMOB_REWARDED_ID")
+val adDefines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(',').filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .filter { it.substringBefore('=') in adKeys }
+    .associate { it.substringBefore('=') to it.substringAfter('=') }
+val demoAppId = "ca-app-pub-3940256099942544~3347511713"
+val releaseAppId = adDefines["ADMOB_APP_ID"] ?: demoAppId
+if (adDefines.isNotEmpty()) {
+    val publisher = releaseAppId.substringBefore('~')
+    val unit = Regex("$publisher/[0-9]{10}")
+    require(releaseAppId.matches(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}")) &&
+        adKeys.drop(1).all { adDefines[it].orEmpty().matches(unit) } &&
+        adDefines["ADMOB_BANNER_ID"] != adDefines["ADMOB_REWARDED_ID"]) {
+        "Set ADMOB_APP_ID, ADMOB_BANNER_ID and ADMOB_REWARDED_ID together for the same publisher."
+    }
 }
 
 android {
@@ -19,6 +39,7 @@ android {
 
     defaultConfig {
         applicationId = "com.nanogram3d.app"
+        manifestPlaceholders["admobApplicationId"] = demoAppId
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -73,6 +94,7 @@ android {
 
     buildTypes {
         release {
+            manifestPlaceholders["admobApplicationId"] = releaseAppId
             // Release AABs must never be signed with debug keys.
             if (hasKeyProperties || hasEnvSigning) {
                 signingConfig = signingConfigs.getByName("release")

@@ -14,9 +14,11 @@ Tekli ürünler yalnızca ilgili tasarımı açar. Kalıcı Premium tüm tasarı
 
 ## Google Mobile Ads denemesi
 
-Android, Google'ın örnek uygulama kimliğini ve test birimlerini kullanır. Üst banner `ca-app-pub-3940256099942544/6300978111`, ödüllü reklam `ca-app-pub-3940256099942544/5224354917`. Test gösterimleri gelir üretmez. Yayından önce AdMob uygulama ve reklam kimliklerini, izin akışını, hedef kitleyi ve gizlilik beyanlarını gözden geçirin.
+Android, Google Mobile Ads'in resmi örnek uygulama kimliğini (`ca-app-pub-3940256099942544~3347511713`) ve test birimlerini kullanır: sabit uyarlanabilir (anchored adaptive) üst banner `ca-app-pub-3940256099942544/9214589741`, ödüllü reklam `ca-app-pub-3940256099942544/5224354917`. Test gösterimleri gelir üretmez.
 
-Destek penceresi kalpten veya Ayarlar’dan açılır. İkinci aşamadan itibaren model değişimlerinde de görünür. Atlamak ilerlemeyi engellemez. Tamamlanan video 30 dakika boyunca reklamları ve destek isteklerini kapatır. Ödül kalıcı ürün içermez.
+Destek penceresi kalpten veya Ayarlar’dan açılır; ikinci aşamadan itibaren model değişimlerinde de görünür ve atlamak ilerlemeyi engellemez. 30 dakikalık geçici premium (reklamların ve destek isteklerinin kapanması) yalnızca ödül kazanılıp reklam kapatıldığında verilir; kalıcı ürün içermez.
+
+Yayın derlemesinde (release) üç parametrenin birlikte verilmesi gerekir: `--dart-define=ADMOB_APP_ID=... --dart-define=ADMOB_BANNER_ID=... --dart-define=ADMOB_REWARDED_ID=...`. Debug/profile derlemelerinde canlı kimlik kullanmayın. Yayından önce Play/AdMob izin (consent), gizlilik ve yaş kontrollerini gözden geçirin.
 
 ## Google Play kurulumu
 
