@@ -116,12 +116,12 @@ void main() {
       await tap('menu_settings_button');
       await tap('menu_shop');
       final shop = StudioScope.read(tester.element(find.byType(ShopScreen)));
-      await tap('category_badge');
-      await tap('shop_badgeCrown');
+      await tap('category_bundle');
+      await tap('shop_signatureBadge');
       expect(shop.hasTests, isFalse);
       await tap('shop_test_buy');
       await tap('shop_apply_purchase');
-      expect(shop.badge, Studio.badgeCrown);
+      expect(shop.badge, Studio.signatureBadge);
       expect(shop.hasBundle, isFalse);
       await tap('shop_reset_tests');
       expect(shop.hasTests, isFalse);

@@ -38,9 +38,9 @@ class SettingsScreen extends StatelessWidget {
       ShareParams(
         text: context.tr(
           '$appTitle ile 3B bulmacalar çöz! '
-              'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram',
+              'Kendi kupanı inşa et: https://github.com/qpvale34/Nanogram/tree/hekzegram2',
           'Solve 3D puzzles in $appTitle! '
-              'Build your own trophy: https://github.com/qpvale34/Nanogram',
+              'Build your own trophy: https://github.com/qpvale34/Nanogram/tree/hekzegram2',
         ),
         subject: appTitle,
       ),

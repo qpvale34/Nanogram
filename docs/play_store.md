@@ -1,6 +1,6 @@
-# Nanogram 3D · Google Play hazırlığı
+# Hekzagram 3D · Google Play hazırlığı
 
-Android uygulama kimliği ve ad alanı `com.nanogram3d.app`. Eski paketle aynı telefonda ayrı kurulur. Android eski paketin kayıtlarını yeni uygulamaya otomatik taşımaz.
+Android uygulama kimliği `com.nanogram3d.hex2`. Eski paketle aynı telefonda ayrı kurulur. Android eski paketin kayıtlarını yeni uygulamaya otomatik taşımaz.
 
 ## Telefon testi
 
@@ -26,7 +26,7 @@ Canlı reklam öncesinde kendi AdMob uygulama ve birim kimliklerinizi tanımlay�
 ## Yayından önce tamamlanacaklar
 
 - Mağaza simgesi [icon.png](play/icon.png) 512 × 512 piksel. Özellik görselini ve gerçek cihaz ekran görüntülerini ekleyin. [Türkçe mağaza metnini](play/magaza-tr.md) yayın sürümüne göre kontrol edin.
-- Mağaza sayfası açıldığında Ayarlar → Paylaş bağlantısını `https://play.google.com/store/apps/details?id=com.nanogram3d.app` olarak güncelleyin.
+- Mağaza sayfası açıldığında Ayarlar → Paylaş bağlantısını `https://play.google.com/store/apps/details?id=com.nanogram3d.hex2` olarak güncelleyin.
 - [Gizlilik taslağını](play/gizlilik-tr.md) yayın sürümündeki SDK'lar ve ödeme akışına göre güncelleyin. Gizlilik politikası için `https://example.com/privacy-policy`, destek için `https://example.com/support` geçici adreslerini gerçek sayfalarla değiştirin. İletişim e-postasını doğrulayın.
 - Tekli ürünleri, kalıcı paketi, bekleyen ödeme ve iade akışlarını Google Play lisans test hesabıyla sınayın.
 - Veri güvenliği, uygulama erişimi, reklam beyanı, içerik derecelendirmesi ve hedef kitle formlarını yayımlanan sürüme göre doldurun. Denetim için Play'in uygulama erişimi bölümünde yönerge verin.

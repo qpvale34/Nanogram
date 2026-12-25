@@ -1,10 +1,15 @@
-# Nanogram 3D mağazası
+# Hekzagram 3D mağazası
 
-Premium Shop, Ayarlar’da ve iki oyunun üst çubuğundaki elmas simgesinde bulunur. Her tasarım iki oyunda da kullanılabilir. Klasik sahne, masa ve saat ücretsizdir. Oyuncu her kategoriyi ayrı seçer.
+Premium Shop, Ayarlar’da ve oyunun üst çubuğundaki elmas simgesinde bulunur. Bu uygulamanın 28 tasarımı ve satın alımları kendi paketine bağlıdır.
+
+![Özel koleksiyon](play/collection.png)
+
+ Klasik sahne, masa ve saat ücretsizdir. Oyuncu her kategoriyi ayrı seçer.
 
 | Ürün | Google Play ürün kimlikleri |
 | --- | --- |
 | Kalıcı Premium ve tüm tasarımlar | `premium_unlock` |
+| Turkuaz Hisar, Pirinç Şahin, Yüzen Pagoda, Yıldız Gözlemevi | `hex_fortress`, `hex_falcon`, `hex_pagoda`, `hex_observatory` |
 | Kuzey Işıkları, Gün Batımı, Satürn | `studio_aurora`, `studio_sunset`, `studio_cosmos` |
 | Mercan Resifi, Ay Ormanı, Lav Vadisi | `studio_reef`, `studio_forest`, `studio_volcano` |
 | Karbon, Bakır, Yeşim masalar | `bench_carbon`, `bench_copper`, `bench_jade` |
@@ -29,7 +34,7 @@ Kimlik girilmezse yayın derlemesinde de örnek reklamlar çalışır. Canlı re
 
 ## Google Play kurulumu
 
-1. Play Console’da `com.nanogram3d.app` için yukarıdaki 25 kimlikle tek seferlik ürünler oluşturun. Her ürün için tek satın alma seçeneği, fiyat ve bölgeleri tanımlayıp etkinleştirin.
+1. Play Console’da `com.nanogram3d.hex2` için yukarıdaki 29 kimlikle tek seferlik ürünler oluşturun. Her ürün için tek satın alma seçeneği, fiyat ve bölgeleri tanımlayıp etkinleştirin.
 2. Uygulamanın Play Console para kazanma ayarlarından Base64 biçimindeki **herkese açık RSA lisans anahtarını** alın. [strings.xml](../android/app/src/main/res/values/strings.xml) içindeki `play_license_key` değerine ekleyin. Özel anahtar veya servis hesabı bilgisi girmeyin. Değer boşken önizlemeler çalışır ve ödeme kapalı kalır.
 3. İmzalı AAB’yi dahili test kanalına yükleyin. Google hesabını hem kanalın test grubuna hem lisans test kullanıcılarına ekleyin. Uygulamayı bu hesapla Play Store’dan yükleyin.
 4. Google Play test kartlarıyla başarılı, iptal edilen, reddedilen ve gecikmeli ödemeleri sınayın. İki moddan da mağazayı açın. İptalde kilit kalmalı, onaydan sonra teşekkür penceresi açılmalı. Uygulamayı tekrar yükleyip aynı hesapla **Satın almaları geri yükle** seçeneğini deneyin. İade sonrası başarılı sorguda erişim kalkmalı.
