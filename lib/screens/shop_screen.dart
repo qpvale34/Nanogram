@@ -1,6 +1,4 @@
-import 'premium_access.dart';
-import '../widgets/studio_details.dart';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
@@ -9,6 +7,9 @@ import '../services/game_feedback.dart';
 import '../services/studio_shop.dart';
 import '../viewer/glb_3d_viewer.dart';
 import '../widgets/studio_art.dart';
+import '../widgets/studio_collectible.dart';
+import '../widgets/studio_details.dart';
+import 'premium_access.dart';
 
 extension on Studio {
   String title(BuildContext c) => switch (this) {
@@ -19,34 +20,65 @@ extension on Studio {
     Studio.volcano => c.tr('Lav Vadisi', 'Lava Valley'),
     Studio.reef => c.tr('Mercan Resifi', 'Coral Reef'),
     Studio.forest => c.tr('Ay Ormanı', 'Moon Forest'),
-    Studio.clockStandard => c.tr('Klasik saat', 'Classic clock'),
-    Studio.clockGold => c.tr('Altın saat', 'Gold clock'),
-    Studio.clockIce => c.tr('Buz saati', 'Ice clock'),
-    Studio.clockNeon => c.tr('Neon saat', 'Neon clock'),
-    Studio.benchStandard => c.tr('Klasik masa', 'Classic bench'),
-    Studio.benchJade => c.tr('Yeşim masa', 'Jade bench'),
-    Studio.benchCopper => c.tr('Bakır masa', 'Copper bench'),
-    Studio.benchCarbon => c.tr('Karbon masa', 'Carbon bench'),
+    Studio.clockStandard => c.tr('Klasik Saat', 'Classic Clock'),
+    Studio.clockGold => c.tr('Altın Saat', 'Gold Clock'),
+    Studio.clockIce => c.tr('Buz Saat', 'Ice Clock'),
+    Studio.clockNeon => c.tr('Neon Saat', 'Neon Clock'),
+    Studio.benchStandard => c.tr('Klasik Masa', 'Classic Bench'),
+    Studio.benchJade => c.tr('Yeşim Masa', 'Jade Bench'),
+    Studio.benchCopper => c.tr('Bakır Masa', 'Copper Bench'),
+    Studio.benchCarbon => c.tr('Karbon Masa', 'Carbon Bench'),
+    Studio.badgeNone => c.tr('Rozet Yok', 'No Badge'),
+    Studio.badgeCrown => c.tr('Taç Rozeti', 'Crown Badge'),
+    Studio.badgePhoenix => c.tr('Anka Rozeti', 'Phoenix Badge'),
+    Studio.badgeKnight => c.tr('Şövalye Rozeti', 'Knight Badge'),
+    Studio.badgePanda => c.tr('Panda Rozeti', 'Panda Badge'),
+    Studio.buddyNone => c.tr('Yoldaş Yok', 'No Buddy'),
+    Studio.buddyRobot => c.tr('Robot Yoldaş', 'Robot Buddy'),
+    Studio.buddyCat => c.tr('Kedi Yoldaş', 'Cat Buddy'),
+    Studio.buddyOwl => c.tr('Baykuş Yoldaş', 'Owl Buddy'),
+    Studio.buddyDragon => c.tr('Ejderha Yoldaş', 'Dragon Buddy'),
+    Studio.relicNone => c.tr('Yadigar Yok', 'No Relic'),
+    Studio.relicLantern => c.tr('Fener Yadigarı', 'Lantern Relic'),
+    Studio.relicShip => c.tr('Gemi Yadigarı', 'Ship Relic'),
+    Studio.relicCrystal => c.tr('Kristal Yadigarı', 'Crystal Relic'),
+    Studio.relicPlanet => c.tr('Gezegen Yadigarı', 'Planet Relic'),
     Studio.bundle => c.tr('Kalıcı Premium', 'Permanent Premium'),
   };
+
   Color get accent => switch (this) {
     Studio.classic => const Color(0xff73e2ff),
     Studio.aurora => const Color(0xff64faca),
     Studio.sunset => const Color(0xffffba82),
     Studio.cosmos => const Color(0xffceacff),
-    Studio.forest || Studio.benchJade => const Color(0xff83efc1),
+    Studio.forest => const Color(0xff83efc1),
     Studio.volcano || Studio.benchCopper => const Color(0xffff9874),
-    Studio.clockGold || Studio.bundle => const Color(0xffffd075),
+    Studio.clockGold || Studio.bundle => const Color(0xffffd875),
+    Studio.badgeCrown => const Color(0xffffd875),
+    Studio.badgePhoenix => const Color(0xffff8a65),
+    Studio.badgeKnight => const Color(0xff90caf9),
+    Studio.badgePanda => const Color(0xffa5d6a7),
+    Studio.buddyRobot => const Color(0xff80deea),
+    Studio.buddyCat => const Color(0xffffcc80),
+    Studio.buddyOwl => const Color(0xffce93d8),
+    Studio.buddyDragon => const Color(0xffef9a9a),
+    Studio.relicLantern => const Color(0xffffe082),
+    Studio.relicShip => const Color(0xff81d4fa),
+    Studio.relicCrystal => const Color(0xffb39ddb),
+    Studio.relicPlanet => const Color(0xff80cbc4),
+    Studio.benchJade => const Color(0xff83efc1),
     _ => const Color(0xff73e2ff),
   };
 }
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
+
   static Future<void> open(BuildContext context) async {
     GameFeedback.button(context);
-    await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ShopScreen()));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ShopScreen()),
+    );
   }
 
   @override
@@ -62,7 +94,7 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     shop = StudioScope.read(context);
-    shop.addListener(_success);
+    shop.addListener(_announce);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) shop.refresh(prices: true);
     });
@@ -70,20 +102,17 @@ class _ShopScreenState extends State<ShopScreen> {
 
   @override
   void dispose() {
-    shop.removeListener(_success);
+    shop.removeListener(_announce);
     super.dispose();
   }
 
-  Future<void> _success() async {
+  Future<void> _announce() async {
     final item = shop.purchased;
-    if (item == null ||
-        !shop.owns(item) ||
-        ModalRoute.of(context)?.isCurrent != true) {
-      return;
-    }
+    if (item == null || !mounted || !shop.owns(item)) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     shop.purchased = null;
     if (item == Studio.bundle) {
-      await PremiumAccess.showSuccess(context, purchase: true);
+      await PremiumAccess.showSuccess(context, test: shop.testPremium);
       return;
     }
     final use = await showDialog<bool>(
@@ -97,7 +126,7 @@ class _ShopScreenState extends State<ShopScreen> {
         title: Text(c.tr('Satın alma tamamlandı', 'Purchase complete')),
         content: Text(
           c.tr(
-            'Teşekkürler! ${item.title(c)} temasını artık iki oyunda da kullanabilirsin.',
+            'Teşekkürler! ${item.title(c)} artık iki oyunda da kullanılabilir.',
             'Thank you! You can now use ${item.title(c)} in both games.',
           ),
         ),
@@ -146,50 +175,138 @@ class _ShopScreenState extends State<ShopScreen> {
     ),
   };
 
-  Future<void> _buy(Studio item, String price) async {
+  Widget _preview(Studio item) {
+    if (item.kind == StudioKind.scene) {
+      return CustomPaint(
+        painter: StudioArt(item),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 120,
+            child: TrophyThumbnail(
+              assetPath: kBuiltInPuzzles.first.glbAssetPath,
+            ),
+          ),
+        ),
+      );
+    }
+    if (item.kind == StudioKind.badge ||
+        item.kind == StudioKind.buddy ||
+        item.kind == StudioKind.relic) {
+      return Center(
+        child: SizedBox.square(
+          dimension: 88,
+          child: item.free ? const Icon(Icons.block_rounded,color:Colors.white54) : StudioCollectible(item: item),
+        ),
+      );
+    }
+    return Center(child: StudioDetailPreview(item: item));
+  }
+
+  Future<void> _buy(Studio item, String? price) async {
     final bundle = item == Studio.bundle;
-    final confirmed = await showDialog<bool>(
+    final priceText = price ?? context.tr('Test · ₺${bundle ? 249 : 19}', 'Test · TRY ${bundle ? 249 : 19}');
+    final action = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         icon: Icon(Icons.diamond_rounded, color: item.accent, size: 36),
         title: Text(item.title(c)),
         content: SingleChildScrollView(
-          child: Text(
-            bundle
-                ? c.tr(
-                    'Kalıcı reklamsız oyun ve 12 tasarım. ${shop.remaining} yeni tasarım açılacak. Önceki satın alımlar paket fiyatını düşürmez.\n\nTek ödeme · $price',
-                    'Permanent ad-free play and 12 designs. ${shop.remaining} new designs will unlock. Earlier purchases do not reduce the price.\n\nOne-time payment · $price',
-                  )
-                : c.tr(
-                    'Bu tasarımı iki oyunda da kullanabilirsin. Premium ayrıca satılır.\n\nTek ödeme · $price',
-                    'Use this design in both games. Premium sold separately.\n\nOne-time payment · $price',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 112,
+                width: double.infinity,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: ColoredBox(
+                    color: const Color(0xff1a2031),
+                    child: bundle
+                        ? Center(
+                            child: Icon(
+                              Icons.diamond_rounded,
+                              color: item.accent,
+                              size: 56,
+                            ),
+                          )
+                        : _preview(item),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                bundle
+                    ? c.tr(
+                        'Kalıcı reklamsız oyun ve 24 tasarım. ${shop.remaining} yeni tasarım açılacak. Önceki satın alımlar paket fiyatını düşürmez.\n\nTek ödeme · $priceText',
+                        'Permanent ad-free play and 24 designs. ${shop.remaining} new designs will unlock. Earlier purchases do not reduce the price.\n\nOne-time payment · $priceText',
+                      )
+                    : c.tr(
+                        'Bu tasarımı iki oyunda da kullanabilirsin. Premium ayrıca satılır.\n\nTek ödeme · $priceText',
+                        'Use this design in both games. Premium sold separately.\n\nOne-time payment · $priceText',
+                      ),
+              ),
+              if (!kReleaseMode) ...[
+                const SizedBox(height: 8),
+                Text(
+                  c.tr(
+                    'Test satın alma yalnızca geliştirme içindir, ücret alınmaz.',
+                    'Test purchase is for development only, no charges apply.',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xff9ee8ff),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c, false),
+            onPressed: () => Navigator.pop(c),
             child: Text(c.tr('İptal', 'Cancel')),
           ),
-          FilledButton(
-            key: const ValueKey('confirm_buy'),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(c.tr('Google Play’e geç', 'Continue to Google Play')),
-          ),
+          if (!kReleaseMode)
+            OutlinedButton.icon(
+              key: const ValueKey('shop_test_buy'),
+              onPressed: () => Navigator.pop(c, 'test'),
+              icon: const Icon(Icons.science_outlined, size: 18),
+              label: Text(c.tr('Test alımı · ₺${bundle ? 249 : 19}', 'Test · TRY ${bundle ? 249 : 19}')),
+            ),
+          if (price != null)
+            FilledButton(
+              key: const ValueKey('confirm_buy'),
+              onPressed: () => Navigator.pop(c, 'play'),
+              child: Text(c.tr('Google Play’e geç', 'Continue to Google Play')),
+            ),
         ],
       ),
     );
-    if (mounted && confirmed == true) await shop.buy(item, price);
+    if (!mounted) return;
+    if (action == 'play' && price != null) {
+      await shop.buy(item, price);
+    } else if (action == 'test' && !kReleaseMode) {
+      await shop.testBuy(item);
+    }
   }
 
   Widget _bundle(BuildContext c) {
     final price = shop.price(Studio.bundle);
     final owned = shop.hasBundle;
+    final canOpen =
+        !owned &&
+        !shop.busy &&
+        !shop.blocked(Studio.bundle) &&
+        (price != null || !kReleaseMode);
     final label = owned
         ? c.tr('Aktif', 'Active')
         : shop.pending(Studio.bundle)
         ? c.tr('Bekliyor', 'Pending')
-        : price ?? c.tr('Yakında', 'Coming soon');
+        : price ??
+              (!kReleaseMode
+                  ? c.tr('Test', 'Test')
+                  : c.tr('Yakında', 'Coming soon'));
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -221,8 +338,8 @@ class _ShopScreenState extends State<ShopScreen> {
           const SizedBox(height: 6),
           Text(
             c.tr(
-              'Reklamsız oyun • 6 sahne, 3 masa, 3 saat',
-              'Ad-free play • 6 scenes, 3 benches, 3 clocks',
+              'Reklamsız oyun • 24 tasarım (6 sahne, 3 masa, 3 saat, 4 rozet, 4 yoldaş, 4 yadigar)',
+              'Ad-free play • 24 designs (6 scenes, 3 benches, 3 clocks, 4 badges, 4 buddies, 4 relics)',
             ),
           ),
           const SizedBox(height: 10),
@@ -230,13 +347,7 @@ class _ShopScreenState extends State<ShopScreen> {
             width: double.infinity,
             child: FilledButton(
               key: const ValueKey('shop_bundle'),
-              onPressed:
-                  owned ||
-                      shop.busy ||
-                      shop.blocked(Studio.bundle) ||
-                      price == null
-                  ? null
-                  : () => _buy(Studio.bundle, price),
+              onPressed: canOpen ? () => _buy(Studio.bundle, price) : null,
               style: FilledButton.styleFrom(
                 backgroundColor: Studio.bundle.accent,
                 foregroundColor: Colors.black,
@@ -260,6 +371,26 @@ class _ShopScreenState extends State<ShopScreen> {
     appBar: AppBar(
       title: const Text('Premium Shop'),
       actions: [
+        if (!kReleaseMode)
+          ListenableBuilder(
+            listenable: shop,
+            builder: (context, _) => shop.hasTests
+                ? IconButton(
+                    key: const ValueKey('shop_reset_tests'),
+                    tooltip: context.tr(
+                      'Test satın almaları temizle',
+                      'Clear test purchases',
+                    ),
+                    icon: const Icon(Icons.cleaning_services_outlined),
+                    onPressed: shop.busy
+                        ? null
+                        : () {
+                            GameFeedback.button(context);
+                            shop.clearTests();
+                          },
+                  )
+                : const SizedBox.shrink(),
+          ),
         IconButton(
           key: const ValueKey('restore_studios'),
           tooltip: context.tr('Satın almaları geri yükle', 'Restore purchases'),
@@ -311,33 +442,35 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
                       for (final (kind, title) in [
                         (StudioKind.scene, context.tr('Sahne', 'Scene')),
                         (StudioKind.bench, context.tr('Masa', 'Bench')),
                         (StudioKind.clock, context.tr('Saat', 'Clock')),
+                        (StudioKind.badge, context.tr('Rozet', 'Badge')),
+                        (StudioKind.buddy, context.tr('Yoldaş', 'Buddy')),
+                        (StudioKind.relic, context.tr('Yadigar', 'Relic')),
                       ])
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: TextButton(
-                              key: ValueKey('category_${kind.name}'),
-                              style: TextButton.styleFrom(
-                                backgroundColor: section == kind
-                                    ? const Color(0xff75e4fa)
-                                    : const Color(0xff153047),
-                                foregroundColor: section == kind
-                                    ? Colors.black
-                                    : Colors.white,
-                              ),
-                              onPressed: () {
-                                GameFeedback.button(context);
-                                setState(() => section = kind);
-                              },
-                              child: Text(title),
-                            ),
+                        ChoiceChip(
+                          key: ValueKey('category_${kind.name}'),
+                          label: Text(title),
+                          selected: section == kind,
+                          selectedColor: const Color(0xff75e4fa),
+                          backgroundColor: const Color(0xff153047),
+                          labelStyle: TextStyle(
+                            color: section == kind
+                                ? Colors.black
+                                : Colors.white,
+                            fontWeight: FontWeight.w600,
                           ),
+                          showCheckmark: false,
+                          onSelected: (_) {
+                            GameFeedback.button(context);
+                            setState(() => section = kind);
+                          },
                         ),
                     ],
                   ),
@@ -359,7 +492,8 @@ class _ShopScreenState extends State<ShopScreen> {
     final available =
         !active &&
         !shop.busy &&
-        (owned || (!shop.blocked(item) && price != null));
+        (owned ||
+            (!shop.blocked(item) && (price != null || !kReleaseMode)));
     final label = active
         ? c.tr('Seçili', 'Active')
         : owned
@@ -367,7 +501,9 @@ class _ShopScreenState extends State<ShopScreen> {
         : pending
         ? c.tr('Bekliyor', 'Pending')
         : price == null
-        ? c.tr('Önizleme', 'Preview')
+        ? (!kReleaseMode
+              ? c.tr('Test Satın Al', 'Test Buy')
+              : c.tr('Önizleme', 'Preview'))
         : c.tr('Satın al · $price', 'Buy · $price');
     return Container(
       margin: const EdgeInsets.only(top: 16),
@@ -388,19 +524,7 @@ class _ShopScreenState extends State<ShopScreen> {
             child: RepaintBoundary(
               child: ColoredBox(
                 color: const Color(0xff1a2031),
-                child: item.kind != StudioKind.scene
-                    ? Center(child: StudioDetailPreview(item: item))
-                    : CustomPaint(
-                        painter: StudioArt(item),
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: 120,
-                            child: TrophyThumbnail(
-                              assetPath: kBuiltInPuzzles.first.glbAssetPath,
-                            ),
-                          ),
-                        ),
-                      ),
+                child: _preview(item),
               ),
             ),
           ),
@@ -443,7 +567,7 @@ class _ShopScreenState extends State<ShopScreen> {
                           restored = false;
                           if (owned) {
                             shop.select(item);
-                          } else if (price != null) {
+                          } else {
                             _buy(item, price);
                           }
                         }

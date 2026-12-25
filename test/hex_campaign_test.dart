@@ -289,4 +289,22 @@ void main() {
       expect(find.textContaining('Senin skorun'), findsNothing);
     },
   );
+
+  testWidgets('ScorePreview renders completed hex model preview', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ScorePreview(
+          player: 'ADA',
+          modelId: blueprints.first.id,
+          title: 'Structure Complete!',
+          score: 950,
+          seconds: 30,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(ScoreCard), findsOneWidget);
+    expect(find.byType(Glb3DViewer), findsOneWidget);
+    expect(find.byKey(const ValueKey('send_score')), findsOneWidget);
+  });
 }

@@ -3,7 +3,9 @@ import 'shop_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../services/premium_pass.dart';
-import '../services/sample_ads.dart';
+import '../services/studio_shop.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/language.dart';
 import '../services/game_audio.dart';
@@ -19,18 +21,17 @@ class PremiumAccess {
   static Future<bool> request(
     BuildContext context, {
     required PremiumPass pass,
-    required Future<RewardResult> Function()? watchAd,
   }) async {
     if (!pass.active) {
       final granted = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass, watchAd)),
+        MaterialPageRoute<bool>(builder: (_) => _UnlockPage(pass)),
       );
       if (granted != true) return pass.active;
       if (!context.mounted) return true;
-      await showSuccess(context, purchase: pass.permanent);
+      await showSuccess(context, test: StudioScope.read(context).testPremium);
     } else {
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => _ActivePremiumPage(pass)),
+        MaterialPageRoute<void>(builder: (_) => const _ActivePremiumPage()),
       );
       return pass.active;
     }
@@ -39,8 +40,7 @@ class PremiumAccess {
 
   static Future<void> showSuccess(
     BuildContext context, {
-    bool purchase = false,
-    bool renewal = false,
+    bool test = false,
   }) async {
     GameAudio.play('win_chimes');
     final reduced =
@@ -67,11 +67,7 @@ class PremiumAccess {
                 ),
                 SizedBox(height: 144, child: GoldenHeart(autoRotate: !reduced)),
                 Text(
-                  purchase
-                      ? ctx.tr('Satın alma başarılı!', 'Purchase successful!')
-                      : renewal
-                      ? ctx.tr('Premium yenilendi!', 'Premium renewed!')
-                      : ctx.tr('Ödülünü kazandın!', 'You earned a reward!'),
+                  test ? ctx.tr('Test Premium açıldı', 'Test Premium enabled') : ctx.tr('Satın alma başarılı!', 'Purchase successful!'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
@@ -81,15 +77,10 @@ class PremiumAccess {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  purchase
-                      ? ctx.tr(
-                          'Kalıcı Premium açıldı. 12 tasarım artık senin. İki oyunda da reklamlar ve destek istekleri kapalı.',
-                          'Permanent Premium includes all 12 designs, no ads and no support prompts.',
-                        )
-                      : ctx.tr(
-                          'İki oyunda da reklamlar ve destek istekleri 30 dakika kapalı.',
-                          'Enjoy 30 minutes without ads or support prompts in both games.',
-                        ),
+                  ctx.tr(
+                      '24 tasarım açıldı. İki oyunda da reklamlar ve destek istekleri kapalı.',
+                      'All 24 designs unlocked. No ads or support prompts in either game.',
+                    ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xffc4dceb)),
                 ),
@@ -223,8 +214,8 @@ class _BenefitsCard extends StatelessWidget {
             'Permanent Premium bundle',
           ),
           text: context.tr(
-            '6 sahne, 3 masa ve 3 saat. Tasarımlar yalnızca satın alınan pakete dahildir.',
-            '6 scenes, 3 benches and 3 clocks. Designs are included only in the purchased bundle.',
+            '6 sahne, 3 masa, 3 saat, 4 rozet, 4 yoldaş ve 4 yadigâr.',
+            '6 scenes, 3 benches, 3 clocks, 4 badges, 4 buddies and 4 relics.',
           ),
         ),
       ],
@@ -277,98 +268,36 @@ class _BenefitRow extends StatelessWidget {
 }
 
 class _ActivePremiumPage extends StatelessWidget {
-  const _ActivePremiumPage(this.pass);
-  final PremiumPass pass;
-
+  const _ActivePremiumPage();
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: pass,
-    builder: (context, _) => pass.active
-        ? _PremiumScaffold(
-            title: 'Premium',
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  height: 112,
-                  child: GoldenHeart(autoRotate: false),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr('PREMIUM AKTİF', 'PREMIUM ACTIVE'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: _gold,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  pass.permanent
-                      ? context.tr(
-                          'Kalıcı Premium ile iki oyun da reklamsız.',
-                          'Permanent Premium removes ads in both games.',
-                        )
-                      : context.tr(
-                          'Premium süren bitene kadar iki oyun da reklamsız.',
-                          'Both games are ad-free until your pass expires.',
-                        ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 20),
-                if (!pass.permanent)
-                  StreamBuilder<int>(
-                    stream: Stream.periodic(
-                      const Duration(seconds: 1),
-                      (i) => i,
-                    ),
-                    builder: (context, _) {
-                      final seconds = (pass.remaining.inMilliseconds / 1000)
-                          .ceil()
-                          .clamp(0, 1800);
-                      final time =
-                          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-                      return Text(
-                        context.tr('Kalan süre  $time', 'Time left  $time'),
-                        style: const TextStyle(
-                          color: _gold,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      );
-                    },
-                  ),
-                const SizedBox(height: 12),
-                const _BenefitsCard(),
-                const SizedBox(height: 24),
-                NeonMenuButton(
-                  key: const ValueKey('premium_done'),
-                  label: context.tr('TAMAM', 'OK'),
-                  icon: Icons.check_rounded,
-                  highlighted: true,
-                  neonColor: _gold,
-                  onTap: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          )
-        : _PremiumScaffold(
-            title: 'Premium',
-            child: Text(
-              context.tr(
-                'Premium süren doldu.',
-                'Your Premium pass has expired.',
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final shop = StudioScope.maybeOf(context);
+    return _PremiumScaffold(
+      title: context.tr('PREMIUM AKTİF','PREMIUM ACTIVE'),
+      child: Column(mainAxisSize: MainAxisSize.min,children:[
+        const SizedBox(height:128,child: GoldenHeart(autoRotate:false)),
+        const _BenefitsCard(),
+        const SizedBox(height:14),
+        if (!kReleaseMode && shop != null && shop.testPremium)
+          OutlinedButton.icon(
+            key: const ValueKey('test_premium_exit'),
+            icon: const Icon(Icons.logout_rounded),
+            label:Text(context.tr('Test Premium’dan çık','Exit test Premium')),
+            onPressed: () async {
+              await shop.exitTestPremium();
+              if(context.mounted) Navigator.pop(context);
+            },
           ),
-  );
+        NeonMenuButton(key: const ValueKey('premium_done'),
+          label:context.tr('TAMAM','OK'),icon:Icons.check_rounded,neonColor:_gold,
+          highlighted:true,onTap:()=>Navigator.pop(context)),
+      ]));
+  }
 }
 
 class _UnlockPage extends StatefulWidget {
-  const _UnlockPage(this.pass, this.watchAd);
+  const _UnlockPage(this.pass);
   final PremiumPass pass;
-  final Future<RewardResult> Function()? watchAd;
   @override
   State<_UnlockPage> createState() => _UnlockPageState();
 }
@@ -410,36 +339,31 @@ class _UnlockPageState extends State<_UnlockPage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _watch() async {
-    if (_busy) return;
-    GameFeedback.button(context);
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  String _code = '';
+  Future<void> _test() async {
+    if (kReleaseMode || _busy) return;
+    if (_code != '123456') {
+      setState(() => _error = context.tr('Kod hatalı.', 'Incorrect code.'));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    final shop = StudioScope.read(context);
     try {
-      final result = await widget.watchAd?.call() ?? RewardResult.unavailable;
-      if (result == RewardResult.earned) {
-        await widget.pass.grantReward();
-        if (mounted) Navigator.pop(context, true);
+      await shop.testBuy(Studio.bundle);
+      shop.purchased = null;
+      if (!mounted) return;
+      if (shop.testPremium) {
+        Navigator.pop(context,true);
         return;
       }
-      if (!mounted) return;
-      _error = result == RewardResult.skipped
-          ? context.tr(
-              'Reklam tamamlanmadı. Premium açılmadı.',
-              'Ad not completed. Premium was not activated.',
-            )
-          : context.tr(
-              'Reklam yüklenemedi. Daha sonra tekrar dene.',
-              'Ad unavailable. Please try again later.',
-            );
     } catch (_) {
-      if (mounted) {
-        _error = context.tr('Ödül kaydedilemedi.', 'Could not save reward.');
-      }
+      // Leave the form open for a retry.
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) setState(() {
+      _busy = false;
+      _error = context.tr('Test açılamadı.', 'Test unavailable.');
+    });
   }
 
   @override
@@ -467,31 +391,6 @@ class _UnlockPageState extends State<_UnlockPage> {
           const SizedBox(height: 16),
           const _BenefitsCard(),
           const SizedBox(height: 20),
-          NeonMenuButton(
-            key: const ValueKey('premium_reward'),
-            label: _busy
-                ? context.tr('YÜKLENİYOR…', 'LOADING…')
-                : context.tr(
-                    'REKLAM İZLE • 30 DK PREMIUM',
-                    'WATCH AD • 30 MIN PREMIUM',
-                  ),
-            icon: Icons.ondemand_video_rounded,
-            neonColor: _gold,
-            highlighted: true,
-            onTap: _watch,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _error ??
-                context.tr(
-                  'Ödüllü reklamı tamamla. İki oyunda 30 dakika Premium kazan.',
-                  'Complete the rewarded ad for 30 minutes of Premium in both games.',
-                ),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _error == null ? Colors.white70 : _gold),
-          ),
-          const SizedBox(height: 18),
-          const Divider(),
           ListTile(
             key: const ValueKey('premium_purchase'),
             enabled: !_busy,
@@ -514,6 +413,24 @@ class _UnlockPageState extends State<_UnlockPage> {
                     ),
             ),
           ),
+          if (!kReleaseMode && widget.pass.store == null) ...[
+            const Divider(),
+            TextField(
+              key: const ValueKey('premium_code'),
+              enabled: !_busy,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly,LengthLimitingTextInputFormatter(6)],
+              obscureText:true,
+              onChanged:(text)=>_code=text,
+              onSubmitted:(_)=>_test(),
+              decoration:InputDecoration(prefixIcon:const Icon(Icons.science_outlined),
+                labelText:context.tr('Geliştirici test kodu','Developer test code')),
+            ),
+            OutlinedButton(key:const ValueKey('premium_submit'),
+              onPressed:_busy ? null : _test,
+              child:Text(context.tr('Test Premium’u aç','Enable test Premium'))),
+          ],
+          if (_error != null) Text(_error!,style:const TextStyle(color:_gold)),
           const SizedBox(height: 8),
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context, false),

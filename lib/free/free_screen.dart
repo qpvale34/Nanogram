@@ -721,6 +721,19 @@ class _FreeScreenState extends State<FreeScreen> with WidgetsBindingObserver {
           : () => next == null
                 ? _pauseFor(_library)
                 : _pauseFor(() => _chooseModel(next)),
+      onShare: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ScorePreview(
+            player: '',
+            modelId: widget.modelId ?? '',
+            title: newStage
+                ? context.tr('Stage Tamamlandı!', 'Stage Complete!')
+                : context.tr('Yapı Tamamlandı!', 'Structure Complete!'),
+            score: run.score,
+            seconds: run.seconds,
+          ),
+        ),
+      ),
       nextLabel: _wonAll
           ? context.tr('Kupayı Kaldır', 'Lift the Cup')
           : next == null

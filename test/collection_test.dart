@@ -11,7 +11,7 @@ import 'still_menu.dart';
 void main() {
   stillMenu();
   testWidgets(
-    'Premium Shop bundle grants 12 items and revocation preserves individual purchases',
+    'Premium Shop bundle grants 24 items and revocation preserves individual purchases',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -37,7 +37,7 @@ void main() {
       addTearDown(pass.dispose);
       shop.addListener(() => pass.syncBundle(shop.hasBundle));
       await shop.refresh(prices: true);
-      expect(shop.remaining, 11);
+      expect(shop.remaining, 23);
       await shop.buy(Studio.bundle, '₺229');
       expect(buys, 0);
       pending = ['premium_unlock'];
@@ -66,7 +66,7 @@ void main() {
     },
   );
 
-  testWidgets('Support is optional and disappears for rewarded players', (
+  testWidgets('Support is optional and does not grant premium', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -105,17 +105,9 @@ void main() {
     await tap('settings_support');
     await tap('support_watch');
     expect(calls, 2);
-    await tap('premium_done');
-    expect(find.byKey(const ValueKey('settings_support')), findsNothing);
-    final until = (await SharedPreferences.getInstance()).getInt(
-      PremiumPass.key,
-    )!;
-    expect(
-      DateTime.fromMillisecondsSinceEpoch(until)
-          .difference(DateTime.now())
-          .inSeconds,
-      inInclusiveRange(1740, 1800),
-    );
+    expect(find.byKey(const ValueKey('settings_support')), findsOneWidget);
+    expect(find.byKey(const ValueKey('premium_success')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getInt(PremiumPass.key), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

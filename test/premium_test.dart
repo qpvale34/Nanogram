@@ -1,152 +1,135 @@
-import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
-import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
-import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
-import 'package:reklam_getirisi_uygulamasi/widgets/confetti_overlay.dart';
+import 'package:reklam_getirisi_uygulamasi/services/premium_pass.dart';
+import 'package:reklam_getirisi_uygulamasi/services/sample_ads.dart';
+import 'package:reklam_getirisi_uygulamasi/services/studio_shop.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Pass expires exactly 30 minutes after reward across restarts', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'development_premium_v1': true});
-    final pass = PremiumPass(clock: tester.binding.clock.now);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('Legacy ad timestamps grant nothing, only verified Play restores', () async {
+    SharedPreferences.setMockInitialValues({PremiumPass.key: 2999999999999});
+    final store = _FakePremiumStore();
+    final pass = PremiumPass(store:store);
+    addTearDown(pass.dispose);
     await pass.restore();
-    expect(pass.active, isFalse);
-    await pass.grantReward();
-    expect(pass.remaining, const Duration(minutes: 30));
-    await tester.pump(const Duration(minutes: 12));
-    pass.dispose();
-    final restored = PremiumPass(clock: tester.binding.clock.now);
+    expect(pass.active,isFalse);
+    store.nextPurchaseResult = true;
+    expect(await pass.purchase(),isTrue);
+    final restored = PremiumPass(store:store);
+    addTearDown(restored.dispose);
     await restored.restore();
-    expect(restored.remaining, const Duration(minutes: 18));
-    var notified = false;
-    restored.addListener(() => notified = true);
-    await tester.pump(const Duration(minutes: 17, seconds: 59));
-    expect(restored.active, isTrue);
-    await tester.pump(const Duration(seconds: 1));
-    expect(restored.active, isFalse);
-    expect(notified, isTrue);
-    restored.dispose();
+    expect(restored.active,isTrue);
+  });
+  test('Test bundle can be revoked separately from test items', () async {
+    SharedPreferences.setMockInitialValues({});
+    final shop=StudioShop();
+    addTearDown(shop.dispose);
+    expect(shop.remaining,24);
+    await shop.testBuy(Studio.badgePhoenix);
+    await shop.select(Studio.badgePhoenix);
+    await shop.testBuy(Studio.bundle);
+    expect(shop.testPremium,isTrue);
+    await shop.select(Studio.buddyCat);
+    expect(shop.buddy,Studio.buddyCat);
+    await shop.exitTestPremium();
+    expect(shop.testPremium,isFalse);
+    expect(shop.badge,Studio.badgePhoenix);
+    expect(shop.buddy,Studio.buddyNone);
+    await shop.clearTests();
+    expect(shop.hasTests,isFalse);
+    expect(shop.badge,Studio.badgeNone);
   });
 
   testWidgets(
-    'Only an earned reward unlocks Premium, including after restart',
+    'Developer test code unlocks Premium, returns to settings, and test_premium_exit resets only test bundle',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      SharedPreferences.setMockInitialValues({});
-      var result = RewardResult.unavailable;
-      await tester.pumpWidget(Nanogram3DApp(watchAd: () async => result));
+      await tester.pumpWidget(
+        Nanogram3DApp(watchAd: () async => RewardResult.earned),
+      );
       await tester.pump();
-
       await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pumpAndSettle();
 
-      expect(tester.getSize(find.byType(Scaffold).last), const Size(360, 640));
-      expect(find.text('Premium Avantajları'), findsOneWidget);
       expect(find.text('Reklamsız oyun'), findsOneWidget);
       expect(find.text('Kesintisiz ilerleme'), findsOneWidget);
-      expect(find.text('Kalıcı Premium paketi'), findsOneWidget);
-      expect(find.byKey(const ValueKey('premium_code')), findsNothing);
-      expect(
-        tester
-            .widget<ListTile>(find.byKey(const ValueKey('premium_purchase')))
-            .enabled,
-        true,
+
+      await tester.enterText(
+        find.byKey(const ValueKey('premium_code')),
+        '123456',
       );
-      final reward = find.byKey(const ValueKey('premium_reward'));
-      for (final status in [RewardResult.unavailable, RewardResult.skipped]) {
-        result = status;
-        await tester.ensureVisible(reward);
-        await tester.tap(reward);
-        await tester.pumpAndSettle();
-        expect(
-          (await SharedPreferences.getInstance()).containsKey(PremiumPass.key),
-          false,
-        );
-        expect(find.byType(GoldenHeart), findsNothing);
-      }
-      result = RewardResult.earned;
-      await tester.ensureVisible(reward);
-      await tester.tap(reward);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      final submit = find.byKey(const ValueKey('premium_submit'));
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds:450));
 
-      expect(find.byType(GoldenHeart), findsOneWidget);
-      expect(find.byType(ConfettiOverlay), findsOneWidget);
+      expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
       expect(find.text('Teşekkürler!'), findsOneWidget);
-      expect(find.byKey(const ValueKey('premium_done')), findsOneWidget);
+      final done = find.byKey(const ValueKey('premium_done'));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const ValueKey('premium_done')));
-      await tester.tap(find.byKey(const ValueKey('premium_done')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('premium_done')), findsNothing);
-      expect(find.text('PREMIUM AKTİF'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(const Nanogram3DApp());
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
-      await tester.pumpAndSettle();
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(Scaffold).last), const Size(360, 640));
       expect(find.text('PREMIUM AKTİF'), findsOneWidget);
-      expect(find.text('Premium Avantajları'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('premium_done')));
-      await tester.tap(find.byKey(const ValueKey('premium_done')));
+
+      final exit = find.byKey(const ValueKey('test_premium_exit'));
+      await tester.ensureVisible(exit);
+      await tester.tap(exit);
       await tester.pumpAndSettle();
+      expect(find.text('PREMIUM AKTİF'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
-  testWidgets('Verified store purchase unlocks Premium after cancellation', (
+  testWidgets('Paid store purchase unlocks Premium and persists', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    final fake = _FakePremiumStore();
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    SharedPreferences.setMockInitialValues({});
-    final fake = _FakePremiumStore();
-
     await tester.pumpWidget(Nanogram3DApp(store: fake));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('menu_settings_button')));
     await tester.pumpAndSettle();
-
     await tester.tap(find.byKey(const ValueKey('menu_premium')));
     await tester.pumpAndSettle();
 
     final purchase = find.byKey(const ValueKey('premium_purchase'));
-    expect(tester.widget<ListTile>(purchase).enabled, isTrue);
-
     await tester.ensureVisible(purchase);
     await tester.tap(purchase);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('premium_success')), findsNothing);
-    expect(find.text('PREMIUM AKTİF'), findsNothing);
+    expect(tester.widget<ListTile>(purchase).enabled, isTrue);
 
     fake.nextPurchaseResult = true;
     await tester.ensureVisible(purchase);
     await tester.tap(purchase);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-
     expect(find.byKey(const ValueKey('premium_success')), findsOneWidget);
     expect(find.text('Satın alma başarılı!'), findsOneWidget);
     expect(find.text('Teşekkürler!'), findsOneWidget);
-    expect(find.byType(GoldenHeart), findsOneWidget);
-
     final done = find.byKey(const ValueKey('premium_done'));
     expect(done, findsOneWidget);
     await tester.ensureVisible(done);

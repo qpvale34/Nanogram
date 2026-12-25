@@ -856,6 +856,18 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                                 : widget.puzzle == null
                                 ? _library
                                 : null,
+                            onShare: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ScorePreview(
+                                  player: '',
+                                  modelId: widget.modelId ?? '',
+                                  title: _completionTitle,
+                                  score: _score,
+                                  seconds: _seconds,
+                                  hex: widget.puzzle != null,
+                                ),
+                              ),
+                            ),
                           ),
                       ],
                     ),

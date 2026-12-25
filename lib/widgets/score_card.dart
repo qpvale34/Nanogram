@@ -36,6 +36,7 @@ class ScorePreview extends StatefulWidget {
     required this.title,
     required this.score,
     required this.hex,
+    this.seconds,
   }) : isCup = false;
 
   const ScorePreview.cup({
@@ -43,6 +44,7 @@ class ScorePreview extends StatefulWidget {
     required this.player,
     required this.hex,
     required this.score,
+    this.seconds,
   }) : isCup = true,
        modelId = '',
        title = '';
@@ -50,6 +52,7 @@ class ScorePreview extends StatefulWidget {
   final bool isCup;
   final String player, modelId, title;
   final int score;
+  final int? seconds;
   final bool hex;
 
   @override
@@ -278,7 +281,9 @@ class _ScoreCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
                 Text(
-                  entry.player,
+                  entry.seconds == null
+                      ? entry.player
+                      : '${entry.player}   ·   ${(entry.seconds! ~/ 60).toString().padLeft(2, '0')}:${(entry.seconds! % 60).toString().padLeft(2, '0')}',
                   style: const TextStyle(fontSize: 19, letterSpacing: 3),
                 ),
                 SizedBox(

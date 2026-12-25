@@ -253,26 +253,14 @@ void main() {
       expect(find.byType(ConfettiOverlay), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       if (i < kBuiltInPuzzles.length - 1) {
-        if (i == 2) {
-          await tester.tap(find.text('Sonraki Model'));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('support_skip')));
-          await tester.pumpAndSettle();
-        } else if (i == 3) {
-          await tester.tap(find.text('Sonraki Model'));
-          await tester.pumpAndSettle();
-          expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('support_watch')));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(find.byKey(const ValueKey('premium_done')), findsOneWidget);
-          await tester.tap(find.byKey(const ValueKey('premium_done')));
-          await tester.pumpAndSettle();
-        } else {
-          await tester.tap(find.text('Sonraki Model'));
-        }
+        await tester.tap(find.text('Sonraki Model'));
         await tester.pumpAndSettle();
+        if (i >= 2) {
+          expect(find.byKey(const ValueKey('support_dialog')), findsOneWidget);
+          await tester.tap(find.byKey(ValueKey(i == 3 ? 'support_watch' : 'support_skip')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('premium_done')), findsNothing);
+        }
         final popup = find.byKey(const ValueKey('new_blocks_popup'));
         if (i == 8) {
           expect(popup, findsOneWidget);
@@ -339,5 +327,23 @@ void main() {
       isNull,
     );
     expect(find.byType(ConfettiOverlay), findsNothing);
+  });
+
+  testWidgets('ScorePreview renders completed model preview', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ScorePreview(
+          player: 'ADA',
+          modelId: 'cat',
+          title: 'Stage Complete!',
+          score: 1200,
+          seconds: 45,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(ScoreCard), findsOneWidget);
+    expect(find.byType(Glb3DViewer), findsOneWidget);
+    expect(find.byKey(const ValueKey('send_score')), findsOneWidget);
   });
 }

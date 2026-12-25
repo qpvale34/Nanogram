@@ -58,8 +58,8 @@ class _SupportDialog extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 context.tr(
-                  'Ödüllü Google reklamını sonuna kadar izlersen 30 dakika Premium kazanırsın.',
-                  'Watch the full Google rewarded ad to earn 30 minutes of Premium.',
+                  'Reklam izleyerek destek olabilirsin. Seçimin ilerlemeni etkilemez.',
+                  'Watch an ad to support the game. Your choice won’t affect your progress.',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -151,7 +151,7 @@ class _SupportDialog extends StatelessWidget {
                 ),
                 child: Text(
                   context.tr(
-                    'Hayır, destek olmadan devam et',
+                    'Hayır, destek olmak istemiyorum',
                     'No, continue without supporting',
                   ),
                   textAlign: TextAlign.center,

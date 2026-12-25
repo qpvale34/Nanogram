@@ -19,7 +19,6 @@ import '../settings/game_settings.dart';
 import '../widgets/game_app_bar.dart';
 import 'menu_screen.dart';
 import 'puzzle_screen.dart';
-import '../widgets/reward_offer.dart';
 import 'saved_players_screen.dart';
 import '../widgets/support_dialog.dart';
 import '../free/free_store.dart';
@@ -59,7 +58,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.pass.addListener(_refreshAccess);
-    _maybeRenew();
     GameDataReset.changes.addListener(_onReset);
     unawaited(_loadCollection());
   }
@@ -70,34 +68,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _refreshAccess() {
     setState(() {});
-    _maybeRenew();
-  }
-
-  void _maybeRenew() {
-    if (_offering || _appPaused || !widget.pass.renewalDue) return;
-    _offering = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        if (!mounted || _appPaused || !widget.pass.renewalDue) return;
-        final renewed = await showRewardOffer(
-          context,
-          watchAd: widget.watchAd,
-          grant: widget.pass.grantReward,
-        );
-        if (!mounted) return;
-        if (renewed) {
-          await PremiumAccess.showSuccess(context, renewal: true);
-        } else {
-          await widget.pass.declineRenewal();
-        }
-      } finally {
-        _offering = false;
-      }
-    });
   }
 
   Future<void> _support() async {
-    if (_offering || _premium || widget.pass.renewalDue || !mounted) return;
+    if (_offering || _premium || !mounted) return;
     _offering = true;
     final pause = _inPlay;
     if (pause) setState(() => _shopping = true);
@@ -134,17 +108,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       var result = RewardResult.unavailable;
       try {
         result = await widget.watchAd?.call() ?? RewardResult.unavailable;
-        if (mounted && result == RewardResult.earned && !_premium) {
-          await widget.pass.grantReward();
-        }
       } catch (_) {
         result = RewardResult.unavailable;
       } finally {
         if (nav.mounted && loading.isActive) nav.removeRoute(loading);
       }
       if (!mounted) return;
-      if (result == RewardResult.earned && _premium) {
-        await PremiumAccess.showSuccess(context);
+      if (result == RewardResult.earned) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+          context.tr('Desteğin için teşekkürler!', 'Thank you for your support!'))));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -152,8 +124,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               result == RewardResult.skipped
                   ? context.tr('Video tamamlanmadı.', 'Video incomplete.')
                   : context.tr(
-                      'Reklam ödülü şu an alınamıyor. Oyuna devam edebilirsin.',
-                      'Reward unavailable. You can keep playing.',
+                      'Reklam yüklenemedi. Oyuna devam edebilirsin.',
+                      'Ad unavailable. You can keep playing.',
                     ),
             ),
           ),
@@ -318,7 +290,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return PremiumAccess.request(
       context,
       pass: widget.pass,
-      watchAd: widget.watchAd,
     );
   }
 
@@ -405,7 +376,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           builder: (_) => ListenableBuilder(
             listenable: widget.pass,
             builder: (_, _) => FreeScreen(
-              suspended: widget.pass.renewalDue,
+              
               player: player,
               onStageChanged: _hexStageChanged,
               fresh: !resume,
@@ -612,8 +583,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 active:
                     _inPlay &&
                     !_shopping &&
-                    !_appPaused &&
-                    !widget.pass.renewalDue,
+                    !_appPaused,
                 onStageChanged: _onStageChanged,
                 playerName: _name,
                 showCup: _showCup,

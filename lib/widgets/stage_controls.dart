@@ -1,7 +1,9 @@
+import 'studio_collectible.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/language.dart';
 import '../services/studio_shop.dart';
+export 'score_card.dart' show ScorePreview;
 
 // A completed later model from an older save cannot skip a missing predecessor.
 bool canStartModel<T>(List<T> models, T target, bool Function(T) completed) {
@@ -70,12 +72,17 @@ class StageTimer extends StatelessWidget {
       left: 10,
       top: 10,
       child: IgnorePointer(
-        child: skin == Studio.clockStandard
+        child: Row(mainAxisSize: MainAxisSize.min, children:[skin == Studio.clockStandard
             ? Chip(
                 avatar: const Icon(Icons.timer_outlined, size: 16),
                 label: timeText,
               )
             : StageTimerBadge(skin: skin, child: timeText),
+          if (StudioScope.maybeOf(context)?.buddy case final Studio buddy when !buddy.free)
+            SizedBox.square(dimension:44,child:StudioCollectible(item:buddy)),
+          if (StudioScope.maybeOf(context)?.relic case final Studio relic when !relic.free)
+            SizedBox.square(dimension:38,child:StudioCollectible(item:relic)),
+        ]),
       ),
     );
   }
@@ -319,6 +326,7 @@ class StageResult extends StatelessWidget {
     this.cup = false,
     this.replayKey,
     this.nextKey,
+    this.onShare,
   });
   final String title, nextLabel;
   final int? score, best;
@@ -327,7 +335,7 @@ class StageResult extends StatelessWidget {
   final Key? replayKey, nextKey;
   final Color accent;
   final VoidCallback onReplay;
-  final VoidCallback? onNext;
+  final VoidCallback? onNext, onShare;
   @override
   Widget build(BuildContext context) => Positioned(
     left: 8,
@@ -420,6 +428,28 @@ class StageResult extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!cup && !demo && onShare != null)
+                OutlinedButton(
+                  key: const ValueKey('share_model'),
+                  onPressed: onShare,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: accent),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    context.tr('Paylaş', 'Share'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               if (onNext != null)
                 ElevatedButton(
                   key: nextKey,

@@ -16,9 +16,7 @@ import 'package:reklam_getirisi_uygulamasi/viewer/glb_3d_viewer.dart';
 void main() {
   stillMenu();
   PremiumPass makePass() {
-    final pass = PremiumPass(
-      clock: () => TestWidgetsFlutterBinding.instance.clock.now(),
-    );
+    final pass = PremiumPass();
     addTearDown(pass.dispose);
     return pass;
   }
@@ -369,7 +367,7 @@ void main() {
       final settings = GameSettingsController();
       addTearDown(settings.dispose);
       final pass = makePass();
-      await pass.grantReward();
+      pass.syncBundle(true);
       var premiumTaps = 0;
       await tester.pumpWidget(
         GameSettingsScope(
@@ -409,10 +407,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('menu_premium')));
       await tester.pump();
       expect(premiumTaps, 1);
-      await tester.pump(PremiumPass.duration);
-      await tester.pump();
-      expect(find.text('PREMIUM AKTİF'), findsNothing);
-      expect(find.text('PREMIUM'), findsOneWidget);
     },
   );
 }
