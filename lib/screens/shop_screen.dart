@@ -218,9 +218,15 @@ class _ShopScreenState extends State<ShopScreen> {
         child: Center(
           child: SizedBox.square(
             dimension: 120,
-            child: isHexApp ? GlbMeshIcon(mesh: FreeMesh.load(blueprints.first).then((model)=>model.full),zoom:1.45) : TrophyThumbnail(
-              assetPath: kBuiltInPuzzles.first.glbAssetPath,
-            ),
+            child: isHexApp
+                ? GlbMeshIcon(
+                    mesh: FreeMesh.load(blueprints.first)
+                        .then((model) => model.full),
+                    zoom: 1.45,
+                  )
+                : TrophyThumbnail(
+                    assetPath: kBuiltInPuzzles.first.glbAssetPath,
+                  ),
           ),
         ),
       );
@@ -625,9 +631,17 @@ class _ShopScreenState extends State<ShopScreen> {
             height: section == StudioKind.scene ? 122 : 108,
             child: RepaintBoundary(
               child: DecoratedBox(
-                decoration:BoxDecoration(
-                   color:const Color(0xff1a2031),
-                   gradient:item.isSignature ? RadialGradient(radius:.85, colors:[item.accent.withValues(alpha:.23), const Color(0xff091a2a)]) : null,
+                decoration: BoxDecoration(
+                  color: const Color(0xff1a2031),
+                  gradient: item.isSignature
+                      ? RadialGradient(
+                          radius: .85,
+                          colors: [
+                            item.accent.withValues(alpha: .23),
+                            const Color(0xff091a2a),
+                          ],
+                        )
+                      : null,
                 ),
                 child: Stack(
                   fit: StackFit.expand,

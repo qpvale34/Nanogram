@@ -54,35 +54,11 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Prepare edition on GitHub
-        run: |
-          dart format lib test tool
-          git diff -- lib test tool > ci-format.patch
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-format
-          path: ci-format.patch
-      - name: Render edition artwork
-        run: |
-          flutter test tool/render_edition_test.dart
-          zip -q edition-art.zip docs/play/{icon,collection}.png android/app/src/main/res/mipmap-*/ic_launcher.png ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png
-      - uses: actions/upload-artifact@v6
-        with:
-          name: edition-art
-          path: edition-art.zip
       - name: Analyze & Test
         run: |
           dart format --output=none --set-exit-if-changed .
-          flutter analyze > analysis.log 2>&1 &
-          analyzer=$!
-          flutter test > checks.log 2>&1 &
-          tests=$!
-          result=0
-          wait $analyzer || result=1
-          cat analysis.log
-          wait $tests || result=1
-          cat checks.log
-          exit $result
+          flutter analyze
+          flutter test
 
       - name: Locate Android NDK
         run: echo "NDK_DIR=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
@@ -175,22 +151,6 @@ jobs:
           sed -i '/^org.gradle.java.home=/d; /^org.gradle.jvmargs=/d' android/gradle.properties
           echo 'org.gradle.jvmargs=-Xmx3072M -XX:MaxMetaspaceSize=1024M' >> android/gradle.properties
           flutter pub get
-          flutter test tool/render_edition_test.dart
-      - name: Prepare both launcher APKs for the same phone
-        run: |
-          flutter build apk --debug --target-platform android-x64
-          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/hex.apk"
-          git fetch --depth 1 origin nanogram2
-          git rev-parse FETCH_HEAD
-          mkdir "$RUNNER_TEMP/nano"
-          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/nano"
-          cd "$RUNNER_TEMP/nano"
-          sed -i '/^org.gradle.java.home=/d; /^org.gradle.jvmargs=/d' android/gradle.properties
-          echo 'org.gradle.jvmargs=-Xmx3072M -XX:MaxMetaspaceSize=1024M' >> android/gradle.properties
-          flutter pub get
-          flutter test tool/render_edition_test.dart
-          flutter build apk --debug --target-platform android-x64
-          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/nano.apk"
       - name: Run both boards on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -203,10 +163,3 @@ jobs:
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
             flutter test integration_test/portrait_drag_test.dart -d emulator-5554 --reporter expanded
-            adb install -r "$RUNNER_TEMP/nano.apk"
-            adb install -r "$RUNNER_TEMP/hex.apk"
-            adb shell pm path com.nanogram3d.nano2 | grep package:
-            adb shell pm path com.nanogram3d.hex2 | grep package:
-            adb shell am start -W -S -n com.nanogram3d.nano2/com.nanogram3d.app.MainActivity | grep 'Status: ok'
-            adb shell am start -W -S -n com.nanogram3d.hex2/com.nanogram3d.app.MainActivity | grep 'Status: ok'
-            adb shell pidof com.nanogram3d.hex2

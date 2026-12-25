@@ -15,30 +15,71 @@ void paintHexRelic(Canvas canvas, int index) {
       break;
     case 2:
       _paintEmeraldPagoda(canvas);
- for(final (y,w) in [(21.0,12.5),(32.0,16.0),(44.0,20.0)]){
- for(final side in [-1.0,1.0]){
- final edge=Offset(50+side*w,y+9);
- canvas.drawPath(Path()..moveTo(50,y)..lineTo(edge.dx,edge.dy)..lineTo(50,y+15)..close(), Paint()..color=Color(side<0?0x34ffffff:0x39002032));
- canvas.drawLine(edge,edge+const Offset(0,4),Paint()..color=const Color(0xffe8b55c)..strokeWidth=.5);
- canvas.drawOval(Rect.fromCenter(center:edge+const Offset(0,5),width:2.2,height:3),Paint()..color=const Color(0xfffc9147));
- }
- }
- for(final x in [42.0,48.0,54.0]){
- final y=73-(x-50).abs()*.48;
- canvas.drawPath(Path()..moveTo(x,y)..lineTo(x+2,y+11)..lineTo(x+4,y)..close(),Paint()..color=const Color(0x764fdcb9));
- }
+      for (final (y, w) in [(21.0, 12.5), (32.0, 16.0), (44.0, 20.0)]) {
+        for (final side in [-1.0, 1.0]) {
+          final edge = Offset(50 + side * w, y + 9);
+          canvas.drawPath(
+            Path()
+              ..moveTo(50, y)
+              ..lineTo(edge.dx, edge.dy)
+              ..lineTo(50, y + 15)
+              ..close(),
+            Paint()..color = Color(side < 0 ? 0x34ffffff : 0x39002032),
+          );
+          canvas.drawLine(
+            edge,
+            edge + const Offset(0, 4),
+            Paint()
+              ..color = const Color(0xffe8b55c)
+              ..strokeWidth = .5,
+          );
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: edge + const Offset(0, 5),
+              width: 2.2,
+              height: 3,
+            ),
+            Paint()..color = const Color(0xfffc9147),
+          );
+        }
+      }
+      for (final x in [42.0, 48.0, 54.0]) {
+        final y = 73 - (x - 50).abs() * .48;
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, y)
+            ..lineTo(x + 2, y + 11)
+            ..lineTo(x + 4, y)
+            ..close(),
+          Paint()..color = const Color(0x764fdcb9),
+        );
+      }
       break;
     case 3:
       _paintCelestialObservatory(canvas);
- final line=Paint()..style=PaintingStyle.stroke..strokeWidth=.7..color=const Color(0xffdcaf5d);
- for(final y in [52.0,61.0]){
- canvas.drawPath(Path()..moveTo(29,y)..quadraticBezierTo(50,y+7,71,y),line);
- }
- for(var x=34.0;x<=66;x+=8){
- final y=57.5-(x-50)*(x-50)/100;
- canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(x,y),width:3,height:5), const Radius.circular(1.5)), Paint()..color=const Color(0xffffdf8d));
- }
- 
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .7
+        ..color = const Color(0xffdcaf5d);
+      for (final y in [52.0, 61.0]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(29, y)
+            ..quadraticBezierTo(50, y + 7, 71, y),
+          line,
+        );
+      }
+      for (var x = 34.0; x <= 66; x += 8) {
+        final y = 57.5 - (x - 50) * (x - 50) / 100;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(x, y), width: 3, height: 5),
+            const Radius.circular(1.5),
+          ),
+          Paint()..color = const Color(0xffffdf8d),
+        );
+      }
+
       break;
     default:
       _paintHexFortress(canvas);
@@ -780,20 +821,52 @@ void _paintCelestialObservatory(Canvas canvas) {
   _drawGlint(canvas, const Offset(23, 27), 2.2, color: const Color(0xFFFFE699));
 }
 
-void _gildGates(Canvas c){
- final gold=Paint()..color=const Color(0xffffcc71)..strokeWidth=.56..style=PaintingStyle.stroke;
- c.drawPath(Path()..moveTo(50,18)..lineTo(50,39)..lineTo(46,34)..close(),Paint()..color=const Color(0x7dfff8c2));
- for(final side in [-1.0,1.0]){
-   c.save();c.translate(50,0);c.scale(side,1);
-   c.drawPath(Path()..moveTo(0,73)..lineTo(0,51)..lineTo(22,40)..lineTo(22,48)..lineTo(0,59)..close(),Paint()..color=const Color(0x282ee7dc));
-   for(final x in [3.0, 19.0,27.0]){
-    final y=74-x*.51;
-    c.drawLine(Offset(x,y),Offset(x,y-18),gold);
-    c.drawCircle(Offset(x,y-18),.85,Paint()..color=const Color(0xfffbe8b1));
-   }
-   c.drawLine(const Offset(0,80),const Offset(32,64),gold);
-   c.drawLine(const Offset(0,82),const Offset(32,66),gold);
-   c.drawPath(Path()..moveTo(0,47)..lineTo(4,51)..lineTo(0,55)..close(),Paint()..color=Color(side<0?0xffffe8a3:0xffcd7e35));
-   c.restore();
- }
+void _gildGates(Canvas c) {
+  final gold = Paint()
+    ..color = const Color(0xffffcc71)
+    ..strokeWidth = .56
+    ..style = PaintingStyle.stroke;
+  c.drawPath(
+    Path()
+      ..moveTo(50, 18)
+      ..lineTo(50, 39)
+      ..lineTo(46, 34)
+      ..close(),
+    Paint()..color = const Color(0x7dfff8c2),
+  );
+  for (final side in [-1.0, 1.0]) {
+    c.save();
+    c.translate(50, 0);
+    c.scale(side, 1);
+    c.drawPath(
+      Path()
+        ..moveTo(0, 73)
+        ..lineTo(0, 51)
+        ..lineTo(22, 40)
+        ..lineTo(22, 48)
+        ..lineTo(0, 59)
+        ..close(),
+      Paint()..color = const Color(0x282ee7dc),
+    );
+    for (final x in [3.0, 19.0, 27.0]) {
+      final y = 74 - x * .51;
+      c.drawLine(Offset(x, y), Offset(x, y - 18), gold);
+      c.drawCircle(
+        Offset(x, y - 18),
+        .85,
+        Paint()..color = const Color(0xfffbe8b1),
+      );
+    }
+    c.drawLine(const Offset(0, 80), const Offset(32, 64), gold);
+    c.drawLine(const Offset(0, 82), const Offset(32, 66), gold);
+    c.drawPath(
+      Path()
+        ..moveTo(0, 47)
+        ..lineTo(4, 51)
+        ..lineTo(0, 55)
+        ..close(),
+      Paint()..color = Color(side < 0 ? 0xffffe8a3 : 0xffcd7e35),
+    );
+    c.restore();
+  }
 }
