@@ -20,10 +20,8 @@ class NanoLobby extends StatelessWidget {
     required this.collection,
     required this.premium,
     required this.settings,
-    this.banner,
   });
   final Campaign save;
-  final Widget? banner;
   final VoidCallback enter, create, players, collection, premium, settings;
 
   @override
@@ -37,7 +35,6 @@ class NanoLobby extends StatelessWidget {
         : Color.lerp(cream, access.accent, .44)!;
     return Scaffold(
       backgroundColor: cream,
-      bottomNavigationBar: banner,
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

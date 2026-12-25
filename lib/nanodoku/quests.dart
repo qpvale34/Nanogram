@@ -14,14 +14,18 @@ class CatJournal {
     return raw.map((s) => int.tryParse(s) ?? 0).toList();
   }
 
-  // Absent = not offered, false = offered, true = one permanent bonus.
-  // Keep the bonus separate from the daily task counter and its reset.
+  // Keep cumulative support bonuses separate from the daily task counter.
   String get _support => 'nanodoku_journal:support:${save.key}';
-  bool get supportOffered => save.prefs.containsKey(_support);
-  Future<bool> markSupportOffered() async =>
-      supportOffered || await save.prefs.setBool(_support, false);
-  Future<bool> grantSupportBonus() => save.prefs.setBool(_support, true);
-  int get yarn => _progress[2] + (save.prefs.getBool(_support) == true ? 1 : 0);
+  int get _supportBonus {
+    final raw = save.prefs.get(_support);
+    if (raw is int) return raw > 0 ? raw : 0;
+    if (raw == true) return 1;
+    return 0;
+  }
+
+  Future<bool> grantSupportBonus() =>
+      save.prefs.setInt(_support, _supportBonus + 1);
+  int get yarn => _progress[2] + _supportBonus;
 
   int _mask(DateTime now, List<int> data) =>
       data[0] == Campaign.day(now) ? data[1] : 0;

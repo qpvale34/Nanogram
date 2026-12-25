@@ -36,12 +36,9 @@ class AwardPage extends StatefulWidget {
     final route = MaterialPageRoute<void>(
       builder: (_) => AwardPage(save, trophy: trophy),
     );
-    if (finale) {
-      await Navigator.pushReplacement(context, route);
-    } else {
-      GameAudio.play(trophy ? 'nano_prize' : 'nano_tap');
-      await Navigator.push(context, route);
-    }
+    if (!finale) GameAudio.play(trophy ? 'nano_prize' : 'nano_tap');
+    // Keep the completed level available for sharing after the trophy.
+    await Navigator.push(context, route);
   }
 
   @override

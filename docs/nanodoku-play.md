@@ -77,9 +77,9 @@ GitHub Actions gizli değerleri olarak ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE
 
 Android sürümünde Google’ın örnek uygulama kimliği `ca-app-pub-3940256099942544~3347511713` kullanılır.
 
-- Ana menü ve ada haritası banner’ı `ca-app-pub-3940256099942544/6300978111`
+- Tüm ekranlarda üst banner `ca-app-pub-3940256099942544/6300978111`
 - İsteğe bağlı ödüllü reklam `ca-app-pub-3940256099942544/5224354917`
 
-İlk adayı tamamlayan oyuncuya bir kez destek seçeneği sunulur. Reklamı tamamlayana günlük görevlerden bağımsız 1 bonus yumak verilir. Tekil ürünler reklamları kaldırmaz. Tam paket ve geliştirici Premium erişimi tüm reklamları kapatır.
+2. bölümden 3. bölüme geçişle başlayarak her yeni bölüm geçişinde destek seçeneği sunulur. Ada sonları ve sonsuz mod dahildir. Günlük bulmacalar, tekrarlar ve başarısız denemeler kapsam dışındadır. Tamamlanan her ödüllü reklam için günlük görevlerden bağımsız 1 bonus yumak verilir. Tekil ürünler reklamları kaldırmaz. Tam paket ve geliştirici Premium erişimi tüm reklamları kapatır.
 
 Test reklamları gelir sağlamaz. Yayından önce gerekli gizlilik ve kullanıcı onayı akışını kurun, uygulama kimliğini ve her iki reklam birimi kimliğini değiştirin.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/language.dart';
+import '../services/sample_ads.dart';
 import '../services/game_feedback.dart';
 import '../viewer/voxel_canvas_3d.dart';
 import 'campaign.dart';
@@ -19,6 +20,8 @@ import 'premium.dart';
 import 'options.dart';
 import 'award.dart';
 import 'shortcuts.dart';
+import 'sharing.dart';
+import 'support.dart';
 
 part 'tutorial.dart';
 
@@ -37,9 +40,16 @@ const _palette = [
 ];
 
 class NanodokuScreen extends StatefulWidget {
-  const NanodokuScreen({super.key, this.replay, this.daily})
-    : assert(replay == null || daily == null);
+  const NanodokuScreen({
+    super.key,
+    this.replay,
+    this.daily,
+    this.showAds = false,
+    this.watchAd,
+  }) : assert(replay == null || daily == null);
   final int? replay, daily;
+  final bool showAds;
+  final Future<RewardResult> Function()? watchAd;
   @override
   State<NanodokuScreen> createState() => _NanodokuScreenState();
 }
@@ -157,6 +167,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
   late PremiumAccess _premium;
   late CatJournal _journal;
   int _earned = 0, _gained = 0;
+  int get _wonSeconds => math.max(1, (_ms / 1000).ceil());
   bool _personalBest = false;
   final _markClock = Stopwatch();
   int get _companion =>
@@ -258,7 +269,7 @@ class _NanodokuScreenState extends State<NanodokuScreen>
             flawless: _misses.isEmpty,
             unaided: !_usedHint,
           );
-          final seconds = math.max(1, (_ms / 1000).ceil());
+          final seconds = _wonSeconds;
           final records = NanoRecords(_save);
           final prior = widget.daily == null ? records.best(_level) : null;
           _personalBest = prior != null && seconds < prior;
@@ -299,13 +310,42 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     _hint = null;
   }
 
-  void _advance() {
-    GameAudio.play('nano_tap');
-    if (_won && (_single || _cleared)) {
-      Navigator.maybePop(context);
-      return;
+  bool _advancing = false;
+  Future<void> _advance() async {
+    if (_advancing || !_done || _away) return;
+    _advancing = true;
+    try {
+      GameAudio.play('nano_tap');
+      if (_won &&
+          !_single &&
+          widget.showAds &&
+          _level >= 2 &&
+          !_premium.active) {
+        final shop = await offerSupport(
+          context,
+          _save,
+          completedLevel: _level,
+          watchAd: widget.watchAd,
+        );
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        if (shop && !_premium.active) {
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PremiumPage(_save, focusBundle: true),
+            ),
+          );
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        }
+      }
+      if (_won && (_single || _cleared)) {
+        await Navigator.maybePop(context);
+        return;
+      }
+      _change(() => _reset(_won ? _level + 1 : _level));
+    } finally {
+      _advancing = false;
     }
-    _change(() => _reset(_won ? _level + 1 : _level));
   }
 
   String _message(BuildContext context) {
@@ -621,14 +661,29 @@ class _NanodokuScreenState extends State<NanodokuScreen>
     );
   }
 
+  String _completedStage() {
+    final day = widget.daily;
+    if (day != null) {
+      final date = DateTime.parse(day.toString())
+          .toIso8601String()
+          .split('T')
+          .first;
+      return context.tr('Günlük $date', 'Daily $date');
+    }
+    final area = _level > islands.last.last
+        ? context.tr('Sonsuz', 'Endless')
+        : '${context.tr("Ada", "Island")} ${_island.index + 1}';
+    return '$area · ${context.tr("Bölüm", "Level")} $_level';
+  }
+
   Widget _actions() {
     if (_done) {
-      return FilledButton.icon(
+      final next = FilledButton.icon(
         key: ValueKey(_won ? 'nano_next' : 'nano_retry'),
         style: FilledButton.styleFrom(
           backgroundColor: _gold,
           foregroundColor: _night,
-          minimumSize: const Size(200, 48),
+          minimumSize: _won ? const Size(0, 48) : const Size(200, 48),
         ),
         onPressed: _advance,
         icon: Icon(_won ? Icons.arrow_forward_rounded : Icons.replay_rounded),
@@ -649,6 +704,31 @@ class _NanodokuScreenState extends State<NanodokuScreen>
                     : context.tr('Sonraki bölüm', 'Next level')
               : context.tr('Tekrar dene', 'Try again'),
         ),
+      );
+      if (!_won) return next;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: next),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            key: const ValueKey('nano_share_level'),
+            tooltip: context.tr('Paylaş', 'Share'),
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(Icons.share_rounded),
+            onPressed: () {
+              final text = formatLevelShareText(
+                turkish: !context.isEnglish,
+                playerName: _save.label(context),
+                stage: _completedStage(),
+                seconds: _wonSeconds,
+                gained: _gained,
+                total: League(_save).points,
+              );
+              shareLevelResult(context, text);
+            },
+          ),
+        ],
       );
     }
     return Row(

@@ -43,6 +43,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
     const GameSettings(menuMusicVolume: 0),
   );
   final _pass = PremiumPass();
+  final _nanoAds = ValueNotifier<bool>(false);
   @override
   void initState() {
     super.initState();
@@ -55,6 +56,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   void dispose() {
     _controller.dispose();
     _pass.dispose();
+    _nanoAds.dispose();
     super.dispose();
   }
 
@@ -75,24 +77,37 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
                   media.disableAnimations || settings.reducedMotion,
             ),
             child: ListenableBuilder(
-              listenable: _pass,
+              listenable: widget.campaign ? _nanoAds : _pass,
               child: child!,
               builder: (context, navigator) {
+                final fits = media.size.width - media.padding.horizontal >= 320;
                 final show =
-                    !widget.campaign &&
                     widget.showAds &&
-                    _pass.ready &&
-                    !_pass.active &&
-                    !_pass.renewalDue &&
-                    media.size.width - media.padding.horizontal >= 320 &&
-                    media.size.height - media.padding.vertical >= 580 &&
-                    media.viewInsets.bottom == 0;
+                    fits &&
+                    (widget.campaign
+                        ? _nanoAds.value &&
+                              media.size.height -
+                                      media.padding.top -
+                                      media.viewInsets.bottom >=
+                                  320
+                        : _pass.ready &&
+                              !_pass.active &&
+                              !_pass.renewalDue &&
+                              media.size.height - media.padding.vertical >=
+                                  580 &&
+                              media.viewInsets.bottom == 0);
                 return ColoredBox(
                   color: const Color(0xff07111e),
                   child: Column(
                     children: [
                       if (show)
-                        const SafeArea(bottom: false, child: SampleBanner()),
+                        SafeArea(
+                          key: widget.campaign
+                              ? const ValueKey('nano_banner')
+                              : null,
+                          bottom: false,
+                          child: widget.banner ?? const SampleBanner(),
+                        ),
                       Expanded(
                         key: const ValueKey('routes'),
                         child: MediaQuery.removePadding(
@@ -133,7 +148,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
             ? IslandMap(
                 showAds: widget.showAds,
                 watchAd: widget.watchAd,
-                banner: widget.banner,
+                onAdsChanged: (enabled) => _nanoAds.value = enabled,
               )
             : HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),

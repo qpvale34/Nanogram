@@ -93,6 +93,7 @@ class PremiumAccess {
   String get _skinKey => '${_prefix}skin';
 
   static const playKey = 'nanodoku_shop:play';
+  static final testChanges = ValueNotifier<int>(0);
   String get _testKey => '${_prefix}simulated';
   bool has(String id) =>
       (save.prefs.getStringList(playKey) ?? const []).contains(id) ||
@@ -109,16 +110,18 @@ class PremiumAccess {
 
   Future<bool> simulate(String id) async {
     if (kReleaseMode || active || has(id)) return false;
-    return save.prefs.setStringList(_testKey, [
+    final saved = await save.prefs.setStringList(_testKey, [
       ...?save.prefs.getStringList(_testKey),
       id,
     ]);
+    if (saved) testChanges.value++;
+    return saved;
   }
 
   void resetTests() {
     if (kReleaseMode) return;
-    deactivate();
     save.prefs.remove(_testKey);
+    deactivate();
   }
 
   int get themeIndex {
@@ -153,6 +156,7 @@ class PremiumAccess {
     if (!kReleaseMode) {
       if (code.trim() == '123456') {
         save.prefs.setBool(_activeKey, true);
+        testChanges.value++;
         return true;
       }
     }
@@ -161,6 +165,7 @@ class PremiumAccess {
 
   void deactivate() {
     save.prefs.setBool(_activeKey, false);
+    testChanges.value++;
   }
 
   void setTheme(int index) {

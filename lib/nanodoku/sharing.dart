@@ -105,3 +105,30 @@ Future<void> shareGame(BuildContext context) async {
     if (context.mounted) shareError(context);
   }
 }
+
+String formatLevelShareText({
+  required bool turkish,
+  required String playerName,
+  required String stage,
+  required int seconds,
+  required int gained,
+  required int total,
+}) {
+  final m = (seconds ~/ 60).toString().padLeft(2, '0');
+  final s = (seconds % 60).toString().padLeft(2, '0');
+  final score = gained > 0
+      ? (turkish ? '+$gained puan' : '+$gained pts')
+      : (turkish ? 'Tekrar' : 'Replay');
+  final totalLabel = turkish ? 'Toplam: $total' : 'Total: $total';
+  return '$playerName · $stage · $m:$s · $score ($totalLabel)';
+}
+
+Future<void> shareLevelResult(BuildContext context, String text) async {
+  try {
+    await SharePlus.instance.share(
+      ShareParams(subject: 'Nanodoku', text: text),
+    );
+  } catch (_) {
+    if (context.mounted) shareError(context);
+  }
+}

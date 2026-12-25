@@ -108,6 +108,8 @@ void main() {
       await tester.pumpAndSettle();
       if (level == 48) {
         expect(find.byKey(const ValueKey('nano_send_card')), findsOneWidget);
+        await tap('nano_next');
+        expect(find.byKey(const ValueKey('nano_share_level')), findsOneWidget);
       }
       await tap('nano_next');
       if (level == 48) {

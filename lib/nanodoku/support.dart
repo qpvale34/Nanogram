@@ -15,15 +15,15 @@ enum _Choice { premium, rewarded }
 Future<bool> offerSupport(
   BuildContext context,
   Campaign save, {
+  required int completedLevel,
   Future<RewardResult> Function()? watchAd,
 }) async {
+  if (PremiumAccess(save).active) return false;
   final journal = CatJournal(save);
-  if (journal.supportOffered || PremiumAccess(save).active) return false;
-  journal.markSupportOffered().ignore();
   final choice = await showDialog<_Choice>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _SupportDialog(journal, watchAd),
+    builder: (_) => _SupportDialog(journal, completedLevel, watchAd),
   );
   if (choice == _Choice.rewarded && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -41,8 +41,9 @@ Future<bool> offerSupport(
 }
 
 class _SupportDialog extends StatefulWidget {
-  const _SupportDialog(this.journal, this.watchAd);
+  const _SupportDialog(this.journal, this.completedLevel, this.watchAd);
   final CatJournal journal;
+  final int completedLevel;
   final Future<RewardResult> Function()? watchAd;
 
   @override
@@ -165,7 +166,10 @@ class _SupportDialogState extends State<_SupportDialog> {
               const Tabby(size: 86, index: 1, happy: true),
               const SizedBox(height: 6),
               Text(
-                tr('Ada 2 açıldı!', 'Island 2 unlocked!'),
+                tr(
+                  'Bölüm ${widget.completedLevel} tamamlandı!',
+                  'Level ${widget.completedLevel} complete!',
+                ),
                 style: const TextStyle(
                   color: berry,
                   fontWeight: FontWeight.bold,

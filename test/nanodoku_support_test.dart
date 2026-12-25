@@ -53,11 +53,20 @@ void main() {
     await tap(t, 'nano_enter');
     expect(banner, expected);
     await tap(t, 'nano_play');
-    expect(banner, findsNothing);
+    expect(banner, expected);
+    if (!PremiumAccess(save).active) {
+      expect(
+        t.getRect(banner).bottom,
+        lessThanOrEqualTo(t.getRect(find.byType(Scaffold)).top),
+      );
+    }
+    expect(find.byKey(const ValueKey('nano_share_level')), findsNothing);
     final last = find.byKey(ValueKey('nano_cell_${board.columns.first}'));
     await t.ensureVisible(last);
     await t.longPress(last);
     await t.pumpAndSettle();
+    if (level == 48) await tap(t, 'nano_next');
+    expect(find.byKey(const ValueKey('nano_share_level')), findsOneWidget);
     await tap(t, 'nano_next');
     expect(save.unlocked, level + 1);
     return CatJournal(save);
@@ -75,7 +84,7 @@ void main() {
         },
       );
       expect(popup, findsOneWidget);
-      expect(banner, findsNothing);
+      expect(banner, findsOneWidget);
       expect(calls, 0);
       final left = t.getRect(find.byKey(const ValueKey('nano_support_ad')));
       final right = t.getRect(
@@ -91,10 +100,9 @@ void main() {
       expect(banner, findsOneWidget);
       expect(CatJournal(journal.save).yarn, before + 1);
       await journal.grantSupportBonus();
-      expect(journal.yarn, before + 1);
+      expect(journal.yarn, before + 2);
       final other = Campaign.forPlayer(journal.save.prefs, 'Ece');
       expect(CatJournal(other).yarn, 0);
-      expect(CatJournal(other).supportOffered, isFalse);
     },
   );
 
@@ -142,12 +150,13 @@ void main() {
     (t) async {
       final journal = await finishIsland(t);
       await tap(t, 'nano_support_premium');
-      expect(banner, findsNothing);
+      expect(banner, findsOneWidget);
       expect(find.byKey(const ValueKey('nano_bundle_0')), findsOneWidget);
       expect(PremiumAccess(journal.save).active, isFalse);
       await tap(t, 'nano_bundle_0');
       await tap(t, 'shop_test_buy');
       expect(PremiumAccess(journal.save).active, isTrue);
+      expect(banner, findsNothing);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(banner, findsNothing);
@@ -176,7 +185,6 @@ void main() {
       expect(popup, findsNothing);
       expect(banner, findsOneWidget);
       expect(journal.yarn, before);
-      expect(journal.supportOffered, isTrue);
       await tap(t, 'nano_play');
       expect(find.byKey(const ValueKey('nano_board_7')), findsOneWidget);
       await t.binding.handlePopRoute();
@@ -185,9 +193,79 @@ void main() {
     },
   );
 
-  testWidgets('No support request on island 2 completion', (t) async {
-    final journal = await finishIsland(t, level: 12);
-    expect(journal.supportOffered, isFalse);
+  testWidgets('No support request on level 1 completion', (t) async {
+    await finishIsland(t, level: 1);
+    expect(find.byKey(const ValueKey('nano_board_2')), findsOneWidget);
     expect(popup, findsNothing);
+  });
+
+  for (final level in [2, 12, 48, 49]) {
+    testWidgets('Support offered after winning level $level', (t) async {
+      final journal = await finishIsland(
+        t,
+        level: level,
+        watch: () async => RewardResult.earned,
+      );
+      expect(popup, findsOneWidget);
+      await tap(t, 'nano_support_skip');
+      expect(popup, findsNothing);
+      expect(banner, findsOneWidget);
+      expect(journal.save.unlocked, level + 1);
+    });
+  }
+
+  testWidgets('Consecutive progression offers support on level 2 then 3', (
+    t,
+  ) async {
+    var calls = 0;
+    final journal = await finishIsland(
+      t,
+      level: 2,
+      watch: () async {
+        calls++;
+        return RewardResult.earned;
+      },
+    );
+    expect(popup, findsOneWidget);
+    final before = journal.yarn;
+    await tap(t, 'nano_support_ad');
+    expect(calls, 1);
+    expect(popup, findsNothing);
+    expect(banner, findsOneWidget);
+    expect(journal.yarn, before + 1);
+
+    expect(find.byKey(const ValueKey('nano_board_3')), findsOneWidget);
+    final board3 = NanodokuBoard.forLevel(3);
+    for (var r = 0; r < board3.size; r++) {
+      final cell = find.byKey(
+        ValueKey('nano_cell_${r * board3.size + board3.columns[r]}'),
+      );
+      await t.ensureVisible(cell);
+      await t.longPress(cell);
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('nano_share_level')), findsOneWidget);
+    await tap(t, 'nano_next');
+    expect(journal.save.unlocked, 4);
+    expect(popup, findsOneWidget);
+    await tap(t, 'nano_support_ad');
+    expect(calls, 2);
+    expect(popup, findsNothing);
+    expect(banner, findsOneWidget);
+    expect(journal.yarn, before + 2);
+  });
+
+  test('grantSupportBonus is cumulative and preserves legacy bool', () async {
+    SharedPreferences.setMockInitialValues({
+      'last_player': 'Ada',
+      'nanodoku_journal:support:nanodoku_v1:Ada': true,
+    });
+    final save = Campaign(await SharedPreferences.getInstance());
+    final journal = CatJournal(save);
+    expect(journal.yarn, 1);
+    await journal.grantSupportBonus();
+    expect(journal.yarn, 2);
+    await journal.grantSupportBonus();
+    expect(journal.yarn, 3);
   });
 }
