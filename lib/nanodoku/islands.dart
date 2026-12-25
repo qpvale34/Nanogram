@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/language.dart';
 import '../services/game_audio.dart';
+import '../services/sample_ads.dart';
+import 'support.dart';
 import '../services/game_feedback.dart';
 import '../settings/game_settings.dart';
 import 'campaign.dart';
@@ -23,7 +25,10 @@ import 'records.dart';
 import 'shortcuts.dart';
 
 class IslandMap extends StatefulWidget {
-  const IslandMap({super.key});
+  const IslandMap({super.key, this.showAds = false, this.watchAd, this.banner});
+  final bool showAds;
+  final Widget? banner;
+  final Future<RewardResult> Function()? watchAd;
   @override
   State<IslandMap> createState() => _IslandMapState();
 }
@@ -92,6 +97,8 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
 
   Future<void> _open({int? replay, bool daily = false}) async {
     if (_playing) return;
+    final save = _save!;
+    final before = save.unlocked;
     _playing = true;
     GameFeedback.button(context, cue: 'nano_tap');
     _audio();
@@ -112,6 +119,24 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
       });
     }
     _audio();
+    if (deleted != true &&
+        !daily &&
+        replay == null &&
+        widget.showAds &&
+        before <= islands.first.last &&
+        save.unlocked == islands[1].first &&
+        !PremiumAccess(save).active &&
+        !CatJournal(save).supportOffered) {
+      final premium = await offerSupport(
+        context,
+        save,
+        watchAd: widget.watchAd,
+      );
+      if (!mounted) return;
+      if (premium && !PremiumAccess(save).active) {
+        await _visit(PremiumPage(save, focusBundle: true));
+      }
+    }
   }
 
   void _afterDeletion() {
@@ -194,9 +219,30 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
     if (save == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final media = MediaQuery.of(context);
+    final showBanner =
+        widget.showAds &&
+        !PremiumAccess(save).active &&
+        !ShopBilling.instance.busy &&
+        ModalRoute.isCurrentOf(context) == true &&
+        media.viewInsets.bottom == 0 &&
+        media.size.width - media.padding.horizontal >= 320 &&
+        media.size.height - media.padding.vertical >= 580;
+    final banner = showBanner
+        ? SafeArea(
+            key: const ValueKey('nano_banner'),
+            top: false,
+            minimum: const EdgeInsets.only(top: 8),
+            child: Center(
+              heightFactor: 1,
+              child: widget.banner ?? const SampleBanner(),
+            ),
+          )
+        : null;
     if (!_inside) {
       return NanoLobby(
         save,
+        banner: banner,
         enter: () => _enter(),
         create: () => _enter(create: true),
         settings: _settingsPage,
@@ -241,6 +287,7 @@ class _IslandMapState extends State<IslandMap> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: navy,
+        bottomNavigationBar: banner,
         body: DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(

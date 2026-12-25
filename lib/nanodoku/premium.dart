@@ -14,8 +14,9 @@ import 'shop_preview.dart';
 export 'premium_access.dart';
 
 class PremiumPage extends StatefulWidget {
-  const PremiumPage(this.save, {super.key});
+  const PremiumPage(this.save, {super.key, this.focusBundle = false});
   final Campaign save;
+  final bool focusBundle;
   @override
   State<PremiumPage> createState() => _PremiumPageState();
 }
@@ -144,10 +145,15 @@ class _PremiumPageState extends State<PremiumPage> {
               ),
             Text(
               isBundle
-                  ? tr(
-                      '$pieces yeni ürün açılır. Önceki alımlar paket fiyatından düşülmez.',
-                      '$pieces new items. Previous purchases do not reduce the bundle price.',
-                    )
+                  ? (pieces == 0
+                        ? tr(
+                            'Kalıcı reklamsız oyun ve tüm özelleştirmeler dahildir.',
+                            'Includes permanent ad-free play and all customization.',
+                          )
+                        : tr(
+                            'Kalıcı reklamsız oyun + $pieces yeni ürün açılır. Önceki alımlar paket fiyatından düşülmez.',
+                            'Permanent ad-free play + $pieces new items. Previous purchases do not reduce the bundle price.',
+                          ))
                   : tr('Tek seferlik · Kalıcı', 'One time · Permanent'),
               textAlign: TextAlign.center,
               style: bold,
@@ -330,16 +336,22 @@ class _PremiumPageState extends State<PremiumPage> {
 
   Widget banner() {
     final tr = context.tr;
+    final bundleOwned = access.active;
     final left = shopItems
         .where((i) => i.paid && i != bundle && !i.owned(save))
         .length;
     return Material(
       color: const Color(0xff463263),
-      borderRadius: BorderRadius.circular(24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: widget.focusBundle
+            ? const BorderSide(color: gold, width: 2.5)
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey(bundle.id),
-        onTap: left == 0 || store.pending.isNotEmpty
+        onTap: bundleOwned || store.pending.isNotEmpty
             ? null
             : () => select(bundle),
         child: Padding(
@@ -356,12 +368,20 @@ class _PremiumPageState extends State<PremiumPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      left == 0
-                          ? tr('Koleksiyon tamamlandı', 'Collection complete')
-                          : tr(
-                              '$left ürün · Tek seferlik',
-                              '$left items · One time',
-                            ),
+                      bundleOwned
+                          ? tr(
+                              'Reklamsız oyun + tüm özelleştirmeler aktif',
+                              'Ad-free play + all customization active',
+                            )
+                          : (left == 0
+                                ? tr(
+                                    'Kalıcı reklamsız oyun + tüm özelleştirmeler',
+                                    'Permanent ad-free play + all customization',
+                                  )
+                                : tr(
+                                    'Reklamsız oyun + $left ürün · Tek seferlik',
+                                    'Ad-free play + $left items · One time',
+                                  )),
                       style: const TextStyle(color: Color(0xffffead3)),
                     ),
                     const SizedBox(height: 10),
@@ -375,7 +395,7 @@ class _PremiumPageState extends State<PremiumPage> {
                         borderRadius: BorderRadius.circular(22),
                       ),
                       child: Text(
-                        left == 0 ? tr('Sende', 'Owned') : price(bundle),
+                        bundleOwned ? tr('Sende', 'Owned') : price(bundle),
                         style: bold,
                       ),
                     ),

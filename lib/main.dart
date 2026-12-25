@@ -21,10 +21,15 @@ Future<void> main() async {
 
 class Nanogram3DApp extends StatefulWidget {
   const Nanogram3DApp({super.key, this.showAds = false, this.watchAd})
-    : campaign = false;
-  const Nanogram3DApp.nanodoku({super.key, this.showAds = false})
-    : campaign = true,
-      watchAd = null;
+    : campaign = false,
+      banner = null;
+  const Nanogram3DApp.nanodoku({
+    super.key,
+    this.showAds = false,
+    this.watchAd,
+    this.banner,
+  }) : campaign = true;
+  final Widget? banner;
   final bool campaign;
   final bool showAds;
   final Future<RewardResult> Function()? watchAd;
@@ -42,7 +47,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
   void initState() {
     super.initState();
     _controller.load();
-    _pass.restore();
+    if (!widget.campaign) _pass.restore();
     ScoreTrash.list().ignore();
   }
 
@@ -74,6 +79,7 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
               child: child!,
               builder: (context, navigator) {
                 final show =
+                    !widget.campaign &&
                     widget.showAds &&
                     _pass.ready &&
                     !_pass.active &&
@@ -124,7 +130,11 @@ class _Nanogram3DAppState extends State<Nanogram3DApp> {
           ),
         ),
         home: widget.campaign
-            ? const IslandMap()
+            ? IslandMap(
+                showAds: widget.showAds,
+                watchAd: widget.watchAd,
+                banner: widget.banner,
+              )
             : HomeShell(pass: _pass, watchAd: widget.watchAd),
       ),
     ),

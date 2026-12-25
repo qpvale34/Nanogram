@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reklam_getirisi_uygulamasi/main.dart';
+import 'package:reklam_getirisi_uygulamasi/nanodoku/board.dart';
 import 'package:reklam_getirisi_uygulamasi/nanodoku/award.dart';
 import 'package:reklam_getirisi_uygulamasi/widgets/score_card.dart'
     show scoreCardPng;
@@ -348,5 +349,36 @@ void main() {
     expect(find.byIcon(Icons.auto_fix_high_rounded), findsNothing);
     expect(find.byIcon(Icons.lightbulb_outline_rounded), findsNothing);
     await capture('endless');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    final firstIsland = NanodokuBoard.forLevel(6);
+    SharedPreferences.setMockInitialValues({
+      'last_player': 'Mavi',
+      'nanodoku_v1:Mavi': <String>[
+        '6',
+        for (int r = 1; r < firstIsland.size; r++)
+          'c${r * firstIsland.size + firstIsland.columns[r]}',
+      ],
+    });
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: const Nanogram3DApp.nanodoku(
+          showAds: true,
+          banner: SizedBox(height: 50),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapKey('nano_enter');
+    await tapKey('nano_play');
+    await tester.longPress(
+      find.byKey(ValueKey('nano_cell_${firstIsland.columns.first}')),
+    );
+    await tester.pumpAndSettle();
+    await tapKey('nano_next');
+    await capture('support');
+    await tapKey('nano_support_premium');
+    await capture('ad-free');
   });
 }

@@ -21,12 +21,14 @@ class SampleAds {
     }
   }
 
-  static Future<RewardResult> watch() async {
+  static Future<RewardResult> watch({
+    bool Function()? canShow,
+    VoidCallback? onEarned,
+  }) async {
     final loaded = Completer<RewardedAd?>();
-    final timeout = Timer(
-      const Duration(seconds: 20),
-      () => loaded.complete(null),
-    );
+    final timeout = Timer(const Duration(seconds: 20), () {
+      if (!loaded.isCompleted) loaded.complete(null);
+    });
     try {
       unawaited(
         initialize()
@@ -59,14 +61,27 @@ class SampleAds {
       final dismissed = Completer<RewardResult>();
       var earned = false;
       try {
+        if (canShow?.call() == false) return RewardResult.unavailable;
         ad.fullScreenContentCallback = FullScreenContentCallback(
-          onAdDismissedFullScreenContent: (_) => dismissed.complete(
-            earned ? RewardResult.earned : RewardResult.skipped,
-          ),
-          onAdFailedToShowFullScreenContent: (_, _) =>
-              dismissed.complete(RewardResult.unavailable),
+          onAdDismissedFullScreenContent: (_) {
+            if (!dismissed.isCompleted) {
+              dismissed.complete(
+                earned ? RewardResult.earned : RewardResult.skipped,
+              );
+            }
+          },
+          onAdFailedToShowFullScreenContent: (_, _) {
+            if (!dismissed.isCompleted)
+              dismissed.complete(RewardResult.unavailable);
+          },
         );
-        await ad.show(onUserEarnedReward: (_, _) => earned = true);
+        await ad.show(
+          onUserEarnedReward: (_, _) {
+            if (earned || dismissed.isCompleted) return;
+            earned = true;
+            onEarned?.call();
+          },
+        );
         return await dismissed.future;
       } finally {
         await ad.dispose();
